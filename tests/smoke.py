@@ -201,16 +201,41 @@ async def check_field(page):
     await expect(page.locator(".activity").filter(has_text=TICKET_TITLE)).to_contain_text(COMPLETION_NOTE)
 
 
+async def check_remote_meters(page, scope, units):
+    await go(page, "meters")
+    panel = page.locator(f'#remote-meter-sample[data-scope="{scope}"]')
+    async with page.expect_response(f"**/api/meter-readings?scope={scope}") as pending:
+        await panel.locator('[data-action="loadRemoteMeters"]').click()
+    response = await pending.value
+    assert response.ok, f"Meter API returned {response.status} for {scope}"
+    await expect(panel.locator("#remote-meter-status")).to_contain_text("Örnek sayaç paketi alındı")
+    await expect(panel.locator(".remote-meter-meta")).to_contain_text("DEMO-GW-01")
+    rows = panel.locator("tr[data-reading-unit]")
+    displayed_units = await rows.evaluate_all("(rows) => rows.map((row) => row.dataset.readingUnit)")
+    assert set(displayed_units) == units, f"Unexpected {scope} meter units: {displayed_units}"
+    await expect(panel.locator('tr[data-reading-status="review"]').first).to_be_visible()
+
+
 async def main(args):
+    base_url = args.local_url or ORIGIN
+    base_origin = urlsplit(base_url)
+
+    async def only_local_requests(route):
+        url = urlsplit(route.request.url)
+        if (url.scheme, url.netloc) == (base_origin.scheme, base_origin.netloc):
+            await route.continue_()
+        else:
+            await route.abort()
+
     async with async_playwright() as playwright:
         browser = await playwright.chromium.launch(headless=True, executable_path=args.chromium_executable)
         context = await browser.new_context(viewport={"width": 1440, "height": 900})
-        await context.route("**/*", serve_preview)
+        await context.route("**/*", only_local_requests if args.local_url else serve_preview)
         page = await context.new_page()
         page.set_default_timeout(5000)
         errors = []
         context.on("weberror", lambda error: errors.append(str(error.error)))
-        await page.goto(ORIGIN)
+        await page.goto(base_url)
         await expect(page.locator('[data-demo-role="admin"]')).to_be_visible()
         await expect(page.locator('[data-demo-role="field"]')).to_be_visible()
         await check_widths(page, "demo entry")
@@ -218,14 +243,18 @@ async def main(args):
         await page.reload()
         await expect(page.locator("h1")).to_have_text("Yönetim merkezi")
         new_tab = await context.new_page()
-        await new_tab.goto(ORIGIN)
+        await new_tab.goto(base_url)
         await expect(new_tab.locator('[data-demo-role="admin"]')).to_be_visible()
         await new_tab.close()
 
         await check_management(page, args.artifacts)
+        if args.local_url:
+            await check_remote_meters(page, "site", {"A-03", "B-08", "C-21"})
         await leave(page, "changeSession")
         await enter(page, "resident")
         await check_resident(page, args.artifacts)
+        if args.local_url:
+            await check_remote_meters(page, "resident", {"B-08"})
         await leave(page, "logout")
         await page.reload()
         await expect(page.locator('[data-entry-role="resident"]')).to_be_visible()
@@ -252,10 +281,13 @@ async def main(args):
         assert not errors, f"JavaScript errors: {errors}"
         await browser.close()
         print("PASS: three demo roles, sessions, resident actions, management approvals, field handoff, mobile navigation and seven viewport widths.")
+        if args.local_url:
+            print("PASS: site and resident meter scopes against the local HTTP API.")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--chromium-executable", type=Path, help="Path to an existing Chromium-compatible browser.")
     parser.add_argument("--artifacts", type=Path, help="Directory for optional screenshots.")
+    parser.add_argument("--local-url", help="Local Node demo URL for meter API and browser integration checks.")
     asyncio.run(main(parser.parse_args()))

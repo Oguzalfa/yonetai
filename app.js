@@ -239,6 +239,134 @@ content+='<div class="site-banner"><div class="photo"></div><div class="info"><s
 content+='<div class="grid cols-4 mb16">'+['A','B','C','D'].map(function(b,i){return metric(b+' Blok','32','bağımsız bölüm','building');}).join('')+'</div>';
 content+='<div class="toolbar"><h3 style="font-size:14px">Sakin ve Daire Rehberi</h3><input id="filter-search" class="filterbox" placeholder="İsim veya daire ara" value="'+esc(state.query)+'"></div>';
 var filtered=state.units.filter(function(u){return !state.query||[u.name,u.unit,u.block].join(' ').toLocaleLowerCase('tr').includes(state.query.toLocaleLowerCase('tr'));});content+='<div class="card table-wrap"><table class="data-table"><thead><tr><th>Bağımsız Bölüm</th><th>İlgili Kişi</th><th>Blok</th><th>Güncel Aidat</th><th>Ödeme Durumu</th><th>İşlem</th></tr></thead><tbody>'+filtered.map(function(u){return '<tr><td class="td-bold">'+esc(u.unit)+'</td><td>'+esc(u.name)+'</td><td>'+esc(u.block)+'</td><td>'+currency(u.amount)+'</td><td>'+badge(u.status)+'</td><td><button class="btn small" data-action="unitDetails" data-id="'+u.id+'">Görüntüle</button></td></tr>';}).join('')+'</tbody></table></div>';return content;}
+state.remoteMeters = {
+  site: { loading: false, error: false, sample: null },
+  resident: { loading: false, error: false, sample: null },
+};
+
+const meterReadingNumber = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 3 });
+const meterReadingDate = new Intl.DateTimeFormat('tr-TR', {
+  dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Istanbul',
+});
+
+function remoteMeterScope() {
+  if (state.role === 'resident') return 'resident';
+  if (state.role === 'admin' || state.role === 'field') return 'site';
+  return null;
+}
+
+function meterReadingTime(value) {
+  if (!value) return '—';
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? '—' : meterReadingDate.format(date);
+}
+
+function meterReadingValue(value, unit) {
+  if (!Number.isFinite(value)) return '—';
+  const unitLabel = { m3: 'm³', kwh: 'kWh' }[unit] || unit || '';
+  return [meterReadingNumber.format(value), unitLabel].filter(Boolean).join(' ');
+}
+
+function remoteMeterActionLabel(request) {
+  if (request.loading) return 'Okumalar alınıyor…';
+  return request.error ? 'Tekrar dene' : 'Örnek okumaları al';
+}
+
+function remoteMeterStatus(request) {
+  if (request.loading) return 'Örnek sayaç okumaları alınıyor…';
+  if (request.error) return 'Örnek okumalar alınamadı. Tekrar deneyin.';
+  return request.sample ? 'Örnek sayaç paketi alındı.' : '';
+}
+
+function remoteMeterResult(sample) {
+  if (!sample) return '';
+  const gateway = [sample.gateway.name, sample.gateway.id].filter(Boolean).join(' · ');
+  const kinds = { water: 'Su', electric: 'Elektrik', gas: 'Doğalgaz' };
+  const source = '<div class="remote-meter-meta"><p><strong>'+esc(gateway)+'</strong><span class="td-small">Paket zamanı · '+
+    esc(meterReadingTime(sample.collectedAt))+'</span></p><div class="remote-meter-counts">'+
+    '<span class="pill ok">'+esc(sample.counts.accepted)+' kabul</span>'+
+    '<span class="pill warn">'+esc(sample.counts.review)+' incelemede</span>'+
+    '<span class="pill info">'+esc(sample.counts.duplicate)+' yinelenen</span></div></div>';
+  if (!sample.readings.length) return source+'<p class="empty">Bu kapsam için örnek okuma bulunamadı.</p>';
+
+  const rows = sample.readings.map((reading) => {
+    const accepted = reading.status === 'accepted';
+    return '<tr data-reading-status="'+esc(reading.status)+'" data-reading-unit="'+esc(reading.unit)+'">'+
+      '<th scope="row">'+esc(reading.unit || 'Eşleşmemiş')+'<span class="td-small">'+esc(reading.serial || '—')+'</span></th>'+
+      '<td>'+esc(kinds[reading.kind] || '—')+'</td>'+
+      '<td>'+esc(meterReadingValue(reading.previousIndex, reading.unitOfMeasure))+'</td>'+
+      '<td class="td-bold">'+esc(meterReadingValue(reading.index, reading.unitOfMeasure))+'</td>'+
+      '<td>'+esc(meterReadingValue(reading.consumption, reading.unitOfMeasure))+'</td>'+
+      '<td>'+esc(meterReadingTime(reading.readAt))+'</td>'+
+      '<td><span class="pill '+(accepted?'ok':'warn')+'">'+(accepted?'Kabul edildi':'İncelemede')+'</span>'+
+      (reading.reason?'<span class="td-small remote-meter-reason">'+esc(reading.reason)+'</span>':'')+'</td></tr>';
+  }).join('');
+  return source+'<div class="table-wrap remote-meter-table" role="region" aria-label="Örnek sayaç okuma geçmişi" tabindex="0">'+
+    '<table class="data-table" id="remote-meter-readings"><thead><tr>'+
+    ['Daire / Sayaç','Tür','Önceki endeks','Son endeks','Tüketim','Okuma zamanı','Durum'].map((label) => '<th scope="col">'+label+'</th>').join('')+
+    '</tr></thead><tbody>'+rows+'</tbody></table></div>';
+}
+
+function remoteMeterSection() {
+  const scope = remoteMeterScope();
+  const request = state.remoteMeters[scope];
+  const location = scope === 'resident' ? residentUnitCode() : 'Çınar Park Sitesi';
+  return '<section id="remote-meter-sample" class="card card-pad mb16" data-scope="'+scope+'" aria-labelledby="remote-meter-title">'+
+    '<div class="remote-meter-heading"><div><h3 id="remote-meter-title">Örnek uzaktan okuma</h3>'+
+    '<p class="subtitle">'+esc(location)+' · Demo ağ geçidi</p></div>'+
+    '<button type="button" class="btn primary" data-action="loadRemoteMeters" aria-disabled="'+request.loading+'">'+
+    icon('activity',15)+'<span id="remote-meter-action-label">'+remoteMeterActionLabel(request)+'</span></button></div>'+
+    '<p id="remote-meter-status" class="remote-meter-status'+(request.error?' is-error':'')+'" role="status">'+remoteMeterStatus(request)+'</p>'+
+    '<div id="remote-meter-results" aria-busy="'+request.loading+'">'+remoteMeterResult(request.sample)+'</div></section>';
+}
+
+function refreshRemoteMeterSection(scope) {
+  if (state.page !== 'meters' || remoteMeterScope() !== scope) return;
+  const request = state.remoteMeters[scope];
+  const panel = document.getElementById('remote-meter-sample');
+  if (!panel) return;
+  panel.querySelector('[data-action="loadRemoteMeters"]').setAttribute('aria-disabled', String(request.loading));
+  panel.querySelector('#remote-meter-action-label').textContent = remoteMeterActionLabel(request);
+  const status = panel.querySelector('#remote-meter-status');
+  status.textContent = remoteMeterStatus(request);
+  status.classList.toggle('is-error', request.error);
+  const results = panel.querySelector('#remote-meter-results');
+  results.setAttribute('aria-busy', String(request.loading));
+  if (!request.loading && !request.error) results.innerHTML = remoteMeterResult(request.sample);
+}
+
+async function loadRemoteMeterReadings() {
+  const scope = remoteMeterScope();
+  if (state.page !== 'meters' || !scope) return;
+  const request = state.remoteMeters[scope];
+  if (request.loading) return;
+  request.loading = true;
+  request.error = false;
+  refreshRemoteMeterSection(scope);
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 12000);
+  try {
+    const response = await fetch('/api/meter-readings?scope='+scope, {
+      headers: { Accept: 'application/json' }, cache: 'no-store', signal: controller.signal,
+    });
+    if (!response.ok) throw new Error('Sayaç okuma isteği başarısız.');
+    const sample = await response.json();
+    if (sample?.demo !== true || !sample.gateway || !sample.counts || !Array.isArray(sample.readings)) {
+      throw new Error('Sayaç paketi okunamadı.');
+    }
+    if (scope === 'resident' && sample.readings.some((reading) => reading.unit !== residentUnitCode())) {
+      throw new Error('Sayaç paketi daire kapsamıyla uyuşmuyor.');
+    }
+    request.sample = sample;
+  } catch {
+    request.error = true;
+  } finally {
+    clearTimeout(timeout);
+    request.loading = false;
+    refreshRemoteMeterSection(scope);
+  }
+}
+
 function meterPage(){
 var isResident=state.role==='resident',kind=state.meterKind;
 var info={water:['Su Tüketimi','m³','droplet','1.842 m³'],electric:['Elektrik Tüketimi','kWh','activity','21.460 kWh'],gas:['Doğalgaz Tüketimi','m³','activity','5.106 m³']}[kind];
@@ -249,11 +377,11 @@ var selectors='<div class="meter-selectors mb16">'+[['water','Su','droplet'],['e
 var notice='<div class="notice warning">'+icon('alert',17)+'<div><strong>Donanım bağlantısı henüz kurulmadı.</strong> Aşağıdaki değerler temsilî veya manuel CSV kayıtlarıdır; gerçek zamanlı/uzaktan okuma yapıldığı anlamına gelmez. Gateway/M-Bus entegrasyonu sonraki aşamadır.</div></div>';
 var rows=isResident?residentRecords(state.meters):state.meters;
 var table='<section class="card card-pad"><div class="section-head"><div><h3>'+(isResident?'Daire sayacım':'Sayaç kayıtları')+'</h3><p>Son kayıt zamanı ve veri kalitesi</p></div><span class="pill info">ÖRNEK VERİ</span></div><div class="table-wrap"><table class="data-table"><thead><tr><th>Daire / Sayaç</th><th>Son Endeks</th><th>Kayıt Zamanı</th><th>Pil</th><th>Veri Durumu</th></tr></thead><tbody>'+rows.map(function(m){return '<tr><td class="td-bold">'+esc(m.unit)+'<span class="td-small">'+esc(m.id)+'</span></td><td class="td-bold">'+(m.status==='Bağlantı yok'?'—':(kind==='water'?m.water:kind==='electric'?m.electric:m.gas)+' '+info[1])+'</td><td>'+esc(m.date)+'<span class="td-small">Manuel / demo</span></td><td>'+esc(m.battery)+'%</td><td>'+badge(m.status)+'</td></tr>';}).join('')+'</tbody></table></div></section>';
-if(isResident)return head+selectors+(rows.length?table:'<div class="card empty">Daireniz için sayaç kaydı bulunamadı.</div>');
+if(isResident)return head+remoteMeterSection()+selectors+(rows.length?table:'<div class="card empty">Daireniz için sayaç kaydı bulunamadı.</div>');
 var validRows=rows.filter(function(m){return m.status!=='Bağlantı yok';});var totalRead=validRows.reduce(function(sum,m){return sum+Number(m[kind]||0);},0);var stats='<div class="grid cols-4 mb16">'+metric(info[0],totalRead.toLocaleString('tr-TR',{maximumFractionDigits:1})+' '+info[1],'örnek kayıtların toplamı',info[2])+metric('Örnek sayaç adedi',String(rows.length),'bağımsız bölüm bazında','building')+metric('Kayıt bekleyen',String(rows.filter(function(m){return m.status==='Bağlantı yok';}).length),'manuel kontrol gereken','clock')+metric('Uyarı',String(rows.filter(function(m){return m.status==='Anomali';}).length),'inceleme gerektiren','alert')+'</div>';
 var blocks=['A','B','C','D'].map(function(k){return [k+' Blok',rows.filter(function(m){return m.unit[0]===k&&m.status!=='Bağlantı yok';}).reduce(function(sum,m){return sum+Number(m[kind]||0);},0)];});var blockMax=Math.max.apply(null,blocks.map(function(x){return x[1];}).concat([1]));var insights='<section class="card card-pad"><div class="section-head"><div><h3>Bloklara Göre Tüketim</h3><p>Bu demo içindeki kayıtların dağılımı</p></div></div><div class="bars">'+blocks.map(function(x){return '<div><div class="bar-label"><span>'+x[0]+'</span><span>'+x[1].toLocaleString('tr-TR',{maximumFractionDigits:1})+' '+info[1]+'</span></div><div class="bar-track"><div style="width:'+Math.round(x[1]/blockMax*100)+'%"></div></div></div>';}).join('')+'</div></section>';
 var area='<section class="card card-pad"><div class="section-head"><div><h3>Tüketim analizi</h3><p>Son altı aylık temsilî endeks karşılaştırması</p></div><span class="pill info">Örnek</span></div>'+chartSVG([46,53,59,68,61,72])+'</section>';
-return head+notice+selectors+stats+'<div class="split mb16">'+area+insights+'</div>'+table+'<input type="file" id="meter-csv" accept=".csv,text/csv" style="display:none" aria-label="Sayaç CSV dosyası">';}
+return head+remoteMeterSection()+notice+selectors+stats+'<div class="split mb16">'+area+insights+'</div>'+table+'<input type="file" id="meter-csv" accept=".csv,text/csv" style="display:none" aria-label="Sayaç CSV dosyası">';}
 var TICKET_TEAMS = ['Teknik Ekip', 'Mehmet / Teknik', 'Elektrik Ekibi', 'Temizlik Ekibi'];
 var TICKET_CATEGORIES = ['Teknik', 'Elektrik', 'Su', 'Temizlik', 'Otopark', 'Hizmet'];
 
@@ -669,6 +797,7 @@ document.addEventListener('click', (event) => {
   if (!control) return;
   const { action, id, service } = control.dataset;
   if (action === 'changeSession' || action === 'logout') return endDemoSession();
+  if (action === 'loadRemoteMeters') return loadRemoteMeterReadings();
   if (action === 'modalBackdrop' && target !== control) return;
   act(action, id || service);
 });

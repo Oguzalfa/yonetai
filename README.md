@@ -43,6 +43,8 @@ python -m http.server 8080
 
 `http://localhost:8080` adresinde açın. Kaynak kod `index.html`, `style.css`, `app.js` dosyalarıdır. Vektör marka varlıkları `logo.svg`, `logo-lockup.svg`, `favicon.svg` dosyalarındadır.
 
+Sayaç okuma API’sini de yerelde çalıştırmak için `node scripts/dev.mjs` komutunu kullanın. [Uzaktan sayaç okuma demosu](docs/uzaktan-sayac-okuma.md)
+
 ## QA
 
 `tests/smoke.py` giriş, oturum yenileme, hesap değiştirme ve çıkışı doğrular. Yönetim ekranlarını, arıza talebinin üç rol arasındaki aktarımını, rezervasyon ve onayı, ödeme simülasyonunu, belge ve anket etkileşimlerini, banka eşleştirmesini, aramayı ve 320/375/390/430/768/1024/1440 px genişliklerinde taşmayı da kontrol eder.

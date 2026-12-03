@@ -1,0 +1,55 @@
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { GET as getMeterReadings } from '../api/meter-readings.mjs';
+
+const host = '127.0.0.1';
+const port = Number(process.env.PORT || 8789);
+const staticFiles = new Map([
+  ['/', 'index.html'],
+  ['/index.html', 'index.html'],
+  ['/app.js', 'app.js'],
+  ['/style.css', 'style.css'],
+  ['/favicon.svg', 'favicon.svg'],
+  ['/logo.svg', 'logo.svg'],
+  ['/logo-lockup.svg', 'logo-lockup.svg'],
+]);
+const types = {
+  html: 'text/html; charset=utf-8',
+  js: 'text/javascript; charset=utf-8',
+  css: 'text/css; charset=utf-8',
+  svg: 'image/svg+xml',
+};
+
+const server = createServer(async (request, response) => {
+  try {
+    const url = new URL(request.url, `http://${host}`);
+    if (request.method !== 'GET' && request.method !== 'HEAD') {
+      response.writeHead(405, { Allow: 'GET, HEAD' }).end();
+      return;
+    }
+    if (url.pathname === '/api/meter-readings') {
+      const result = await getMeterReadings(new Request(url));
+      response.writeHead(result.status, Object.fromEntries(result.headers));
+      response.end(request.method === 'HEAD' ? undefined : await result.text());
+      return;
+    }
+    const file = staticFiles.get(url.pathname);
+    if (!file) {
+      response.writeHead(404).end();
+      return;
+    }
+    const body = await readFile(new URL(`../${file}`, import.meta.url));
+    response.writeHead(200, {
+      'Content-Type': types[file.split('.').at(-1)],
+      'Cache-Control': 'no-store',
+      'X-Content-Type-Options': 'nosniff',
+    });
+    response.end(request.method === 'HEAD' ? undefined : body);
+  } catch (error) {
+    console.error(error);
+    response.writeHead(500, { 'Content-Type': 'application/json; charset=utf-8' });
+    response.end(JSON.stringify({ message: 'Örnek sayaç servisi yanıt veremedi.' }));
+  }
+});
+
+server.listen(port, host, () => console.log(`YönetAI http://${host}:${server.address().port}`));
