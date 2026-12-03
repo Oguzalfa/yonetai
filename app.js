@@ -278,22 +278,20 @@ function remoteMeterStatus(request) {
   return request.sample ? 'Örnek sayaç paketi alındı.' : '';
 }
 
-function remoteMeterResult(sample) {
-  if (!sample) return '';
-  const gateway = [sample.gateway.name, sample.gateway.id].filter(Boolean).join(' · ');
+function remoteMeterGroup(readings, group) {
   const kinds = { water: 'Su', electric: 'Elektrik', gas: 'Doğalgaz' };
-  const source = '<div class="remote-meter-meta"><p><strong>'+esc(gateway)+'</strong><span class="td-small">Paket zamanı · '+
-    esc(meterReadingTime(sample.collectedAt))+'</span></p><div class="remote-meter-counts">'+
-    '<span class="pill ok">'+esc(sample.counts.accepted)+' kabul</span>'+
-    '<span class="pill warn">'+esc(sample.counts.review)+' incelemede</span>'+
-    '<span class="pill info">'+esc(sample.counts.duplicate)+' yinelenen</span></div></div>';
-  if (!sample.readings.length) return source+'<p class="empty">Bu kapsam için örnek okuma bulunamadı.</p>';
+  const ordinary = group.kind === 'ordinary';
+  const headingId = group.id+'-title';
+  const section = '<section class="remote-meter-group" data-reading-group="'+group.kind+'" aria-labelledby="'+headingId+'">'+
+    '<h4 id="'+headingId+'">'+group.title+'</h4>';
+  if (!readings.length) return section+'<p class="empty">Bu grupta örnek okuma bulunamadı.</p></section>';
 
-  const rows = sample.readings.map((reading) => {
+  const rows = readings.map((reading) => {
     const accepted = reading.status === 'accepted';
-    return '<tr data-reading-status="'+esc(reading.status)+'" data-reading-unit="'+esc(reading.unit)+'">'+
-      '<th scope="row">'+esc(reading.unit || 'Eşleşmemiş')+'<span class="td-small">'+esc(reading.serial || '—')+'</span></th>'+
-      '<td>'+esc(kinds[reading.kind] || '—')+'</td>'+
+    const point = [reading.unit || 'Eşleşmemiş', reading.point].filter(Boolean).join(' · ');
+    return '<tr data-reading-status="'+esc(reading.status)+'" data-reading-unit="'+esc(reading.unit)+'" data-reading-kind="'+esc(reading.kind)+'">'+
+      '<th scope="row">'+esc(point)+'<span class="td-small">'+esc(reading.serial || '—')+'</span></th>'+
+      (ordinary?'<td>'+esc(kinds[reading.kind] || '—')+'</td>':'')+
       '<td>'+esc(meterReadingValue(reading.previousIndex, reading.unitOfMeasure))+'</td>'+
       '<td class="td-bold">'+esc(meterReadingValue(reading.index, reading.unitOfMeasure))+'</td>'+
       '<td>'+esc(meterReadingValue(reading.consumption, reading.unitOfMeasure))+'</td>'+
@@ -301,10 +299,34 @@ function remoteMeterResult(sample) {
       '<td><span class="pill '+(accepted?'ok':'warn')+'">'+(accepted?'Kabul edildi':'İncelemede')+'</span>'+
       (reading.reason?'<span class="td-small remote-meter-reason">'+esc(reading.reason)+'</span>':'')+'</td></tr>';
   }).join('');
-  return source+'<div class="table-wrap remote-meter-table" role="region" aria-label="Örnek sayaç okuma geçmişi" tabindex="0">'+
-    '<table class="data-table" id="remote-meter-readings"><thead><tr>'+
-    ['Daire / Sayaç','Tür','Önceki endeks','Son endeks','Tüketim','Okuma zamanı','Durum'].map((label) => '<th scope="col">'+label+'</th>').join('')+
-    '</tr></thead><tbody>'+rows+'</tbody></table></div>';
+  const columns = ['Daire / Sayaç', ...(ordinary?['Tür']:[]), 'Önceki endeks', 'Son endeks', group.deltaLabel, 'Okuma zamanı', 'Durum'];
+  return section+'<div class="table-wrap remote-meter-table" role="group" aria-labelledby="'+headingId+'" tabindex="0">'+
+    '<table class="data-table" id="'+group.id+'" aria-labelledby="'+headingId+'"><thead><tr>'+
+    columns.map((label) => '<th scope="col">'+label+'</th>').join('')+
+    '</tr></thead><tbody>'+rows+'</tbody></table></div></section>';
+}
+
+function remoteMeterResult(sample) {
+  if (!sample) return '';
+  const gateway = [sample.gateway.name, sample.gateway.id].filter(Boolean).join(' · ');
+  const source = '<div class="remote-meter-meta"><p><strong>'+esc(gateway)+'</strong><span class="td-small">Paket zamanı · '+
+    esc(meterReadingTime(sample.collectedAt))+'</span></p><div class="remote-meter-counts">'+
+    '<span class="pill ok">'+esc(sample.counts.accepted)+' kabul</span>'+
+    '<span class="pill warn">'+esc(sample.counts.review)+' incelemede</span>'+
+    '<span class="pill info">'+esc(sample.counts.duplicate)+' yinelenen</span></div></div>';
+  if (!sample.readings.length) return source+'<p class="empty">Bu kapsam için örnek okuma bulunamadı.</p>';
+
+  const groups = [
+    { kind: 'ordinary', id: 'remote-meter-readings', title: 'Su, elektrik ve doğalgaz', deltaLabel: 'Tüketim' },
+    { kind: 'heat', id: 'remote-meter-heat-readings', title: 'Kalorimetre', deltaLabel: 'Isı enerjisi' },
+    { kind: 'heat_allocator', id: 'remote-meter-heat-allocator-readings', title: 'Isı pay ölçer', deltaLabel: 'Endeks farkı' },
+  ];
+  const readings = { ordinary: [], heat: [], heat_allocator: [] };
+  for (const reading of sample.readings) {
+    const kind = reading.kind === 'heat' || reading.kind === 'heat_allocator' ? reading.kind : 'ordinary';
+    readings[kind].push(reading);
+  }
+  return source+groups.map((group) => remoteMeterGroup(readings[group.kind], group)).join('');
 }
 
 function remoteMeterSection() {
@@ -313,7 +335,7 @@ function remoteMeterSection() {
   const location = scope === 'resident' ? residentUnitCode() : 'Çınar Park Sitesi';
   return '<section id="remote-meter-sample" class="card card-pad mb16" data-scope="'+scope+'" aria-labelledby="remote-meter-title">'+
     '<div class="remote-meter-heading"><div><h3 id="remote-meter-title">Örnek uzaktan okuma</h3>'+
-    '<p class="subtitle">'+esc(location)+' · Demo ağ geçidi</p></div>'+
+    '<p class="subtitle">'+esc(location)+' · Kalorimetre ve ısı pay ölçer dahil demo ağ geçidi okumaları</p></div>'+
     '<button type="button" class="btn primary" data-action="loadRemoteMeters" aria-disabled="'+request.loading+'">'+
     icon('activity',15)+'<span id="remote-meter-action-label">'+remoteMeterActionLabel(request)+'</span></button></div>'+
     '<p id="remote-meter-status" class="remote-meter-status'+(request.error?' is-error':'')+'" role="status">'+remoteMeterStatus(request)+'</p>'+
@@ -371,7 +393,7 @@ function meterPage(){
 var isResident=state.role==='resident',kind=state.meterKind;
 var info={water:['Su Tüketimi','m³','droplet','1.842 m³'],electric:['Elektrik Tüketimi','kWh','activity','21.460 kWh'],gas:['Doğalgaz Tüketimi','m³','activity','5.106 m³']}[kind];
 var head=title('AKILLI TÜKETİM & ÖLÇÜM',isResident?'Sayaçlarım':'Sayaç Okuma Merkezi',
-  isResident?esc(residentUnitCode())+' · Son örnek sayaç okumaları':'Su, elektrik ve doğalgaz tüketim takibi · '+state.meters.length+' örnek sayaç kaydı',
+  isResident?esc(residentUnitCode())+' · Son örnek sayaç okumaları':'Su, elektrik, doğalgaz, kalorimetre ve ısı pay ölçer · '+state.meters.length+' yerel sayaç kaydı',
   isResident?'':button('CSV Dışa Aktar','metersCSV','','download')+button('CSV İçe Aktar','csvImport','primary','plus'));
 var selectors='<div class="meter-selectors mb16">'+[['water','Su','droplet'],['electric','Elektrik','activity'],['gas','Doğalgaz','activity']].map(function(a){return '<button type="button" class="'+(kind===a[0]?'active':'')+'" aria-pressed="'+(kind===a[0])+'" data-meter="'+a[0]+'">'+icon(a[2],15)+a[1]+'</button>';}).join('')+'</div>';
 var notice='<div class="notice warning">'+icon('alert',17)+'<div><strong>Donanım bağlantısı henüz kurulmadı.</strong> Aşağıdaki değerler temsilî veya manuel CSV kayıtlarıdır; gerçek zamanlı/uzaktan okuma yapıldığı anlamına gelmez. Gateway/M-Bus entegrasyonu sonraki aşamadır.</div></div>';

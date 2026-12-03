@@ -113,3 +113,52 @@ test('does not attach records to a unit when a serial has conflicting registrati
   assert.equal(readings[0].unit, null);
   assert.match(readings[0].reason, /birden fazla daire/);
 });
+
+test('uses exactly the registered physical unit for each heat meter', () => {
+  const heatMeters = [
+    { serial: 'H-KWH', unit: 'B-08', kind: 'heat', unitOfMeasure: 'kWh' },
+    { serial: 'H-MWH', unit: 'A-03', kind: 'heat', unitOfMeasure: 'MWh' },
+    { serial: 'H-GJ', unit: 'C-21', kind: 'heat', unitOfMeasure: 'GJ' },
+    { serial: 'H-INVALID', unit: 'C-21', kind: 'heat', unitOfMeasure: 'm³' },
+    { serial: 'H-NOUNIT', unit: 'B-08', kind: 'heat' },
+  ];
+  const { counts, readings } = processMeterReadings(heatMeters, [
+    packet('first', 100, '2026-12-04T07:00:00Z', { serial: 'H-KWH', unitOfMeasure: 'kWh' }),
+    packet('other-energy-unit', 124, '2026-12-04T08:00:00Z', { serial: 'H-KWH', unitOfMeasure: 'MWh' }),
+    packet('latest', 132, '2026-12-04T09:00:00Z', { serial: 'H-KWH', unitOfMeasure: 'kWh' }),
+    packet('mwh', 2.5, '2026-12-04T09:00:00Z', { serial: 'H-MWH', unitOfMeasure: 'MWh' }),
+    packet('gj', 4, '2026-12-04T09:00:00Z', { serial: 'H-GJ', unitOfMeasure: 'GJ' }),
+    packet('invalid-unit', 10, '2026-12-04T09:00:00Z', { serial: 'H-INVALID', unitOfMeasure: 'm³' }),
+    packet('missing-unit', 10, '2026-12-04T09:00:00Z', { serial: 'H-NOUNIT', unitOfMeasure: 'kWh' }),
+  ], { now });
+
+  assert.deepEqual(counts, { accepted: 4, review: 3, duplicate: 0 });
+  assert.deepEqual(readings.map(({ id, kind, status, consumption }) => [id, kind, status, consumption]), [
+    ['first', 'heat', 'accepted', null], ['other-energy-unit', 'heat', 'review', null],
+    ['latest', 'heat', 'accepted', 32], ['mwh', 'heat', 'accepted', null], ['gj', 'heat', 'accepted', null],
+    ['invalid-unit', 'heat', 'review', null], ['missing-unit', 'heat', 'review', null],
+  ]);
+});
+
+test('keeps heat allocator devices independent and rejects physical units', () => {
+  const allocators = [
+    { serial: 'ALLOC-SALON', unit: 'B-08', kind: 'heat_allocator', point: 'Salon' },
+    { serial: 'ALLOC-YATAK', unit: 'B-08', kind: 'heat_allocator', point: 'Yatak odası' },
+  ];
+  const reading = (id, index, time, serial, unitOfMeasure = 'cihaz birimi') =>
+    packet(id, index, `2026-12-04T${time}:00Z`, { serial, unitOfMeasure, point: 'Packet label ignored' });
+  const { counts, readings } = processMeterReadings(allocators, [
+    reading('salon-first', 100, '07:00', 'ALLOC-SALON'),
+    reading('yatak-first', 40, '07:00', 'ALLOC-YATAK'),
+    reading('invalid-kwh', 200, '08:00', 'ALLOC-SALON', 'kWh'),
+    reading('salon-next', 108, '09:00', 'ALLOC-SALON'),
+    reading('yatak-next', 45, '09:00', 'ALLOC-YATAK'),
+  ], { now });
+
+  assert.deepEqual(counts, { accepted: 4, review: 1, duplicate: 0 });
+  assert.deepEqual(readings.map(({ point, kind, status, consumption }) => [point, kind, status, consumption]), [
+    ['Salon', 'heat_allocator', 'accepted', null], ['Yatak odası', 'heat_allocator', 'accepted', null],
+    ['Salon', 'heat_allocator', 'review', null], ['Salon', 'heat_allocator', 'accepted', 8],
+    ['Yatak odası', 'heat_allocator', 'accepted', 5],
+  ]);
+});

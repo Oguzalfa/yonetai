@@ -256,9 +256,18 @@ html,body{background:#F5F7FA;color:var(--ink)}
 }
 .remote-meter-meta p { margin: 0; font-size: 13px; }
 .remote-meter-counts { display: flex; flex-wrap: wrap; gap: 6px; }
+.remote-meter-group { min-width: 0; }
+.remote-meter-group + .remote-meter-group {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.remote-meter-group h4 { margin: 0 0 8px; color: var(--navy); font-size: 14px; }
 .remote-meter-table { max-width: 100%; }
 .remote-meter-table:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 .remote-meter-table .data-table { min-width: 44rem; }
+.remote-meter-table #remote-meter-heat-readings,
+.remote-meter-table #remote-meter-heat-allocator-readings { min-width: 38rem; }
 .remote-meter-table .data-table th[scope="row"] {
   background: transparent;
   color: var(--navy);

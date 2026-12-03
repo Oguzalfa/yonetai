@@ -201,6 +201,28 @@ async def check_field(page):
     await expect(page.locator(".activity").filter(has_text=TICKET_TITLE)).to_contain_text(COMPLETION_NOTE)
 
 
+async def check_heating_meters(panel, scope):
+    heat = panel.locator('section[data-reading-group="heat"]')
+    await expect(heat.get_by_role("heading", name="Kalorimetre", exact=True)).to_be_visible()
+    resident_heat = heat.locator('tr[data-reading-unit="B-08"]').first
+    await expect(resident_heat.locator("td").nth(1)).to_contain_text("kWh")
+    other_heat = heat.locator('tr[data-reading-unit="A-03"]')
+    if scope == "site":
+        await expect(other_heat.first.locator("td").nth(1)).to_contain_text("MWh")
+    else:
+        await expect(other_heat).to_have_count(0)
+
+    allocation = panel.locator('section[data-reading-group="heat_allocator"]')
+    await expect(allocation.get_by_role("heading", name="Isı pay ölçer", exact=True)).to_be_visible()
+    await expect(allocation).not_to_contain_text(re.compile(r"\b(?:kWh|MWh)\b"))
+    allocation_rows = allocation.locator('tr[data-reading-unit="B-08"]')
+    await expect(allocation_rows).to_have_count(4)
+    for index_cell in await allocation_rows.locator("td:nth-of-type(2)").all():
+        await expect(index_cell).to_contain_text("cihaz birimi")
+    devices = await allocation_rows.get_by_role("rowheader").all_text_contents()
+    assert len(set(devices)) == 2, f"Expected two distinct B-08 radiator devices: {devices}"
+
+
 async def check_remote_meters(page, scope, units):
     await go(page, "meters")
     panel = page.locator(f'#remote-meter-sample[data-scope="{scope}"]')
@@ -214,6 +236,7 @@ async def check_remote_meters(page, scope, units):
     displayed_units = await rows.evaluate_all("(rows) => rows.map((row) => row.dataset.readingUnit)")
     assert set(displayed_units) == units, f"Unexpected {scope} meter units: {displayed_units}"
     await expect(panel.locator('tr[data-reading-status="review"]').first).to_be_visible()
+    await check_heating_meters(panel, scope)
 
 
 async def main(args):
@@ -282,7 +305,7 @@ async def main(args):
         await browser.close()
         print("PASS: three demo roles, sessions, resident actions, management approvals, field handoff, mobile navigation and seven viewport widths.")
         if args.local_url:
-            print("PASS: site and resident meter scopes against the local HTTP API.")
+            print("PASS: site and resident meter scopes, calorimeter units and separate heat allocator readings against the local HTTP API.")
 
 
 if __name__ == "__main__":

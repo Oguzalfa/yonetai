@@ -10,7 +10,7 @@ node scripts/dev.mjs
 
 `http://127.0.0.1:8789` adresini açın. Bu sunucu hem portalı hem sayaç okuma API’sini çalıştırır. Başka bir bağlantı noktası seçmek için `PORT` ortam değişkenini kullanabilirsiniz. `python -m http.server 8080` ile statik portal önizlemesi açılır.
 
-## Yönetim ve sakin ekranları
+## Sayaç ekranları
 
 | Demo rolü | Ekran | Gösterilen veri |
 | --- | --- | --- |
@@ -18,7 +18,14 @@ node scripts/dev.mjs
 | Elif Kaya · Sakin | Sayaçlarım | B-08 dairesinin örnek okumaları ve veri durumları |
 | Teknik Ekip · Saha | Sayaç Kontrolleri | Çınar Park Sitesi’ndeki örnek okumalar ve inceleme gerekçeleri |
 
-Her iki ekranda su, elektrik ve doğalgaz okumaları kendi birimleriyle gösterilir. Örnek veri setinde B-08’in üç ölçüm türü ve diğer dairelerden iki su sayacı bulunur. Başlangıç endeksleriyle birlikte tekrar paket, eksik endeks ve geriye giden endeks örnekleri yer alır.
+Su, elektrik ve doğalgaz okumaları kendi birimleriyle gösterilir. Merkezi ısıtma okumaları iki ayrı grupta görüntülenir.
+
+| Okuma türü | Gösterilen değer | Örnek kayıtlar |
+| --- | --- | --- |
+| Kalorimetre | Isı enerjisi endeksi ve endeks farkı, sayacın bildirdiği `kWh` veya `MWh` biriminde | B-08 `kWh`, A-03 `MWh` |
+| Isı pay ölçer | Radyatör bazında cihaz endeksi ve endeks farkı, `cihaz birimi` olarak | B-08 salon ve yatak odası radyatörleri |
+
+Okuma ve endeks farkları ölçüm grubuna göre ayrı kalır. Başlangıç endekslerinin bulunduğu örnek veri seti, tekrar paket, eksik endeks ve geriye giden endeks durumlarını da gösterir.
 
 Sayaç ekranında **Örnek okumaları al** düğmesini seçin. Ağ geçidi adı, paket zamanı, kabul edilen, incelemedeki ve yinelenen okuma sayıları görünür. Tablodaki inceleme kayıtları gerekçesiyle işaretlenir ve tüketim sütununda `—` görünür. Her okuma tabloda bir kez yer alır.
 
