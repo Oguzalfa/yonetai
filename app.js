@@ -1,4 +1,4 @@
-/* YönetAI V15 – interactive product preview. No real payments, authentication or device connections. */
+/* YönetAI V16 ürün ön izlemesi. */
 (function(){
 'use strict';
 var MEDIA={courtyard:'https://d8j0ntlcm91z4.cloudfront.net/user_3MBeVCrxJid1Oq3GDytAeSIHxrZ/hf_20261125_144749_d7cd65ed-5993-4d5c-bd4c-46251b9405d9.png',lobby:'https://d8j0ntlcm91z4.cloudfront.net/user_3MBeVCrxJid1Oq3GDytAeSIHxrZ/hf_20261125_144746_9049c210-905b-4632-a95c-30cf564ef066.png'};
@@ -19,13 +19,132 @@ var seedMoves=[{id:501,unit:'A-11',kind:'Taşınma',date:'2026-11-29',time:'10:0
 var seedPolls=[{id:601,title:'Ortak alan toplantısı için saat tercihi',description:'Toplantının uygun saatini belirlemek için görüşünüzü paylaşın.',options:['Hafta içi 19:00','Cumartesi 14:00','Pazar 12:00'],votes:{},closed:false,date:'2026-12-01'}];
 function todayISO(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
 function dateTR(s){if(!s)return '—';var d=new Date(s+'T12:00:00');return Number.isNaN(d.valueOf())?s:d.toLocaleDateString('tr-TR',{day:'numeric',month:'long',year:'numeric'});}
-var state={bookings:storage('bookings',seedBookings),documents:storage('documents',seedDocs),bank:storage('bank',seedBank),moves:storage('moves',seedMoves),polls:storage('polls',seedPolls),role:storage('role','admin'),page:storage('page','overview'),units:storage('units',seedUnits),tickets:storage('tickets',seedTickets),news:storage('news',seedNews),meters:storage('meters',seedMeters),visitors:storage('visitors',[{name:'Ahmet Arslan',unit:'B-08',date:'25 Kas',status:'Onaylı',code:'582941'},{name:'Zeynep Demir',unit:'A-03',date:'26 Kas',status:'Beklemede',code:'—'}]),modal:null,nav:false,tab:'all',meterKind:'water',range:'6',query:'',feedback:''};
+const DEMO_SESSION_KEY = 'ya-v16-demo-session';
+const DEMO_ACCOUNTS = {
+  admin: { name: 'Murat Kaya', initials: 'MK', label: 'Yönetici', work: 'Aidat, daireler ve site operasyonu' },
+  resident: { name: 'Elif Kaya', initials: 'EK', label: 'Sakin', unit: 'B-08', work: 'B-08 · Aidat, sayaçlar ve talepler' },
+  field: { name: 'Teknik Ekip', initials: 'TE', label: 'Saha Ekibi', work: 'Atanan iş emirleri ve sayaç kontrolleri' },
+};
+
+function readDemoSession() {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(DEMO_SESSION_KEY));
+    return saved && Object.hasOwn(DEMO_ACCOUNTS, saved.role) ? saved : null;
+  } catch {
+    return null;
+  }
+}
+
+const restoredSession = readDemoSession();
+let entryRole = restoredSession?.role === 'resident' ? 'resident' : 'management';
+var state={bookings:storage('bookings',seedBookings),documents:storage('documents',seedDocs),bank:storage('bank',seedBank),moves:storage('moves',seedMoves),polls:storage('polls',seedPolls),role:restoredSession?.role ?? null,page:restoredSession?.page ?? null,units:storage('units',seedUnits),tickets:storage('tickets',seedTickets),news:storage('news',seedNews),meters:storage('meters',seedMeters),visitors:storage('visitors',[{name:'Ahmet Arslan',unit:'B-08',date:'25 Kas',status:'Onaylı',code:'582941'},{name:'Zeynep Demir',unit:'A-03',date:'26 Kas',status:'Beklemede',code:'—'}]),modal:null,nav:false,tab:'all',meterKind:'water',range:'6',query:'',feedback:''};
 var NAV={admin:[['overview','Genel Bakış','grid'],['units','Bağımsız Bölümler','building'],['dues','Aidat & Tahsilat','wallet'],['finance','Finans & Raporlar','chart'],['meters','Akıllı Sayaç','droplet'],['tickets','Arıza & İş Emirleri','tool'],['news','Duyurular','bell'],['visitors','Ziyaretçiler','users'],['bookings','Ortak Alan Rezervasyonu','calendar'],['moves','Taşınma ve İzinler','key'],['documents','Belgeler ve Kararlar','file'],['bank','Banka Hareketleri','credit'],['polls','Anket ve Oylamalar','message'],['services','Hizmet Pazarı','spark'],['settings','Yardım ve Ayarlar','settings']],resident:[['resident','Ana Sayfa','home'],['dues','Aidat & Ödemeler','wallet'],['tickets','Taleplerim','tool'],['meters','Sayaçlarım','droplet'],['news','Duyurular','bell'],['visitors','Ziyaretçi Daveti','users'],['bookings','Rezervasyonlarım','calendar'],['moves','Taşınma Bildirimi','key'],['documents','Belgeler','file'],['polls','Anketler','message'],['services','Hizmetler','spark'],['settings','Yardım','settings']],field:[['field','Saha Özetim','grid'],['tickets','Görevlerim','tool'],['meters','Sayaç Kontrolleri','droplet'],['moves','Taşınma Takvimi','key'],['news','Duyurular','bell'],['settings','Yardım','settings']]};
-function roleName(){return {admin:'Yönetici',resident:'Sakin',field:'Saha Ekibi'}[state.role];}
-function navSet(){return NAV[state.role];}
+function roleName(){return DEMO_ACCOUNTS[state.role].label;}
+function navSet(){return NAV[state.role] || [];}
 function navName(){var n=navSet().find(function(x){return x[0]===state.page;});return n?n[1]:'Genel Bakış';}
-function switchRole(r){state.role=r;state.page=r==='admin'?'overview':r==='resident'?'resident':'field';state.tab='all';state.query='';save('role',r);save('page',state.page);render();}
-function go(id){state.page=id;state.nav=false;state.modal=null;state.query='';state.tab='all';save('page',id);render();window.scrollTo({top:0,behavior:'smooth'});}
+
+function persistDemoSession() {
+  try {
+    if (state.role) sessionStorage.setItem(DEMO_SESSION_KEY, JSON.stringify({ role: state.role, page: state.page }));
+    else sessionStorage.removeItem(DEMO_SESSION_KEY);
+  } catch { /* The open preview continues if tab storage is unavailable. */ }
+}
+
+function resetView() {
+  state.nav = false;
+  state.modal = null;
+  state.query = '';
+  state.tab = 'all';
+}
+
+function focusMain() {
+  document.getElementById('main-content')?.focus();
+}
+
+function startDemoSession(role) {
+  if (!Object.hasOwn(DEMO_ACCOUNTS, role)) return;
+  state.role = role;
+  state.page = navSet()[0][0];
+  resetView();
+  persistDemoSession();
+  render();
+  window.scrollTo(0, 0);
+  focusMain();
+}
+
+function endDemoSession() {
+  entryRole = state.role === 'resident' ? 'resident' : 'management';
+  state.role = null;
+  state.page = null;
+  resetView();
+  persistDemoSession();
+  const status = document.getElementById('toast');
+  status.className = 'toast-msg';
+  status.textContent = '';
+  render();
+  window.scrollTo(0, 0);
+  focusMain();
+}
+
+function go(id) {
+  if (!navSet().some((item) => item[0] === id)) return;
+  state.page = id;
+  resetView();
+  persistDemoSession();
+  render();
+  window.scrollTo(0, 0);
+  focusMain();
+}
+
+function demoEntry() {
+  const isResident = entryRole === 'resident';
+  const choices = isResident ? ['resident'] : ['admin', 'field'];
+  const groups = [
+    { id: 'management', label: 'Yönetim', icon: 'building' },
+    { id: 'resident', label: 'Sakin', icon: 'home' },
+  ];
+  return `<main id="main-content" class="demo-entry" tabindex="-1">
+    <aside class="demo-entry-cover" aria-label="Örnek site">
+      <span>${icon('building', 19)} Çınar Park Sitesi</span>
+    </aside>
+    <section class="demo-entry-content" aria-labelledby="demo-entry-heading">
+      <div class="demo-entry-card">
+        <img class="demo-entry-logo" src="/logo-lockup.svg" alt="YönetAI Site Yönetim Platformu" width="225" height="48">
+        <div class="demo-entry-tabs" role="group" aria-label="Giriş türü">
+          ${groups.map((group) => `<button type="button" data-entry-role="${group.id}" aria-pressed="${group.id === entryRole}">${icon(group.icon, 18)} ${group.label}</button>`).join('')}
+        </div>
+        <h1 id="demo-entry-heading">${isResident ? 'Sakin girişi' : 'Yönetim girişi'}</h1>
+        <p>${isResident ? 'Dairenizin aidatını, sayaçlarını ve taleplerini takip edin.' : 'Site yönetimi veya saha ekibi için bir demo hesabı seçin.'}</p>
+        <div class="demo-entry-accounts" aria-label="Demo hesaplar">
+          ${choices.map((role) => {
+            const account = DEMO_ACCOUNTS[role];
+            return `<button type="button" data-demo-role="${role}">
+              <span class="demo-entry-avatar" aria-hidden="true">${account.initials}</span>
+              <span><strong>${account.name}</strong><small>${account.label} · ${account.work}</small></span>
+              ${icon('chevron', 17)}
+            </button>`;
+          }).join('')}
+        </div>
+        <p class="demo-entry-note">${icon('shield', 17)} Örnek kayıtlar bu tarayıcıda tutulur.</p>
+      </div>
+    </section>
+  </main>`;
+}
+
+function demoAccountMenu() {
+  const account = DEMO_ACCOUNTS[state.role];
+  return `<details class="account-menu">
+    <summary aria-label="Demo hesap menüsü">
+      <span class="avatar" aria-hidden="true">${account.initials}</span>
+      <span class="account-menu-label"><b>${account.name}</b><small>${roleName()}</small></span>
+      ${icon('chevron', 14)}
+    </summary>
+    <div class="account-menu-actions">
+      <button type="button" data-action="changeSession">${icon('users', 16)} Hesap değiştir</button>
+      <button type="button" data-action="logout">${icon('key', 16)} Çıkış yap</button>
+    </div>
+  </details>`;
+}
 function toast(msg){var n=document.getElementById('toast');n.className='toast-msg show';n.textContent=msg;clearTimeout(toast.timer);toast.timer=setTimeout(function(){n.className='toast-msg';},3400);}
 function badge(txt){var cls=/Ödendi|Okundu|İçe aktarıldı|Tamamlandı|Onaylı|İşlendi/.test(txt)?'ok':/Gecikti|Anomali|Acil|Bağlantı yok/.test(txt)?'danger':/Bekle|Yeni|Atandı/.test(txt)?'warn':'info';return '<span class="pill '+cls+'">'+esc(txt)+'</span>';}
 function button(text,act,style,ic,extra){return '<button type="button" class="btn '+(style||'')+'" data-action="'+act+'" '+(extra||'')+'>'+(ic?icon(ic,14):'')+esc(text)+'</button>';}
@@ -33,14 +152,28 @@ function navLink(item){return '<button type="button" class="nav-link '+(state.pa
 function navSections(){if(state.role==='admin')return [['YÖNETİM',['overview','units','dues','finance','bank']],['OPERASYON',['meters','tickets','visitors','moves','bookings']],['YAŞAM VE İLETİŞİM',['news','polls','documents','services']],['SİSTEM',['settings']]];if(state.role==='resident')return [['EVİM',['resident','dues','tickets','meters','news']],['YAŞAM',['visitors','bookings','moves','documents','polls','services']],['DESTEK',['settings']]];return [['SAHA OPERASYONU',['field','tickets','meters','moves','news']],['DESTEK',['settings']]];}
 function shell(content){var nav=navSet();var menu='<div class="brand"><svg class="ya-mark" viewBox="0 0 48 48" width="42" height="42" role="img" aria-label="YönetAI simgesi" xmlns="http://www.w3.org/2000/svg"><rect x="1" y="1" width="46" height="46" rx="12" fill="#116CD5"/><path d="M10 13H17.5L24 22L30.5 13H38L28.1 27.2V36H19.9V27.2L10 13Z" fill="#fff"/><path d="M20 37H28" stroke="#9EC8FF" stroke-width="1.6"/></svg><div><div class="brand-name">Yönet<span>AI</span></div><span class="brand-caption">YÖNETİM PLATFORMU</span></div></div><div class="property"><span class="property-icon">'+icon('building',19)+'</span><div><strong>Çınar Park Sitesi</strong><span>Maltepe · İstanbul</span></div>'+icon('chevron',14)+'</div>'+navSections().map(function(g){return '<div class="nav-group">'+g[0]+'</div>'+g[1].map(function(id){return nav.find(function(n){return n[0]===id;});}).filter(Boolean).map(navLink).join('');}).join('')+'<div class="sidebar-footer"><div class="sidebar-foot-card"><b>'+icon('shield',13)+' &nbsp; Veri kaynağı</b><p>Bu sürüm örnek kayıtlarla çalışan etkileşimli bir ürün ön izlemesidir. Gerçek entegrasyonları göstermez.</p><button class="btn small" style="margin-top:11px" data-go="settings">Sürüm bilgisi '+icon('arrow',12)+'</button></div><div class="sidebar-meta">YÖNETAI / ÜRÜN ÖN İZLEME</div></div>';
 var mo='<div class="overlay-nav '+(state.nav?'open':'')+'" data-action="navClose"></div>';
-var top='<header class="topbar"><div class="top-left"><button type="button" class="top-button mobile-only" data-action="navToggle" aria-label="Menüyü aç">'+icon('menu',19)+'</button><button type="button" class="top-button mobile-only mobile-search-btn" data-action="search" aria-label="Uygulamada ara">'+icon('search',19)+'</button><span class="mobile-brand" aria-label="YönetAI">Yönet<span>AI</span></span><div class="breadcrumb">Çınar Park <span class="sep">/</span> <b>'+esc(navName())+'</b></div></div><div class="top-right"><div class="search">'+icon('search',15)+'<input id="global-search" aria-label="Daire veya sakin ara" placeholder="Daire, sakin veya işlem ara..." autocomplete="off"></div><span class="demo-tag" title="Temsilî veriler; gerçek hizmet bağlantısı yok">ÖRNEK VERİ</span><button type="button" class="top-button" data-action="notifications" title="Bildirimler" aria-label="Bildirimleri aç">'+icon('bell',17)+'<i class="dot"></i></button><div class="identity"><div class="avatar">'+(state.role==='admin'?'MK':state.role==='resident'?'EK':'TE')+'</div><div><b>'+(state.role==='admin'?'Murat Kaya':state.role==='resident'?'Elif Kaya':'Teknik Ekip')+'</b><small>'+roleName()+'</small></div><select id="role-select" class="role-picker" aria-label="Demo rolünü değiştir"><option value="admin" '+(state.role==='admin'?'selected':'')+'>Yönetici</option><option value="resident" '+(state.role==='resident'?'selected':'')+'>Sakin</option><option value="field" '+(state.role==='field'?'selected':'')+'>Saha Ekibi</option></select></div></div></header>';
+var top=`<header class="topbar">
+  <div class="top-left">
+    <button type="button" class="top-button mobile-only" data-action="navToggle" aria-label="Menüyü aç">${icon('menu', 19)}</button>
+    <button type="button" class="top-button mobile-only mobile-search-btn" data-action="search" aria-label="Uygulamada ara">${icon('search', 19)}</button>
+    <span class="mobile-brand" aria-label="YönetAI">Yönet<span>AI</span></span>
+    <div class="breadcrumb">Çınar Park <span class="sep">/</span> <b>${esc(navName())}</b></div>
+  </div>
+  <div class="top-right">
+    <div class="search">${icon('search', 15)}<input id="global-search" aria-label="Uygulamada ara"
+      placeholder="${state.role === 'admin' ? 'Daire, sakin veya işlem ara…' : 'Talep veya duyuru ara…'}" autocomplete="off"></div>
+    <span class="demo-tag">ÖRNEK VERİ</span>
+    <button type="button" class="top-button" data-action="notifications" aria-label="Bildirimleri aç">${icon('bell', 17)}<i class="dot"></i></button>
+    ${demoAccountMenu()}
+  </div>
+</header>`;
 var mobileItems=nav.filter(function(x){return ['overview','resident','field','dues','tickets','meters'].indexOf(x[0])>=0;}).slice(0,4);var b='<nav class="mobile-nav" aria-label="Mobil gezinme">'+mobileItems.map(function(x){return '<button type="button" class="'+(state.page===x[0]?'active':'')+'" data-go="'+x[0]+'">'+icon(x[2],20)+'<span>'+x[1].replace(' & Tahsilat','').replace(' & Ödemeler','')+'</span></button>';}).join('')+'<button type="button" data-action="navToggle">'+icon('menu',20)+'<span>Diğer</span></button></nav>';
-return '<div class="app">'+mo+'<aside class="sidebar '+(state.nav?'open':'')+'">'+menu+'</aside><div class="main-wrap">'+top+'<main class="page" id="main-content">'+content+'<div class="footer-note">YönetAI · Ürün ön izlemesi. Kayıtlar bu tarayıcıda tutulur; gerçek ödeme, banka, mesaj, kapı ve sayaç sistemleri bağlı değildir.</div></main></div>'+b+'</div>'+modalHTML();}
+return '<div class="app">'+mo+'<aside class="sidebar '+(state.nav?'open':'')+'">'+menu+'</aside><div class="main-wrap">'+top+'<main class="page" id="main-content" tabindex="-1">'+content+'<div class="footer-note">YönetAI · Ürün ön izlemesi. Kayıtlar bu tarayıcıda tutulur; gerçek ödeme, banka, mesaj, kapı ve sayaç sistemleri bağlı değildir.</div></main></div>'+b+'</div>'+modalHTML();}
 function title(over,head,sub,actions){return '<div class="page-title"><div><div class="eyebrow">'+over+'</div><h1>'+head+'</h1><p class="subtitle">'+sub+'</p></div><div class="header-actions">'+(actions||'')+'</div></div>';}
 function metric(lbl,num,note,ic,trend){return '<div class="card metric"><div class="metric-top">'+esc(lbl)+'<div class="metric-icon">'+icon(ic||'chart',15)+'</div></div><div class="metric-val">'+num+'</div><div class="metric-bottom">'+(trend?'<span class="trend '+(trend.indexOf('-')===0?'bad':'')+'">'+esc(trend)+'</span>':'')+esc(note)+'</div></div>';}
 function chartSVG(series){var paid=series||[56,68,61,79,83,92],expense=[43,48,51,58,53,65],months=paid.length===12?['Ara','Oca','Şub','Mar','Nis','May','Haz','Tem','Ağu','Eyl','Eki','Kas']:['Haz','Tem','Ağu','Eyl','Eki','Kas'];var count=paid.length,step=600/(count-1);var p=paid.map(function(n,i){return [28+i*step,184-(n*1.65)];});var e=expense.map(function(n,i){return [28+i*step,184-(n*1.65)];});function path(points){return points.map(function(v,i){return (i?'L':'M')+v[0]+','+v[1];}).join(' ');}var area=path(p)+' L'+p[p.length-1][0]+',184 L28,184 Z';var grid=[25,65,105,145,184].map(function(y){return '<line class="chart-gridline" x1="28" y1="'+y+'" x2="628" y2="'+y+'"/>';}).join('');var labels=months.map(function(m,i){return '<text class="chart-label" x="'+(28+i*step)+'" y="206" text-anchor="middle">'+m+'</text>';}).join('');var dots=p.map(function(v){return '<circle cx="'+v[0]+'" cy="'+v[1]+'" r="3.8" fill="white" stroke="#126bc8" stroke-width="2.4"/>';}).join('');return '<div class="chart-wrap"><svg viewBox="0 0 650 222" role="img" aria-label="Temsilî aidat tahsilat ve gider grafiği"><defs><linearGradient id="garea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#77aef1" stop-opacity=".27"/><stop offset="1" stop-color="#77aef1" stop-opacity="0"/></linearGradient></defs>'+grid+'<path d="'+area+'" fill="url(#garea)"/><path d="'+path(e)+'" fill="none" stroke="#a7c5e6" stroke-width="2.4" stroke-dasharray="4 6"/><path d="'+path(p)+'" fill="none" stroke="#126bc8" stroke-width="3.7" stroke-linecap="round" stroke-linejoin="round"/>'+dots+labels+'</svg></div><div class="legend"><span><b></b> Tahsilat</span><span class="l2"><b></b> Giderler</span><span style="margin-left:auto;color:#a0aebc">Örnek veriler</span></div>';}
 function quick(label,desc,ic,action){return '<button type="button" class="quick-item" data-action="'+action+'"><span class="quick-icon">'+icon(ic,16)+'</span><span class="quick-title"><strong>'+label+'</strong><small>'+desc+'</small></span>'+icon('chevron',14)+'</button>';}
-function dashboard(){var ttl=title(new Date().toLocaleDateString('tr-TR',{day:'numeric',month:'long',year:'numeric',weekday:'long'}).toLocaleUpperCase('tr-TR'),'Yönetim Özeti','Çınar Park Sitesi · Kasım 2026 örnek dönemi',button('Aidat Listesini İndir','duesCSV','', 'download')+button('İşlem Oluştur','newOperation','primary','plus'));
+function dashboard(){var ttl=title(new Date().toLocaleDateString('tr-TR',{day:'numeric',month:'long',year:'numeric',weekday:'long'}).toLocaleUpperCase('tr-TR'),'Yönetim merkezi','Çınar Park Sitesi · Kasım 2026 dönemi · Örnek kayıtlar',button('Aidat Listesini İndir','duesCSV','', 'download')+button('İşlem Oluştur','newOperation','primary','plus'));
 var hero='<section class="hero"><div class="hero-top"><span class="light-label">YÖNETİLEN PORTFÖY</span><span class="light-label">4 BLOK · 128 DAİRE</span></div><h2>Çınar Park <span style="color:#aed4ff">Sitesi</span></h2><p>Daireler, tahsilat takibi ve bakım süreçlerinin tek ekrandaki özeti. Görüntülenen veriler örnek kayıtlarla sınırlıdır.</p><div class="hero-actions">'+button('Site detayları','units','', 'building')+button('Duyuru oluştur','newNews','ghost','plus')+'</div></section>';
 var paidUnits=state.units.filter(function(u){return /^Ödendi|^İşlendi/.test(u.status);});var openTickets=state.tickets.filter(function(t){return t.status!=='Tamamlandı';});var metrics='<div class="grid cols-4 mb16">'+metric('Örnek tahsilat',String(Math.round(paidUnits.length/Math.max(state.units.length,1)*100))+'%','kayıtlar içindeki oran','wallet')+metric('Tahsil edilen',currency(paidUnits.reduce(function(a,u){return a+u.amount;},0)),'örnek dönem toplamı','chart')+metric('Kayıtlı daire',state.units.length+' / 128','4 blok · örnek kapsam','building')+metric('Açık talepler',String(openTickets.length),'takip edilen iş emri','tool')+'</div>';
 var chart='<section class="card card-pad"><div class="section-head"><div><h3>Tahsilat eğilimi · örnek grafik</h3><p>Tahsilat ve giderlerin dönemsel karşılaştırması</p></div><div class="seg"><button data-action="range6" class="'+(state.range==='6'?'on':'')+'">6 Ay</button><button data-action="range12" class="'+(state.range==='12'?'on':'')+'">12 Ay</button></div></div>'+chartSVG(state.range==='12'?[46,49,52,55,54,58,56,68,61,79,83,92]:null)+'</section>';
@@ -48,8 +181,53 @@ var actions='<section class="card card-pad"><div class="section-head"><div><h3>B
 var transactions='<section class="card card-pad"><div class="section-head"><div><h3>Son hareketler</h3><p>Örnek daire kayıtlarından hareketler</p></div><button class="section-link" data-go="dues">Aidat kayıtları '+icon('arrow',13)+'</button></div>'+state.units.slice(0,4).map(function(u){return [u.unit,u.status==='Ödendi'?'Tahsilat kaydı':'Aidat takibi','Kasım 2026',currency(u.amount),'credit'];}).map(function(r){return '<div class="activity"><span class="activity-icon">'+icon(r[4],15)+'</span><div class="activity-body"><strong>'+r[1]+' · '+r[0]+'</strong><small>'+r[2]+'</small></div><span class="activity-price">'+r[3]+'</span></div>';}).join('')+'</section>';
 var site='<section class="card card-pad"><div class="section-head"><div><h3>Kontrol listesi</h3><p>Örnek kayıtlar üzerinden kontrol görünümü</p></div><span class="pill info">Kasım 2026</span></div><div class="bars">'+[['Ödeme durumu',Math.round(paidUnits.length/Math.max(state.units.length,1)*100)],['Daire örnek kaydı',Math.round(state.units.length/128*100)],['Sayaç okuma durumu',Math.round(state.meters.filter(function(m){return m.status==='Okundu'||m.status==='İçe aktarıldı';}).length/Math.max(state.meters.length,1)*100)],['Tamamlanan görev',Math.round(state.tickets.filter(function(t){return t.status==='Tamamlandı';}).length/Math.max(state.tickets.length,1)*100)]].map(function(p){return '<div><div class="bar-label"><span>'+p[0]+'</span><strong>%'+p[1]+'</strong></div><div class="bar-track"><div style="width:'+p[1]+'%"></div></div></div>';}).join('')+'</div><div class="notice" style="margin-top:20px;margin-bottom:0">'+icon('spark',16)+' <span>Daire ve sayaç kapsama oranları yalnızca bu demoya eklenen örnek kayıtlar için hesaplanır.</span></div></section>';
 return ttl+hero+metrics+'<div class="split mb16">'+chart+actions+'</div><div class="split">'+transactions+site+'</div>';}
-function duesPage(){var sub=state.role==='resident'?'B-08 dairenizin ödeme ve dönem detayları.':'Çınar Park Sitesi · Kasım 2026 · örnek tahsilat verileri.';var actions=state.role==='admin'?button('CSV İndir','duesCSV','','download')+button('Yeni Tahakkuk','newDues','primary','plus'):button('Ödeme Simülasyonu','pay','primary','credit');var head=title('FİNANS YÖNETİMİ','Aidat & Tahsilat',sub,actions);
-if(state.role==='resident'){var unit=state.units.find(function(x){return x.unit==='B-08';})||seedUnits[3];return head+'<div class="notice">'+icon('shield',18)+' <div><strong>Güvenli demo alanı.</strong> Bu ön izleme gerçek kart bilgisi toplamaz veya para tahsil etmez.</div></div><div class="split-alt"><div class="card card-pad"><div class="section-head"><h3>Kasım 2026 · Aidat detayınız</h3>'+badge(unit.status)+'</div><div class="metric-val" style="font-size:37px">'+currency(unit.amount)+'</div><div class="meter-stat"><span>Aidat payı</span><span>₺3.750</span></div><div class="meter-stat"><span>Ortak gider</span><span>₺500</span></div><div class="meter-stat"><span>Otopark payı</span><span>₺250</span></div><div class="meter-stat"><span>Son ödeme</span><span>30 Kasım 2026</span></div><div style="margin-top:20px">'+button('Ödeme adımını görüntüle','pay','primary','credit')+'</div></div><div class="card card-pad"><div class="section-head"><h3>Ödeme geçmişi</h3></div>'+['Ekim 2026','Eylül 2026','Ağustos 2026'].map(function(m){return '<div class="activity"><span class="activity-icon">'+icon('check',14)+'</span><div class="activity-body"><strong>'+m+'</strong><small>Aidat · örnek kayıt</small></div>'+badge('Ödendi')+'</div>';}).join('')+'</div></div>';}
+function residentUnitCode(){return DEMO_ACCOUNTS.resident.unit;}
+function residentUnit(){
+  return state.units.find(function(unit){return unit.unit===residentUnitCode();})||null;
+}
+function residentRecords(records){
+  return records.filter(function(record){return record.unit===residentUnitCode();});
+}
+function canPreviewResidentPayment(unit){
+  return unit&&Number(unit.amount)>0&&unit.status!=='Ödendi';
+}
+function residentPaymentPreview(){
+  var unit=residentUnit();
+  if(!canPreviewResidentPayment(unit))return '<div class="empty">Simülasyon için açık aidat kaydı bulunamadı.</div>';
+  return '<div class="notice warning">'+icon('shield',17)+'<span>Bu işlem yalnızca bu tarayıcıda bir demo onayı oluşturur.</span></div>'+
+    '<div class="row"><div><p class="eyebrow">KASIM 2026</p><div class="metric-val">'+currency(unit.amount)+'</div>'+
+    '<p class="subtitle">'+esc(unit.unit)+' · '+esc(unit.name)+'</p></div>'+icon('credit',35)+'</div>'+
+    '<div class="meter-stat"><span>Son ödeme tarihi</span><span>'+esc(unit.date||'—')+'</span></div>';
+}
+function simulateResidentPayment(){
+  if(state.role!=='resident')return;
+  var unit=residentUnit();
+  if(!canPreviewResidentPayment(unit))return;
+  save('resident-payment',{unit:unit.unit,amount:Number(unit.amount),date:todayISO()});
+  go('dues');
+  toast('Ödeme simülasyonu bu tarayıcıya kaydedildi.');
+}
+function residentDuesPage(){
+  var unit=residentUnit();
+  var head=title('DAİREM','Aidat ve Ödemeler',esc(residentUnitCode())+' · Kasım 2026');
+  if(!unit)return head+'<div class="card empty">Daireniz için aidat kaydı bulunamadı.</div>';
+  var simulation=storage('resident-payment',null);
+  if(simulation?.unit!==unit.unit){
+    simulation=unit.status==='İşlendi (demo)'?{amount:unit.amount,date:null}:null;
+  }
+  var history=simulation
+    ?'<div class="activity"><span class="activity-icon">'+icon('check',14)+'</span><div class="activity-body"><strong>'+currency(simulation.amount)+'</strong>'+
+      '<small>'+esc(simulation.date?dateTR(simulation.date):'Önceki demo kaydı')+'</small></div>'+badge('Demo onayı')+'</div>'
+    :'<div class="empty">Henüz ödeme simülasyonu yapılmadı.</div>';
+  return head+'<div class="split-alt"><section class="card card-pad"><div class="section-head"><h3>Dönem aidatı</h3>'+badge(unit.status)+'</div>'+
+    '<div class="metric-val">'+currency(unit.amount)+'</div><div class="meter-stat"><span>Son ödeme tarihi</span><span>'+esc(unit.date||'—')+'</span></div>'+
+    (canPreviewResidentPayment(unit)?'<div class="header-actions">'+button('Ödeme Simülasyonu','pay','primary','credit')+'</div>':'')+
+    '</section><section class="card card-pad"><div class="section-head"><h3>Son ödeme simülasyonu</h3></div>'+history+
+    '<p class="subtitle">Demo onayı yalnızca bu tarayıcıya kaydedilir. Aidat kaydı ayrı tutulur.</p></section></div>';
+}
+function duesPage(){
+if(state.role==='resident')return residentDuesPage();
+var head=title('FİNANS YÖNETİMİ','Aidat & Tahsilat','Çınar Park Sitesi · Kasım 2026 · örnek tahsilat verileri.',button('CSV İndir','duesCSV','','download')+button('Yeni Tahakkuk','newDues','primary','plus'));
 var total=state.units.reduce(function(a,u){return a+u.amount;},0);var settled=state.units.filter(function(u){return /^Ödendi|^İşlendi/.test(u.status);});var stats='<div class="grid cols-4 mb16">'+metric('Örnek tahakkuk',currency(total),'12 kayıtla sınırlı','wallet')+metric('Ödenen kayıtlar',currency(settled.reduce(function(a,u){return a+u.amount;},0)),'örnek kayıtlar','chart')+metric('Geciken tutar',currency(state.units.filter(function(u){return u.status==='Gecikti';}).reduce(function(a,u){return a+u.amount;},0)),'örnek kayıtlar','alert')+metric('Örnek tahsilat',Math.round(settled.length/Math.max(state.units.length,1)*100)+'%','kayıt bazında','check')+'</div>';
 var filtered=state.units.filter(function(u){var tab=state.tab;if(tab!=='all'&&tab!==u.status)return false;var q=state.query.toLocaleLowerCase('tr');return !q||[u.unit,u.name,u.block].join(' ').toLocaleLowerCase('tr').includes(q);});
 var tabs='<div class="tabs"><button data-tab="all" class="'+(state.tab==='all'?'active':'')+'">Tümü</button><button data-tab="Ödendi" class="'+(state.tab==='Ödendi'?'active':'')+'">Ödenen</button><button data-tab="Bekliyor" class="'+(state.tab==='Bekliyor'?'active':'')+'">Bekleyen</button><button data-tab="Gecikti" class="'+(state.tab==='Gecikti'?'active':'')+'">Geciken</button></div>';
@@ -61,25 +239,302 @@ content+='<div class="site-banner"><div class="photo"></div><div class="info"><s
 content+='<div class="grid cols-4 mb16">'+['A','B','C','D'].map(function(b,i){return metric(b+' Blok','32','bağımsız bölüm','building');}).join('')+'</div>';
 content+='<div class="toolbar"><h3 style="font-size:14px">Sakin ve Daire Rehberi</h3><input id="filter-search" class="filterbox" placeholder="İsim veya daire ara" value="'+esc(state.query)+'"></div>';
 var filtered=state.units.filter(function(u){return !state.query||[u.name,u.unit,u.block].join(' ').toLocaleLowerCase('tr').includes(state.query.toLocaleLowerCase('tr'));});content+='<div class="card table-wrap"><table class="data-table"><thead><tr><th>Bağımsız Bölüm</th><th>İlgili Kişi</th><th>Blok</th><th>Güncel Aidat</th><th>Ödeme Durumu</th><th>İşlem</th></tr></thead><tbody>'+filtered.map(function(u){return '<tr><td class="td-bold">'+esc(u.unit)+'</td><td>'+esc(u.name)+'</td><td>'+esc(u.block)+'</td><td>'+currency(u.amount)+'</td><td>'+badge(u.status)+'</td><td><button class="btn small" data-action="unitDetails" data-id="'+u.id+'">Görüntüle</button></td></tr>';}).join('')+'</tbody></table></div>';return content;}
-function meterPage(){var isResident=state.role==='resident',isField=state.role==='field',kind=state.meterKind,info={water:['Su Tüketimi','m³','droplet','1.842 m³'],electric:['Elektrik Tüketimi','kWh','activity','21.460 kWh'],gas:['Doğalgaz Tüketimi','m³','activity','5.106 m³']}[kind];var head=title('AKILLI TÜKETİM & ÖLÇÜM',isResident?'Sayaçlarım':'Sayaç Okuma Merkezi',isResident?'Daire B-08 · Örnek tüketim verileri':'Su, elektrik ve doğalgaz tüketim takibi · '+state.meters.length+' örnek sayaç kaydı',isResident?'':button('CSV Dışa Aktar','metersCSV','','download')+button('CSV İçe Aktar','csvImport','primary','plus'));var selectors='<div class="meter-selectors mb16">'+[['water','Su','droplet'],['electric','Elektrik','activity'],['gas','Doğalgaz','activity']].map(function(a){return '<button class="'+(kind===a[0]?'active':'')+'" data-meter="'+a[0]+'">'+icon(a[2],15)+a[1]+'</button>';}).join('')+'</div>';
+function meterPage(){
+var isResident=state.role==='resident',kind=state.meterKind;
+var info={water:['Su Tüketimi','m³','droplet','1.842 m³'],electric:['Elektrik Tüketimi','kWh','activity','21.460 kWh'],gas:['Doğalgaz Tüketimi','m³','activity','5.106 m³']}[kind];
+var head=title('AKILLI TÜKETİM & ÖLÇÜM',isResident?'Sayaçlarım':'Sayaç Okuma Merkezi',
+  isResident?esc(residentUnitCode())+' · Son örnek sayaç okumaları':'Su, elektrik ve doğalgaz tüketim takibi · '+state.meters.length+' örnek sayaç kaydı',
+  isResident?'':button('CSV Dışa Aktar','metersCSV','','download')+button('CSV İçe Aktar','csvImport','primary','plus'));
+var selectors='<div class="meter-selectors mb16">'+[['water','Su','droplet'],['electric','Elektrik','activity'],['gas','Doğalgaz','activity']].map(function(a){return '<button type="button" class="'+(kind===a[0]?'active':'')+'" aria-pressed="'+(kind===a[0])+'" data-meter="'+a[0]+'">'+icon(a[2],15)+a[1]+'</button>';}).join('')+'</div>';
 var notice='<div class="notice warning">'+icon('alert',17)+'<div><strong>Donanım bağlantısı henüz kurulmadı.</strong> Aşağıdaki değerler temsilî veya manuel CSV kayıtlarıdır; gerçek zamanlı/uzaktan okuma yapıldığı anlamına gelmez. Gateway/M-Bus entegrasyonu sonraki aşamadır.</div></div>';
-var rows=(isResident?state.meters.filter(function(m){return m.unit==='B-08';}):state.meters);
+var rows=isResident?residentRecords(state.meters):state.meters;
 var table='<section class="card card-pad"><div class="section-head"><div><h3>'+(isResident?'Daire sayacım':'Sayaç kayıtları')+'</h3><p>Son kayıt zamanı ve veri kalitesi</p></div><span class="pill info">ÖRNEK VERİ</span></div><div class="table-wrap"><table class="data-table"><thead><tr><th>Daire / Sayaç</th><th>Son Endeks</th><th>Kayıt Zamanı</th><th>Pil</th><th>Veri Durumu</th></tr></thead><tbody>'+rows.map(function(m){return '<tr><td class="td-bold">'+esc(m.unit)+'<span class="td-small">'+esc(m.id)+'</span></td><td class="td-bold">'+(m.status==='Bağlantı yok'?'—':(kind==='water'?m.water:kind==='electric'?m.electric:m.gas)+' '+info[1])+'</td><td>'+esc(m.date)+'<span class="td-small">Manuel / demo</span></td><td>'+esc(m.battery)+'%</td><td>'+badge(m.status)+'</td></tr>';}).join('')+'</tbody></table></div></section>';
+if(isResident)return head+selectors+(rows.length?table:'<div class="card empty">Daireniz için sayaç kaydı bulunamadı.</div>');
 var validRows=rows.filter(function(m){return m.status!=='Bağlantı yok';});var totalRead=validRows.reduce(function(sum,m){return sum+Number(m[kind]||0);},0);var stats='<div class="grid cols-4 mb16">'+metric(info[0],totalRead.toLocaleString('tr-TR',{maximumFractionDigits:1})+' '+info[1],'örnek kayıtların toplamı',info[2])+metric('Örnek sayaç adedi',String(rows.length),'bağımsız bölüm bazında','building')+metric('Kayıt bekleyen',String(rows.filter(function(m){return m.status==='Bağlantı yok';}).length),'manuel kontrol gereken','clock')+metric('Uyarı',String(rows.filter(function(m){return m.status==='Anomali';}).length),'inceleme gerektiren','alert')+'</div>';
 var blocks=['A','B','C','D'].map(function(k){return [k+' Blok',rows.filter(function(m){return m.unit[0]===k&&m.status!=='Bağlantı yok';}).reduce(function(sum,m){return sum+Number(m[kind]||0);},0)];});var blockMax=Math.max.apply(null,blocks.map(function(x){return x[1];}).concat([1]));var insights='<section class="card card-pad"><div class="section-head"><div><h3>Bloklara Göre Tüketim</h3><p>Bu demo içindeki kayıtların dağılımı</p></div></div><div class="bars">'+blocks.map(function(x){return '<div><div class="bar-label"><span>'+x[0]+'</span><span>'+x[1].toLocaleString('tr-TR',{maximumFractionDigits:1})+' '+info[1]+'</span></div><div class="bar-track"><div style="width:'+Math.round(x[1]/blockMax*100)+'%"></div></div></div>';}).join('')+'</div></section>';
 var area='<section class="card card-pad"><div class="section-head"><div><h3>Tüketim analizi</h3><p>Son altı aylık temsilî endeks karşılaştırması</p></div><span class="pill info">Örnek</span></div>'+chartSVG([46,53,59,68,61,72])+'</section>';
 return head+notice+selectors+stats+'<div class="split mb16">'+area+insights+'</div>'+table+'<input type="file" id="meter-csv" accept=".csv,text/csv" style="display:none" aria-label="Sayaç CSV dosyası">';}
-function ticketPage(){var isResident=state.role==='resident';var counts={Yeni:0,Atandı:0,İşlemde:0,Tamamlandı:0};state.tickets.forEach(function(t){counts[t.status]=(counts[t.status]||0)+1;});var header=title('OPERASYON YÖNETİMİ',isResident?'Taleplerim':'Arıza & İş Emirleri',isResident?'Dairenizden oluşturulan taleplerin örnek takibi.':'İş emirlerinin atanması, önceliklendirme ve saha süreçleri.',button('Yeni Talep','newTicket','primary','plus'));
-var visible=state.tickets.filter(function(t){return !isResident||t.unit==='B-08';});if(isResident){return header+'<div class="notice">'+icon('tool',17)+' Kayıtlar bu tarayıcıda örnek olarak saklanır. Gerçek yönetim ekibine gönderim yapılmaz.</div>'+visible.map(function(t){return '<div class="card news-card"><span class="icon-bubble">'+icon('tool',18)+'</span><div style="flex:1"><strong>'+esc(t.title)+'</strong><p>'+esc(t.desc)+'</p><small>#TK-'+t.id+' · '+esc(t.category)+' · '+esc(t.unit)+'</small></div>'+badge(t.status)+'</div>';}).join('')+'<div style="margin-top:18px">'+button('Yeni Talep Oluştur','newTicket','primary','plus')+'</div>';}
-var metrics='<div class="grid cols-4 mb16">'+metric('Yeni talepler',String(counts.Yeni),'iş emri','tool')+metric('Atandı',String(counts.Atandı),'sahaya aktarıldı','users')+metric('İşlemde',String(counts.İşlemde),'aktif takip','clock')+metric('Tamamlandı',String(counts.Tamamlandı),'bu örnek veri seti','check')+'</div>';
-var cols=['Yeni','Atandı','İşlemde'];var kanban='<div class="kanban">'+cols.map(function(status){return '<div class="kanban-col"><div class="kanban-head">'+status+'<span class="pill info">'+counts[status]+'</span></div>'+visible.filter(function(t){return t.status===status;}).map(function(t){return '<div class="kanban-card"><div class="meta"><span>#TK-'+t.id+' · '+esc(t.category)+'</span>'+badge(t.priority)+'</div><h4>'+esc(t.title)+'</h4><p>'+esc(t.desc)+'</p><div class="card-end"><span style="color:var(--muted);font-size:10px">'+esc(t.unit)+'</span><button type="button" data-action="advanceTicket" data-id="'+t.id+'">İlerlet '+icon('arrow',11)+'</button></div></div>';}).join('')+(counts[status]?'':'<div class="empty">Bu aşamada talep yok</div>')+'</div>';}).join('')+'</div>';
-return header+'<div class="notice">'+icon('spark',16)+'<span>İş emrini bir sonraki aşamaya geçirmek için kart üzerindeki <strong>İlerlet</strong> düğmesini kullanın. Değişiklik yalnızca bu tarayıcıda saklanır.</span></div>'+metrics+kanban+'<div style="margin-top:17px" class="card card-pad"><div class="section-head"><h3>Tamamlanan işler</h3></div>'+visible.filter(function(t){return t.status==='Tamamlandı';}).map(function(t){return '<div class="activity"><span class="activity-icon">'+icon('check',14)+'</span><div class="activity-body"><strong>'+esc(t.title)+'</strong><small>#TK-'+t.id+' · '+esc(t.unit)+'</small></div>'+badge('Tamamlandı')+'</div>';}).join('')+'</div>';}
+var TICKET_TEAMS = ['Teknik Ekip', 'Mehmet / Teknik', 'Elektrik Ekibi', 'Temizlik Ekibi'];
+var TICKET_CATEGORIES = ['Teknik', 'Elektrik', 'Su', 'Temizlik', 'Otopark', 'Hizmet'];
+
+function hasTicketOwner(ticket) {
+  return Boolean(ticket.owner && ticket.owner !== 'Atanmadı');
+}
+
+function ticketStatus(ticket) {
+  if (ticket.status === 'Tamamlandı') return ticket.status;
+  if (hasTicketOwner(ticket) && ['Atandı', 'İşlemde'].includes(ticket.status)) return ticket.status;
+  return 'Yeni';
+}
+
+function visibleTickets() {
+  if (state.role === 'admin') return state.tickets;
+  if (state.role === 'resident') return state.tickets.filter(function(ticket) { return ticket.unit === residentUnitCode(); });
+  if (state.role === 'field') return state.tickets.filter(function(ticket) { return hasTicketOwner(ticket) && ticketStatus(ticket) !== 'Yeni'; });
+  return [];
+}
+
+function ticketById(id) {
+  return visibleTickets().find(function(ticket) { return String(ticket.id) === String(id); });
+}
+
+function canAssignTicket(ticket) {
+  return state.role === 'admin' && ticket && ['Yeni', 'Atandı'].includes(ticketStatus(ticket));
+}
+
+function canCreateTicket() {
+  return state.role === 'admin' || state.role === 'resident';
+}
+
+function ticketOptions(values, selected) {
+  return values.map(function(value) {
+    return '<option value="' + esc(value) + '"' + (value === selected ? ' selected' : '') + '>' + esc(value) + '</option>';
+  }).join('');
+}
+
+function requestTicketForm(service) {
+  var unit = state.role === 'resident'
+    ? '<input value="' + esc(residentUnitCode()) + '" readonly>'
+    : '<select name="unit" required><option value="">Daire seçin</option>' + ticketOptions(state.units.map(function(row) { return row.unit; })) + '</select>';
+  return '<form id="form-ticket"><label class="field">Talep konusu<input name="title" maxlength="90" required placeholder="Örn. B Blok su kaçağı" value="' + esc(service || '') + '"></label>' +
+    '<label class="field">Kategori<select name="category">' + ticketOptions(TICKET_CATEGORIES, service ? 'Hizmet' : 'Teknik') + '</select></label>' +
+    '<label class="field">Daire' + unit + '</label><label class="field">Açıklama<textarea name="desc" maxlength="300" required placeholder="Sorunu açıklayın"></textarea></label>' +
+    '<label class="field">Öncelik<select name="priority"><option>Normal</option><option>Acil</option></select></label></form>';
+}
+
+function ticketWorkflowForm(kind, ticket) {
+  var hidden = '<input type="hidden" name="id" value="' + esc(ticket.id) + '">';
+  var context = '<p class="subtitle mb16">' + esc(ticket.title) + ' · ' + esc(ticket.unit) + '</p>';
+  if (kind === 'assignTicket') {
+    return '<form id="form-ticket-assign">' + context + '<label class="field">Saha ekibi<select name="owner" required><option value="">Ekip seçin</option>' +
+      ticketOptions(TICKET_TEAMS, ticket.owner) + '</select></label>' + hidden + '</form>';
+  }
+  return '<form id="form-ticket-complete">' + context + '<label class="field">Yapılan işlem<textarea name="note" required maxlength="300" placeholder="Örn. Arızalı parça değiştirildi ve kontrol edildi"></textarea></label>' + hidden + '</form>';
+}
+
+function updateTicket(ticket, status, message) {
+  ticket.status = status;
+  save('tickets',state.tickets);
+  state.modal = null;
+  render();
+  toast(message);
+}
+
+function openTicketAction(action, id) {
+  var ticket = ticketById(id);
+  if (!ticket) return;
+  if (action === 'assignTicket') {
+    if (canAssignTicket(ticket)) openModal('assignTicket', {id: ticket.id});
+    return;
+  }
+  if (state.role !== 'field') return;
+  if (ticketStatus(ticket) === 'Atandı') updateTicket(ticket, 'İşlemde', 'İş emri başlatıldı.');
+  else if (ticketStatus(ticket) === 'İşlemde') openModal('completeTicket', {id: ticket.id});
+}
+
+function submitTicketForm(formId, values) {
+  if (formId === 'form-ticket') {
+    if (!canCreateTicket()) return;
+    var unit = state.role === 'resident' ? residentUnitCode() : values.unit;
+    var title = String(values.title || '').trim();
+    var description = String(values.desc || '').trim();
+    if (!title || !description || !state.units.some(function(row) { return row.unit === unit; })) {
+      toast('Talep konusu, açıklaması ve dairesi gerekli.');
+      return;
+    }
+    if (!TICKET_CATEGORIES.includes(values.category) || !['Normal','Acil'].includes(values.priority)) return;
+    var id = state.tickets.reduce(function(maximum, ticket) { return Math.max(maximum, Number(ticket.id) || 0); }, 2040) + 1;
+    state.tickets.unshift({id: id, title: title, category: values.category, unit: unit, status: 'Yeni', priority: values.priority, owner: 'Atanmadı', desc: description});
+    save('tickets',state.tickets);
+    go('tickets');
+    toast('Talep demo kayıtlarına eklendi.');
+    return;
+  }
+
+  var ticket = ticketById(values.id);
+  if (!ticket || !state.modal || String(state.modal.id) !== String(ticket.id)) return;
+  if (formId === 'form-ticket-assign' && state.modal.type === 'assignTicket' && canAssignTicket(ticket)) {
+    if (!TICKET_TEAMS.includes(values.owner)) return;
+    ticket.owner = values.owner;
+    updateTicket(ticket, 'Atandı', 'İş emri ekibe atandı.');
+  }
+  if (formId === 'form-ticket-complete' && state.modal.type === 'completeTicket' && state.role === 'field' && ticketStatus(ticket) === 'İşlemde') {
+    var note = String(values.note || '').trim();
+    if (!note) { toast('Yapılan işlemi kısaca açıklayın.'); return; }
+    ticket.completionNote = note;
+    updateTicket(ticket, 'Tamamlandı', 'İş emri tamamlandı.');
+  }
+}
+
+function sortUrgentTickets(tickets) {
+  return tickets.slice().sort(function(first, second) { return Number(second.priority === 'Acil') - Number(first.priority === 'Acil'); });
+}
+
+function fieldTicketAction(ticket) {
+  var status = ticketStatus(ticket);
+  var id = 'data-id="' + esc(ticket.id) + '"';
+  if (status === 'Atandı') return button('İşe Başla', 'advanceTicket', 'small', 'arrow', id);
+  if (status === 'İşlemde') return button('Tamamla', 'advanceTicket', 'small primary', 'check', id);
+  return '';
+}
+
+function ticketCard(ticket, action) {
+  return '<article class="kanban-card"><div class="meta"><span>#TK-' + esc(ticket.id) + ' · ' + esc(ticket.category) + '</span>' + badge(ticket.priority) + '</div>' +
+    '<h4>' + esc(ticket.title) + '</h4><p>' + esc(ticket.desc) + '</p><div class="card-end" style="flex-wrap:wrap"><span style="color:var(--muted);font-size:10px">' +
+    esc(ticket.unit) + ' · ' + esc(ticketStatus(ticket) === 'Yeni' ? 'Atama bekliyor' : ticket.owner || 'Ekip bilgisi yok') + '</span>' + action + '</div></article>';
+}
+
+function ticketColumn(status, tickets, action) {
+  var rows = sortUrgentTickets(tickets.filter(function(ticket) { return ticketStatus(ticket) === status; }));
+  return '<section class="kanban-col"><div class="kanban-head"><h3>' + status + '</h3>' + badge(String(rows.length)) + '</div>' +
+    (rows.length ? rows.map(function(ticket) { return ticketCard(ticket, action(ticket)); }).join('') : '<div class="empty">Bu aşamada görev yok.</div>') + '</section>';
+}
+
+function completedTickets(tickets) {
+  var rows = tickets.filter(function(ticket) { return ticketStatus(ticket) === 'Tamamlandı'; });
+  return '<section class="card card-pad mt16"><div class="section-head"><h3>Tamamlanan işler</h3></div>' +
+    (rows.length ? rows.map(function(ticket) {
+      return '<div class="activity"><span class="activity-icon">' + icon('check',14) + '</span><div class="activity-body"><strong>' + esc(ticket.title) + '</strong><small>#TK-' +
+        esc(ticket.id) + ' · ' + esc(ticket.unit) + ' · ' + esc(ticket.owner || 'Ekip bilgisi yok') + '</small>' +
+        (ticket.completionNote ? '<small>' + esc(ticket.completionNote) + '</small>' : '') + '</div>' + badge('Tamamlandı') + '</div>';
+    }).join('') : '<div class="empty">Tamamlanan iş yok.</div>') + '</section>';
+}
+
+function ticketPage() {
+  var tickets = visibleTickets();
+  if (state.role === 'resident') {
+    var header = title('DAİRE PORTALIM', 'Taleplerim', residentUnitCode() + ' dairesinin arıza ve hizmet talepleri.', button('Yeni Talep', 'newTicket', 'primary', 'plus'));
+    var cards = tickets.map(function(ticket) {
+      return '<article class="card news-card"><span class="icon-bubble">' + icon('tool',18) + '</span><div style="flex:1"><strong>' + esc(ticket.title) + '</strong><p>' +
+        esc(ticket.desc) + '</p><small>#TK-' + esc(ticket.id) + ' · ' + esc(ticket.category) + '</small>' +
+        (ticket.completionNote ? '<p><b>Saha sonucu</b> ' + esc(ticket.completionNote) + '</p>' : '') + '</div>' + badge(ticketStatus(ticket)) + '</article>';
+    }).join('');
+    return header + (cards || '<section class="card empty">Daireniz için henüz bir talep kaydı yok.</section>');
+  }
+
+  if (state.role === 'field') {
+    var fieldHeader = title('SAHA EKİBİ', 'Görevlerim', 'Sahaya atanan işleri başlatın ve tamamladığınızda sonucu kaydedin.', '');
+    return fieldHeader + '<div class="split">' + ['Atandı', 'İşlemde'].map(function(status) {
+      return ticketColumn(status, tickets, fieldTicketAction);
+    }).join('') + '</div>' + completedTickets(tickets);
+  }
+
+  var adminHeader = title('OPERASYON YÖNETİMİ', 'Arıza & İş Emirleri', 'Yeni talepleri ekiplere atayın ve saha ilerlemesini takip edin.', button('Yeni Talep', 'newTicket', 'primary', 'plus'));
+  var metrics = '<div class="grid cols-4 mb16">' + [
+    ['Yeni', 'Atama bekliyor', 'tool'], ['Atandı', 'Saha ekibini bekliyor', 'users'],
+    ['İşlemde', 'Saha ekibi çalışıyor', 'clock'], ['Tamamlandı', 'Kapanan iş emirleri', 'check'],
+  ].map(function(row) {
+    return metric(row[0], String(tickets.filter(function(ticket) { return ticketStatus(ticket) === row[0]; }).length), row[1], row[2]);
+  }).join('') + '</div>';
+  return adminHeader + metrics + '<div class="kanban">' + ['Yeni', 'Atandı', 'İşlemde'].map(function(status) {
+    return ticketColumn(status, tickets, function(ticket) {
+      return canAssignTicket(ticket) ? button(status === 'Yeni' ? 'Ekibe Ata' : 'Atamayı Değiştir', 'assignTicket', 'small', 'users', 'data-id="' + esc(ticket.id) + '"') : '';
+    });
+  }).join('') + '</div>' + completedTickets(tickets);
+}
 function newsPage(){var header=title('İLETİŞİM MERKEZİ','Duyurular',state.role==='admin'?'Sakinlere yönelik site duyurularını yönetin.':'Sitenizle ilgili güncel bilgilendirmeleri takip edin.',state.role==='admin'?button('Yeni Duyuru','newNews','primary','plus'):'');return header+state.news.map(function(n){return '<section class="card news-card"><span class="icon-bubble">'+icon(n.kind==='Toplantı'?'calendar':'bell',19)+'</span><div style="flex:1"><div class="row" style="justify-content:flex-start;gap:10px;margin-bottom:4px">'+badge(n.kind)+'<small>'+esc(n.date)+'</small></div><strong>'+esc(n.title)+'</strong><p>'+esc(n.body)+'</p></div></section>';}).join('');}
-function visitorPage(){var isRes=state.role==='resident';var header=title('GİRİŞ & GÜVENLİK',isRes?'Ziyaretçi Daveti':'Ziyaretçi Yönetimi','Davet ve ziyaretçi kayıtları · QR/kod entegrasyonu için demo.',button('Yeni Davet','newVisitor','primary','plus'));var visible=state.visitors.filter(function(t){return !isRes||t.unit==='B-08';});return header+'<div class="notice">'+icon('shield',17)+' <div>Üretilen ziyaretçi kodları yalnızca demo amaçlıdır. Gerçek kapı/turnike sistemini açmaz.</div></div><div class="card"><div class="table-wrap"><table class="data-table"><thead><tr><th>Ziyaretçi</th><th>Daire</th><th>Tarih</th><th>Kod</th><th>Durum</th><th>İşlem</th></tr></thead><tbody>'+visible.map(function(x,i){return '<tr><td class="td-bold">'+esc(x.name)+'</td><td>'+esc(x.unit)+'</td><td>'+esc(x.date)+'</td><td class="td-bold">'+esc(x.code)+'</td><td>'+badge(x.status)+'</td><td><button class="btn small" data-action="copyCode" data-id="'+state.visitors.indexOf(x)+'">Kopyala</button></td></tr>';}).join('')+'</tbody></table></div></div>';}
+function visitorHasCode(visitor){return /^\d{6}$/.test(visitor.code);}
+function visitorInviteForm(){
+  var isResident=state.role==='resident';
+  var unit=isResident?residentUnitCode():'A-03';
+  var today=todayISO();
+  return '<form id="form-visitor"><label class="field">Ziyaretçi adı<input name="name" required maxlength="70" placeholder="Ad Soyad"></label>'+
+    '<label class="field">Daire<input name="unit" maxlength="6" required '+(isResident?'readonly':'')+' value="'+esc(unit)+'"></label>'+
+    '<label class="field">Ziyaret tarihi<input name="date" type="date" required min="'+today+'" value="'+today+'"></label>'+
+    '<div class="notice">'+icon('shield',15)+' Davet kodu bu tarayıcıda örnek olarak oluşturulur.</div></form>';
+}
+function saveVisitorInvite(values){
+  if(state.role!=='resident'&&state.role!=='admin')return;
+  var name=String(values.name||'').trim();
+  var unit=state.role==='resident'?residentUnitCode():String(values.unit||'').trim().toLocaleUpperCase('tr-TR');
+  if(!name||!unit){toast('Ziyaretçi adı ve daire bilgisi gerekli.');return;}
+  var date=values.date;
+  if(!date||date<todayISO()){toast('Bugün veya ileri bir tarih seçin.');return;}
+  var code=String(Math.floor(100000+Math.random()*900000));
+  state.visitors.unshift({name:name,unit:unit,date:date,status:'Onaylı',code:code});
+  save('visitors',state.visitors);
+  go('visitors');
+  toast('Örnek ziyaretçi daveti oluşturuldu.');
+}
+function copyVisitorCode(index){
+  if(state.role!=='resident'&&state.role!=='admin')return;
+  var visitor=state.visitors[Number(index)];
+  if(!visitor||!visitorHasCode(visitor)||(state.role==='resident'&&visitor.unit!==residentUnitCode()))return;
+  if(navigator.clipboard&&window.isSecureContext){
+    navigator.clipboard.writeText(visitor.code).then(function(){toast('Örnek kod kopyalandı.');})
+      .catch(function(){toast('Örnek davet kodu '+visitor.code);});
+  }else toast('Örnek davet kodu '+visitor.code);
+}
+function visitorPage(){
+  var isResident=state.role==='resident';
+  var header=title('GİRİŞ VE GÜVENLİK',isResident?'Ziyaretçi Daveti':'Ziyaretçi Yönetimi',
+    isResident?esc(residentUnitCode())+' · Ziyaretçi davetleriniz':'Dairelere ait örnek davet kayıtları',
+    button('Yeni Davet','newVisitor','primary','plus'));
+  var visible=isResident?residentRecords(state.visitors):state.visitors;
+  var notice='<div class="notice">'+icon('shield',17)+' <span>Davetler ve kodlar bu tarayıcıda tutulan demo kayıtlarıdır.</span></div>';
+  if(!visible.length)return header+notice+'<div class="card empty">Henüz ziyaretçi daveti yok.</div>';
+  return header+notice+'<div class="card"><div class="table-wrap"><table class="data-table"><thead><tr><th>Ziyaretçi</th><th>Daire</th><th>Tarih</th><th>Demo kodu</th><th>Durum</th><th>İşlem</th></tr></thead><tbody>'+
+    visible.map(function(visitor){
+      var hasCode=visitorHasCode(visitor);
+      return '<tr><td class="td-bold">'+esc(visitor.name)+'</td><td>'+esc(visitor.unit)+'</td><td>'+esc(dateTR(visitor.date))+'</td>'+
+        '<td class="td-bold">'+(hasCode?esc(visitor.code):'—')+'</td><td>'+badge(visitor.status)+'</td><td>'+
+        (hasCode?button('Kopyala','copyCode','small','copy','data-id="'+state.visitors.indexOf(visitor)+'"'):'—')+'</td></tr>';
+    }).join('')+'</tbody></table></div></div>';
+}
 function servicesPage(){var header=title('YAŞAM SERVİSLERİ','Hizmet Pazarı','Sakinlere özel hizmet keşfi ve talep ön izlemesi.',button('Hizmet Talebi','serviceRequest','primary','plus'));var services=[['Temizlik & Bakım','Daire içi, ortak alan ve periyodik bakım hizmetleri.','leaf'],['Tesisat & Teknik','Su, elektrik ve küçük onarımlar için talep oluşturun.','tool'],['Taşınma & Nakliye','Güvenli taşınma planı ve taşıma ekibi talepleri.','building'],['Otopark & Yıkama','Otopark düzeni ve araç bakım talep yönetimi.','credit'],['Evcil Hayvan Hizmeti','Güvenilir bakım ve yürüyüş talepleri.','home'],['Kargo & Teslimat','Kargo bildirimlerini ve teslimat notlarını yönetin.','file']];return header+'<div class="site-banner"><div class="photo"></div><div class="info"><span class="eyebrow">YAŞAM KALİTESİ</span><h3>İyi bir site, iyi bir yaşam.</h3><p>Ortak alanlardan günlük ihtiyaçlara kadar bütün hizmetleri tek panelden keşfet.</p></div></div><div class="service-grid">'+services.map(function(s){return '<section class="service-card"><div class="ser-icon">'+icon(s[2],20)+'</div><h3>'+s[0]+'</h3><p>'+s[1]+'</p><button class="btn small" data-action="serviceRequest" data-service="'+s[0]+'">Talep Oluştur '+icon('arrow',12)+'</button></section>';}).join('')+'</div>';}
 function financePage(){var settled=state.units.filter(function(u){return /^Ödendi|^İşlendi/.test(u.status);}),total=state.units.reduce(function(s,u){return s+u.amount;},0),income=settled.reduce(function(s,u){return s+u.amount;},0);return title('MALİ YÖNETİM','Finans ve Raporlar','Kasım 2026 · 12 örnek daire kaydının özeti',button('Aidat CSV İndir','duesCSV','','download')+button('Yazdır','print','primary','print'))+'<div class="grid cols-4 mb16">'+metric('Örnek tahakkuk',currency(total),'bu kayıtlar','wallet')+metric('Örnek tahsilat',currency(income),'ödenen kayıtlar','chart')+metric('Ödenmemiş toplam',currency(total-income),'bekleyen + geciken','alert')+metric('Banka bağlantısı','Bağlı değil','örnek CSV görünümü','credit')+'</div><div class="split mb16"><section class="card card-pad"><div class="section-head"><div><h3>Tahsilat analizi</h3><p>Grafik, uygulama tasarımını göstermek amacıyla üretilmiştir; gerçek muhasebe verisi değildir.</p></div></div>'+chartSVG()+'</section><section class="card card-pad"><div class="section-head"><div><h3>Finans iş akışları</h3><p>Örnek kayıtlarla deneyin</p></div></div><div class="action-stack">'+quick('Banka hareketlerini eşleştir','Kayıtlarla aidatları karşılaştır','credit','bank')+quick('Tahakkuk listesi','Daire bazında ödeme durumları','wallet','dues')+quick('Belgeler ve kararlar','Yönetim belgelerini görüntüle','file','documents')+'</div></section></div><div class="notice">'+icon('shield',16)+' Bu ekran sadece örnek daire kayıtlarına dayalıdır. Kasa, banka ve resmi muhasebe bağlantısı yapılmamıştır.</div>';}
-function residentPage(){var unit=state.units.find(function(x){return x.unit==='B-08';})||seedUnits[3];return title('DAİRE PORTALIM','Merhaba, Elif.','Çınar Park Sitesi · B Blok / Daire 08',button('Davet Oluştur','newVisitor','primary','plus'))+'<div class="resident-hero"><span class="light-label" style="width:max-content">SİTEMDE BUGÜN</span><h2>Çınar Park <span style="color:#b7d8ff">Sitesi</span></h2><p>Aidat durumunuzu, yeni duyuruları ve bakım taleplerinizi tek ekrandan takip edin.</p></div><div class="grid cols-2 mb16"><div class="card resident-card"><div><span class="eyebrow">KASIM AİDATINIZ</span><h2>'+currency(unit.amount)+'</h2><p>Son ödeme · 30 Kasım 2026</p><div style="margin-top:15px">'+badge(unit.status)+'</div></div><button class="btn primary" data-action="pay">Ödeme Ön İzleme '+icon('arrow',13)+'</button></div><div class="card card-pad"><div class="section-head"><h3>Son duyuru</h3>'+icon('bell',17)+'</div><h4 style="font-size:12px">'+esc(state.news[0].title)+'</h4><p class="subtitle">'+esc(state.news[0].body)+'</p><button class="section-link" style="margin-top:15px" data-go="news">Tüm duyurular '+icon('arrow',12)+'</button></div></div><div class="section-head"><h3>Hızlı işlemler</h3></div><div class="resident-shortcuts mb16">'+[['Ödemeler','wallet','dues'],['Taleplerim','tool','tickets'],['Sayaçlar','droplet','meters'],['Rezervasyon','calendar','bookings'],['Ziyaretçi','users','visitors'],['Belgeler','file','documents']].map(function(a){return '<button class="shortcut" data-go="'+a[2]+'"><span>'+icon(a[1],21)+'</span>'+a[0]+'</button>';}).join('')+'</div><div class="site-banner"><div class="photo"></div><div class="info"><span class="eyebrow">ÇINAR PARK YAŞAM</span><h3>Ortak alanlar ve hizmetler</h3><p>Ortak alan rezervasyonlarını ve hizmet taleplerinizi buradan yönetin.</p><button class="btn small soft" style="margin-top:15px;width:max-content" data-go="bookings">Rezervasyonları görüntüle '+icon('arrow',12)+'</button></div></div>';}
-function fieldPage(){return title('SAHA EKİBİ','Günlük görevlerim','Saha iş emirleri ve kontrol listelerinin örnek görünümü.',button('Yeni İş Emri','newTicket','primary','plus'))+'<div class="grid cols-3 mb16">'+metric('Atanan İş',String(state.tickets.filter(function(t){return t.status==='Atandı'||t.status==='İşlemde';}).length),'örnek görev','tool')+metric('Tamamlanan',String(state.tickets.filter(function(t){return t.status==='Tamamlandı';}).length),'örnek görev','check')+metric('Sayaç Uyarısı',String(state.meters.filter(function(m){return m.status!=='Okundu'&&m.status!=='İçe aktarıldı';}).length),'kontrol gereken','droplet')+'</div><div class="notice">'+icon('shield',17)+' Rol değişimi bu demoda görseldir; gerçek uygulamada saha yetkileri sunucuda doğrulanacaktır.</div><div class="split"><section class="card card-pad"><div class="section-head"><h3>Öncelikli işler</h3></div>'+state.tickets.filter(function(x){return x.status==='Atandı'||x.status==='İşlemde';}).map(function(t){return '<div class="activity"><span class="activity-icon">'+icon('tool',16)+'</span><div class="activity-body"><strong>'+esc(t.title)+'</strong><small>'+esc(t.unit)+' · '+esc(t.owner)+'</small></div><button class="btn small" data-action="advanceTicket" data-id="'+t.id+'">Güncelle</button></div>';}).join('')+'</section><section class="card card-pad"><div class="section-head"><h3>Sayaç kontrolleri</h3></div>'+state.meters.filter(function(x){return x.status!=='Okundu'&&x.status!=='İçe aktarıldı';}).map(function(x){return '<div class="activity"><span class="activity-icon">'+icon('droplet',16)+'</span><div class="activity-body"><strong>'+esc(x.unit)+' · '+esc(x.id)+'</strong><small>Son veri: '+esc(x.date)+'</small></div>'+badge(x.status)+'</div>';}).join('')+'</section></div>';}
+function residentOverviewCard(label,iconName,summary,detail,action,page){
+  return '<section class="card card-pad"><div class="section-head"><h3>'+esc(label)+'</h3>'+icon(iconName,17)+'</div>'+
+    '<div class="activity-body"><strong>'+esc(summary)+'</strong><p class="subtitle">'+esc(detail)+'</p></div>'+
+    '<button type="button" class="section-link" data-go="'+page+'">'+esc(action)+' '+icon('arrow',12)+'</button></section>';
+}
+function residentPage(){
+  var unit=residentUnit();
+  var name=unit?unit.name.split(' ')[0]:'';
+  var head=title('DAİRE PORTALIM',name?'Merhaba, '+esc(name)+'.':'Dairem','Çınar Park Sitesi · '+esc(residentUnitCode()),
+    button('Yeni Talep','newTicket','primary','plus'));
+  var hero='<div class="resident-hero"><h2>Çınar Park <span style="color:#b7d8ff">Sitesi</span></h2>'+
+    '<button type="button" class="btn small" data-go="bookings">Ortak alanları görüntüle '+icon('arrow',12)+'</button></div>';
+  var recentMeter=residentRecords(state.meters)[0];
+  var meterAvailable=recentMeter&&recentMeter.status!=='Bağlantı yok'&&recentMeter.water!=null;
+  var activeTickets=residentRecords(state.tickets).filter(function(ticket){return ticket.status!=='Tamamlandı';});
+  var lastTicket=activeTickets[0];
+  var lastVisitor=residentRecords(state.visitors)[0];
+  var latestNews=state.news[0];
+  var cards=[
+    residentOverviewCard('Kasım aidatı','wallet',unit?currency(unit.amount):'Aidat kaydı yok',
+      unit?[unit.status,unit.date].filter(Boolean).join(' · '):'','Aidat detayları','dues'),
+    residentOverviewCard('Sayaçlarım','droplet',
+      meterAvailable?Number(recentMeter.water).toLocaleString('tr-TR',{maximumFractionDigits:1})+' m³ su endeksi':'Okuma bilgisi yok',
+      recentMeter?recentMeter.date+' · '+recentMeter.status:'','Sayaç kayıtları','meters'),
+    residentOverviewCard('Taleplerim','tool',activeTickets.length?activeTickets.length+' açık talep':'Açık talep yok',
+      lastTicket?lastTicket.title+' · '+lastTicket.status:'','Taleplerimi görüntüle','tickets'),
+    residentOverviewCard('Ziyaretçi daveti','users',lastVisitor?lastVisitor.name:'Henüz davet yok',
+      lastVisitor?dateTR(lastVisitor.date)+' · '+lastVisitor.status:'','Davetlerimi görüntüle','visitors'),
+  ];
+  var news=residentOverviewCard('Son duyuru','bell',latestNews?latestNews.title:'Henüz duyuru yok',
+    latestNews?latestNews.body:'','Tüm duyurular','news');
+  return head+hero+'<div class="grid cols-2 mb16">'+cards.join('')+'</div>'+news;
+}
+function fieldPage() {
+  var tickets = visibleTickets();
+  var active = sortUrgentTickets(tickets.filter(function(ticket) { return ticketStatus(ticket) !== 'Tamamlandı'; }));
+  var meters = state.meters.filter(function(meter) { return !['Okundu','İçe aktarıldı'].includes(meter.status); });
+  var header = title('SAHA EKİBİ', 'Günlük görevlerim', 'Atanan işleri ve kontrol bekleyen sayaçları takip edin.', '<button type="button" class="btn primary" data-go="tickets">' + icon('tool',14) + ' Görevleri Aç</button>');
+  var metrics = '<div class="grid cols-3 mb16">' + metric('Aktif görev', String(active.length), 'Atandı ve işlemde', 'tool') +
+    metric('Tamamlanan', String(tickets.length - active.length), 'Kapanan iş emirleri', 'check') +
+    metric('Sayaç uyarısı', String(meters.length), 'Kontrol bekleyen', 'droplet') + '</div>';
+  var work = '<section class="card card-pad"><div class="section-head"><h3>Aktif işler</h3></div>' + (active.length ? active.map(function(ticket) {
+    return '<div class="activity"><span class="activity-icon">' + icon('tool',16) + '</span><div class="activity-body"><strong>' + esc(ticket.title) + '</strong><small>' +
+      esc(ticketStatus(ticket)) + ' · ' + esc(ticket.unit) + ' · ' + esc(ticket.owner) + '</small></div>' + fieldTicketAction(ticket) + '</div>';
+  }).join('') : '<div class="empty">Atanmış açık iş yok.</div>') + '</section>';
+  var warnings = '<section class="card card-pad"><div class="section-head"><h3>Sayaç kontrolleri</h3><button type="button" class="section-link" data-go="meters">Tümünü Gör</button></div>' +
+    (meters.length ? meters.map(function(meter) {
+      return '<div class="activity"><span class="activity-icon">' + icon('droplet',16) + '</span><div class="activity-body"><strong>' + esc(meter.unit) + ' · ' +
+        esc(meter.id) + '</strong><small>Son veri ' + esc(meter.date) + '</small></div>' + badge(meter.status) + '</div>';
+    }).join('') : '<div class="empty">Sayaç uyarısı yok.</div>') + '</section>';
+  return header + metrics + '<div class="split">' + work + warnings + '</div>';
+}
 /* V15 feature modules: all values are clearly illustrative and persist in this browser only. */
 function sectionIntro(hint){return '<div class="context-ribbon">'+icon('shield',15)+' '+esc(hint||'Bu alanda gösterilen kayıtlar örnektir. İşlemler yalnızca bu tarayıcıda saklanır.')+'</div>';}
 function detailEmpty(titleText,description,action){return '<div class="empty-state"><span class="empty-glyph">'+icon('file',24)+'</span><h3>'+esc(titleText)+'</h3><p>'+esc(description)+'</p>'+(action||'')+'</div>';}
@@ -135,36 +590,89 @@ function settingsPage(){
 function logoSVG(){return '<svg viewBox="0 0 48 48" width="52" height="52" role="img" aria-label="YönetAI monogramı"><rect x="1" y="1" width="46" height="46" rx="12" fill="#116CD5"/><path d="M10 13H17.5L24 22L30.5 13H38L28.1 27.2V36H19.9V27.2L10 13Z" fill="#FFF"/></svg>';}
 function globalResults(query){
  var q=String(query||'').trim().toLocaleLowerCase('tr');if(!q)return '<div class="empty">Aramak istediğiniz daire, talep veya duyuru başlığını yazın.</div>';
- var results=[];state.units.filter(function(x){return (x.unit+' '+x.name+' '+x.block).toLocaleLowerCase('tr').includes(q);}).slice(0,7).forEach(function(x){results.push({title:x.unit+' · '+x.name,detail:x.block+' · Aidat kaydı',page:'units',ic:'building'});});
- state.tickets.filter(function(x){return (x.title+' '+x.unit+' '+x.category).toLocaleLowerCase('tr').includes(q);}).slice(0,7).forEach(function(x){results.push({title:x.title,detail:'#TK-'+x.id+' · '+x.unit,page:'tickets',ic:'tool'});});
+ var results=[];(state.role==='admin'?state.units:[]).filter(function(x){return (x.unit+' '+x.name+' '+x.block).toLocaleLowerCase('tr').includes(q);}).slice(0,7).forEach(function(x){results.push({title:x.unit+' · '+x.name,detail:x.block+' · Aidat kaydı',page:'units',ic:'building'});});
+ visibleTickets().filter(function(x){return (x.title+' '+x.unit+' '+x.category).toLocaleLowerCase('tr').includes(q);}).slice(0,7).forEach(function(x){results.push({title:x.title,detail:'#TK-'+x.id+' · '+x.unit,page:'tickets',ic:'tool'});});
  state.news.filter(function(x){return (x.title+' '+x.body).toLocaleLowerCase('tr').includes(q);}).slice(0,7).forEach(function(x){results.push({title:x.title,detail:'Duyuru · '+x.date,page:'news',ic:'bell'});});
  return results.length?'<div class="records-list search-results">'+results.map(function(x){return '<button class="record-row result-row" type="button" data-go="'+x.page+'"><span class="record-icon">'+icon(x.ic,18)+'</span><span class="record-main"><strong>'+esc(x.title)+'</strong><small>'+esc(x.detail)+'</small></span>'+icon('arrow',15)+'</button>';}).join('')+'</div>':detailEmpty('Eşleşme bulunamadı','Farklı bir daire numarası veya anahtar sözcük deneyin.','');
 }
 
 function modalHTML(){if(!state.modal)return '';var m=state.modal,kind=m.type,body='',heading='';
-if(kind==='newTicket'||kind==='serviceRequest'){heading=kind==='newTicket'?'Yeni Talep Oluştur':'Hizmet Talebi';body='<form id="form-ticket"><label class="field">Talep konusu<input name="title" maxlength="90" required placeholder="Örn. B Blok su kaçağı" value="'+esc(m.service||'')+'"></label><label class="field">Kategori<select name="category"><option>Teknik</option><option>Elektrik</option><option>Su</option><option>Temizlik</option><option>Otopark</option><option>Hizmet</option></select></label><label class="field">Daire<input name="unit" required maxlength="6" value="'+(state.role==='resident'?'B-08':'A-03')+'"></label><label class="field">Açıklama<textarea name="desc" maxlength="300" required placeholder="Sorunu detaylandırın"></textarea></label><label class="field">Öncelik<select name="priority"><option>Normal</option><option>Acil</option></select></label><div class="notice">'+icon('alert',15)+' Bu talep demo kayıtlarına eklenir; gerçek iş emri olarak gönderilmez.</div></form>';}
+if(kind==='newTicket'||kind==='serviceRequest'){heading=kind==='newTicket'?'Yeni Talep':'Hizmet Talebi';body=canCreateTicket()?requestTicketForm(m.service):'';}
+else if(kind==='assignTicket'||kind==='completeTicket'){var ticket=ticketById(m.id);if(!ticket)return '';heading=kind==='assignTicket'?'İş Emri Ataması':'İş Emrini Tamamla';body=ticketWorkflowForm(kind,ticket);}
 else if(kind==='newNews'){heading='Yeni Duyuru';body='<form id="form-news"><label class="field">Başlık<input name="title" required maxlength="90" placeholder="Duyuru başlığı"></label><label class="field">Kategori<select name="kind"><option>Bilgilendirme</option><option>Toplantı</option><option>Bakım</option></select></label><label class="field">Duyuru metni<textarea name="body" required maxlength="400"></textarea></label><div class="notice">'+icon('bell',15)+' Duyuru yalnızca bu tarayıcının örnek verilerine eklenir.</div></form>';}
-else if(kind==='newVisitor'){heading='Ziyaretçi Daveti';body='<form id="form-visitor"><label class="field">Ziyaretçi adı<input name="name" required maxlength="70" placeholder="Ad Soyad"></label><label class="field">Daire<input name="unit" maxlength="6" required '+(state.role==='resident'?'readonly':'')+' value="'+(state.role==='resident'?'B-08':'A-03')+'"></label><label class="field">Ziyaret tarihi<input name="date" type="date" required value="2026-11-26"></label><div class="notice">'+icon('shield',15)+' Oluşturulan kod gerçek turnikede geçerli değildir.</div></form>';}
+else if(kind==='newVisitor'){heading='Ziyaretçi Daveti';body=visitorInviteForm();}
 else if(kind==='newDues'){heading='Yeni Tahakkuk · Demo';body='<form id="form-dues"><label class="field">Daire<select name="id">'+state.units.map(function(x){return '<option value="'+x.id+'">'+esc(x.unit)+' · '+esc(x.name)+'</option>';}).join('')+'</select></label><label class="field">Aidat tutarı (₺)<input type="number" name="amount" min="1" max="100000" value="4500" required></label><div class="notice">'+icon('wallet',15)+' Bu işlem örnek veriyi günceller, hukuki tahakkuk oluşturmaz.</div></form>';}
-else if(kind==='pay'){heading='Aidat Ödeme Ön İzlemesi';body='<div class="notice warning">'+icon('shield',17)+'<div><strong>Ödeme simülasyonu:</strong> Gerçek kredi kartı bilgisi istemiyor ve para tahsil etmiyoruz.</div></div><div class="row"><div><p class="eyebrow">KASIM 2026</p><h2 style="font:800 33px var(--display)">₺4.500</h2><p class="subtitle">B-08 · Elif Kaya</p></div>'+icon('credit',35)+'</div><div class="meter-stat"><span>İşlem</span><span>Demo onay</span></div><div class="meter-stat"><span>Ödeme kuruluşu</span><span>Bağlı değil</span></div>';}
+else if(kind==='pay'){heading='Aidat Ödeme Simülasyonu';body=residentPaymentPreview();}
 else if(kind==='assistant'){heading='Operasyon Kontrol Listesi';body='<div class="notice">'+icon('shield',20)+' Bu kontrol maddeleri örnek kayıtların durumuna dayalıdır; otomatik karar veya gerçek bildirim üretilmez.</div>'+[['Tahsilat takibi','Geciken aidat kayıtlarını inceleyin; gönderim için gerçek iletişim altyapısı gerekir.'],['Sayaç veri kalitesi','Eksik veya olağan dışı veriler onaylanmadan faturalandırılmamalıdır.'],['Saha planlaması','Acil öncelikli bakım taleplerini iş emri kuyruğunda doğrulayın.']].map(function(a){return '<div class="activity"><span class="activity-icon">'+icon('check',16)+'</span><div class="activity-body"><strong>'+a[0]+'</strong><small>'+a[1]+'</small></div></div>';}).join('');}
 else if(kind==='newBooking'){heading='Ortak Alan Rezervasyonu';body='<form id="form-booking"><label class="field">Alan Seçimi<select name="resource" required><option>Sosyal Tesis Salonu</option><option>Spor Salonu</option><option>Toplantı Odası</option><option>Misafir Otoparkı</option></select></label><div class="form-grid"><label class="field">Kullanım Tarihi<input type="date" name="date" required min="'+todayISO()+'" value="'+todayISO()+'"></label><label class="field">Başlangıç Saati<select name="time" required><option>09:00</option><option>12:00</option><option>15:00</option><option>18:00</option></select></label></div><label class="field">Daire<select name="unit" '+(state.role==='resident'?'disabled':'')+'>'+state.units.filter(function(u){return state.role!=='resident'||u.unit==='B-08';}).map(function(u){return '<option '+(u.unit==='B-08'?'selected':'')+'>'+esc(u.unit)+'</option>';}).join('')+'</select></label><label class="field">Açıklama (isteğe bağlı)<textarea name="note" maxlength="250" placeholder="Organizasyon notu"></textarea></label><div class="notice">'+icon('calendar',15)+' Bu bir talep kaydıdır. Yönetici onayından önce kesin rezervasyon sayılmaz.</div></form>';}
 else if(kind==='newMove'){heading='Taşınma Bildirimi';body='<form id="form-move"><label class="field">Taşınma Türü<select name="kind"><option>Taşınma</option><option>Eşya Teslimatı</option><option>Büyük Eşya Girişi</option></select></label><label class="field">Daire<select name="unit" '+(state.role==='resident'?'disabled':'')+'>'+state.units.filter(function(u){return state.role!=='resident'||u.unit==='B-08';}).map(function(u){return '<option '+(u.unit==='B-08'?'selected':'')+'>'+esc(u.unit)+'</option>';}).join('')+'</select></label><div class="form-grid"><label class="field">Planlanan Tarih<input type="date" name="date" required min="'+todayISO()+'" value="'+todayISO()+'"></label><label class="field">Saat<select name="time"><option>09:00</option><option>10:00</option><option>12:00</option><option>14:00</option><option>16:00</option><option>18:00</option></select></label></div><label class="field">Not<textarea name="note" maxlength="250" placeholder="Eşya asansörü vb. talepler"></textarea></label><div class="notice">'+icon('shield',15)+' Yönetim ve güvenlik ekibine gerçek bildirim gönderilmez.</div></form>';}
 else if(kind==='newDocument'){heading='Belge Özeti Ekle';body='<form id="form-document"><label class="field">Belge Başlığı<input name="title" maxlength="110" required placeholder="Örn. Kasım toplantısı karar özeti"></label><label class="field">Tür<select name="category"><option>Karar özeti</option><option>İşletme projesi</option><option>Bilgilendirme</option></select></label><label class="field">Özet Metni<textarea name="body" maxlength="1000" required placeholder="Belgede geçen karar veya bilgilendirme"></textarea></label><div class="notice">'+icon('file',15)+' Dosya yüklemesi ve resmî onay yoktur; metin yalnızca örnek kayda eklenir.</div></form>';}
 else if(kind==='newPoll'){heading='Yeni Anket';body='<form id="form-poll"><label class="field">Anket Başlığı<input name="title" required maxlength="110" placeholder="Örn. Toplantı için uygun gün"></label><label class="field">Açıklama<textarea name="description" maxlength="400" required placeholder="Anketin amacı"></textarea></label><label class="field">Yanıt Seçenekleri (her satıra bir seçenek)<textarea name="options" maxlength="350" required placeholder="Hafta içi 19.00&#10;Cumartesi 14.00&#10;Pazar 12.00"></textarea></label><div class="notice">'+icon('message',15)+' En az 2, en çok 5 seçenek. Bu anket karar defteri veya resmî oylama yerine geçmez.</div></form>';}
 else if(kind==='document'){var item=state.documents.find(function(d){return String(d.id)===String(m.id);});heading=item?item.title:'Belge';body=item?'<div class="document-sheet"><p class="eyebrow">'+esc(item.category)+' · '+dateTR(item.date)+'</p><p class="document-body">'+esc(item.body)+'</p><div class="notice">'+icon('shield',15)+' Bu metin özet kaydıdır; imzalı PDF veya resmî belge değildir.</div></div>':'Kayıt bulunamadı.';}
-else if(kind==='quickActions'){heading='Yeni İşlem';body='<div class="quick-modal-grid">'+[['newDues','Aidat Tahakkuku','wallet'],['newTicket','İş Emri / Talep','tool'],['newNews','Duyuru','bell'],['newBooking','Rezervasyon','calendar'],['newVisitor','Ziyaretçi Daveti','users'],['newMove','Taşınma Bildirimi','key']].map(function(x){return '<button type="button" class="quick-modal-btn" data-action="'+x[0]+'">'+icon(x[2],19)+' <span>'+x[1]+'</span>'+icon('arrow',13)+'</button>';}).join('')+'</div>';}
+else if(kind==='quickActions'){heading='Yeni İşlem';body='<div class="quick-modal-grid">'+[['newDues','Aidat Tahakkuku','wallet'],['newTicket','İş Emri / Talep','tool'],['newNews','Duyuru','bell'],['newBooking','Rezervasyon','calendar'],['newVisitor','Ziyaretçi Daveti','users'],['newMove','Taşınma Bildirimi','key']].filter(function(x){return x[0]!=='newTicket'||canCreateTicket();}).map(function(x){return '<button type="button" class="quick-modal-btn" data-action="'+x[0]+'">'+icon(x[2],19)+' <span>'+x[1]+'</span>'+icon('arrow',13)+'</button>';}).join('')+'</div>';}
 else if(kind==='notifications'){heading='Bildirim Merkezi';var messages=[['Geciken aidat kayıtları','dues','wallet'],['Örnek sayaç kontrolü','meters','droplet'],['Bekleyen rezervasyonlar','bookings','calendar'],['Bakım duyuruları','news','bell']];body='<div class="records-list">'+messages.map(function(x){return '<button class="record-row result-row" data-go="'+x[1]+'"><span class="record-icon">'+icon(x[2],18)+'</span><span class="record-main"><strong>'+x[0]+'</strong><small>İlgili ekrana git</small></span>'+icon('arrow',15)+'</button>';}).join('')+'</div><div class="notice">'+icon('shield',14)+' Mobil bildirim ve SMS gönderimi bu sürümde etkin değildir.</div>';}
 else if(kind==='search'){heading='Arama Sonuçları';body='<form id="form-search"><label class="field">Arama<input name="q" minlength="1" maxlength="90" required placeholder="Daire, talep veya duyuru ara" value="'+esc(m.query||'')+'"></label></form>'+globalResults(m.query);}
 else if(kind==='info'){heading=m.title||'Detaylar';body='<div class="notice">'+icon('file',17)+' '+esc(m.body||'Bu ekran örnek verilerle çalışmaktadır.')+'</div>';}
-var canSubmit=['newTicket','serviceRequest','newNews','newVisitor','newDues','newBooking','newMove','newDocument','newPoll','search'].includes(kind);return '<div class="modal-scrim" data-action="modalBackdrop"><section class="modal" role="dialog" aria-modal="true" aria-label="'+esc(heading)+'"><div class="modal-head"><h3>'+esc(heading)+'</h3><button class="close-icon" data-action="closeModal" aria-label="Kapat">'+icon('close',17)+'</button></div><div class="modal-body">'+body+'</div><div class="modal-actions">'+button('Vazgeç','closeModal','','close')+(canSubmit?'<button type="submit" form="'+(kind==='newNews'?'form-news':kind==='newVisitor'?'form-visitor':kind==='newDues'?'form-dues':kind==='newBooking'?'form-booking':kind==='newMove'?'form-move':kind==='newDocument'?'form-document':kind==='newPoll'?'form-poll':kind==='search'?'form-search':'form-ticket')+'" class="btn primary">'+esc(({newBooking:'Başvuruyu Kaydet',newMove:'Bildirim Oluştur',newDocument:'Özeti Kaydet',newPoll:'Anketi Kaydet',newNews:'Duyuruyu Kaydet',newDues:'Tahakkuku Kaydet',search:'Ara',newTicket:'Talebi Kaydet',serviceRequest:'Talebi Kaydet'})[kind]||'Kaydet')+' '+icon('arrow',13)+'</button>':kind==='pay'?button('Simülasyonu Onayla','simulatePay','primary','check'):'')+'</div></section></div>';}
+var canSubmit=['newTicket','serviceRequest','assignTicket','completeTicket','newNews','newVisitor','newDues','newBooking','newMove','newDocument','newPoll','search'].includes(kind);return '<div class="modal-scrim" data-action="modalBackdrop"><section class="modal" role="dialog" aria-modal="true" aria-label="'+esc(heading)+'"><div class="modal-head"><h3>'+esc(heading)+'</h3><button class="close-icon" data-action="closeModal" aria-label="Kapat">'+icon('close',17)+'</button></div><div class="modal-body">'+body+'</div><div class="modal-actions">'+button('Vazgeç','closeModal','','close')+(canSubmit?'<button type="submit" form="'+(kind==='newNews'?'form-news':kind==='newVisitor'?'form-visitor':kind==='newDues'?'form-dues':kind==='newBooking'?'form-booking':kind==='newMove'?'form-move':kind==='newDocument'?'form-document':kind==='newPoll'?'form-poll':kind==='search'?'form-search':kind==='assignTicket'?'form-ticket-assign':kind==='completeTicket'?'form-ticket-complete':'form-ticket')+'" class="btn primary">'+esc(({newBooking:'Başvuruyu Kaydet',newMove:'Bildirim Oluştur',newDocument:'Özeti Kaydet',newPoll:'Anketi Kaydet',newNews:'Duyuruyu Kaydet',newDues:'Tahakkuku Kaydet',search:'Ara',newTicket:'Talebi Kaydet',serviceRequest:'Talebi Kaydet',assignTicket:'Atamayı Kaydet',completeTicket:'Tamamlandı Olarak Kaydet'})[kind]||'Kaydet')+' '+icon('arrow',13)+'</button>':kind==='pay'?button('Simülasyonu Onayla','simulatePay','primary','check'):'')+'</div></section></div>';}
 function screen(){switch(state.page){case 'overview':return dashboard();case 'resident':return residentPage();case 'field':return fieldPage();case 'dues':return duesPage();case 'units':return unitsPage();case 'meters':return meterPage();case 'tickets':return ticketPage();case 'news':return newsPage();case 'visitors':return visitorPage();case 'services':return servicesPage();case 'finance':return financePage();case 'bookings':return bookingsPage();case 'documents':return documentsPage();case 'bank':return bankPage();case 'moves':return movesPage();case 'polls':return pollsPage();case 'settings':return settingsPage();default:return state.role==='resident'?residentPage():dashboard();}}
-function render(){if(!navSet().some(function(x){return x[0]===state.page;}))state.page=state.role==='admin'?'overview':state.role==='resident'?'resident':'field';document.getElementById('app').innerHTML=shell(screen());}
+function render() {
+  const app = document.getElementById('app');
+  if (!state.role) {
+    app.innerHTML = demoEntry();
+    return;
+  }
+  if (!navSet().some((item) => item[0] === state.page)) state.page = navSet()[0][0];
+  app.innerHTML = shell(screen());
+}
 function openModal(type,extra){state.modal=Object.assign({type:type},extra||{});render();var first=document.querySelector('.modal input:not([disabled]),.modal textarea:not([disabled]),.modal select:not([disabled]),.modal .close-icon');if(first)first.focus();}
 function csvDownload(filename,cols,rows){var csv='\uFEFF'+[cols].concat(rows).map(function(row){return row.map(function(v){return '"'+String(v==null?'':v).replace(/"/g,'""')+'"';}).join(';');}).join('\r\n');var url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));var a=document.createElement('a');a.href=url;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(url);},1000);toast('CSV dosyası oluşturuldu.');}
-function act(a,b){if(a==='goNews'){state.modal=null;go('news');return;}if(a==='goDues'){state.modal=null;go('dues');return;}if(a==='goTickets'){state.modal=null;go('tickets');return;}if(a==='goDocuments'){state.modal=null;go('documents');return;}if(a==='bankInfo'){openModal('info',{title:'Eşleştirme İncelemesi',body:'Bu örnek hareket için aynı tutarda açık bir borç ve güvenilir daire eşleşmesi bulunamadı. Manuel inceleme gerekir.'});return;}if(a==='units'){go('units');return;}if(['newBooking','newMove','newDocument','newPoll'].includes(a)){openModal(a);return;}if(a==='quickActions'){openModal('quickActions');return;}if(a==='search'){openModal('search',{query:state.query});return;}if(a==='openDocument'){var d=state.documents.find(function(x){return String(x.id)===String(b);});if(d)openModal('document',{id:d.id});return;}if(a==='approveBooking'||a==='rejectBooking'||a==='cancelBooking'){var booking=state.bookings.find(function(x){return String(x.id)===String(b);});if(!booking)return;if(a==='cancelBooking'&&state.role!=='admin'&&booking.unit!=='B-08')return;if(a!=='cancelBooking'&&state.role!=='admin')return;booking.status=a==='approveBooking'?'Onaylandı':a==='rejectBooking'?'Reddedildi':'İptal edildi';save('bookings',state.bookings);render();toast('Rezervasyonun örnek durumu güncellendi.');return;}if(a==='approveMove'||a==='rejectMove'){if(state.role!=='admin')return;var moving=state.moves.find(function(x){return String(x.id)===String(b);});if(!moving)return;moving.status=a==='approveMove'?'Onaylandı':'Reddedildi';save('moves',state.moves);render();toast('Taşınma bildiriminin örnek durumu güncellendi.');return;}if(a==='closePoll'){if(state.role!=='admin')return;var closing=state.polls.find(function(x){return String(x.id)===String(b);});if(closing){closing.closed=true;save('polls',state.polls);render();toast('Anket kapatıldı.');}return;}if(a==='castVote'){if(state.role!=='resident'){toast('Bu örnek oylamaya sadece sakin rolü katılabilir.');return;}var poll=state.polls.find(function(x){return String(x.id)===String(b);});if(!poll||poll.closed||poll.votes['B-08']!=null)return;openModal('vote',{id:poll.id});return;}if(a==='matchBank'){if(state.role!=='admin')return;var movement=state.bank.find(function(x){return String(x.id)===String(b);});if(!movement||movement.status==='Eşleştirildi')return;var unit=state.units.find(function(u){return u.unit===movement.unit&&Number(u.amount)===Number(movement.amount)&&!/^Ödendi|^İşlendi/.test(u.status);});if(!unit){toast('Eşleşen açık borç bulunamadı; kayıt incelemeye bırakıldı.');return;}movement.status='Eşleştirildi';unit.status='Ödendi';save('bank',state.bank);save('units',state.units);render();toast('Örnek banka hareketi ve daire borcu eşleştirildi.');return;}if(a==='export'){act('duesCSV');return;}if(a==='navToggle'){state.nav=!state.nav;render();return;}if(a==='navClose'){state.nav=false;render();return;}if(a==='closeModal'||a==='modalBackdrop'){state.modal=null;render();return;}if(a==='newTicket'||a==='newNews'||a==='newVisitor'||a==='newDues'||a==='pay'||a==='assistant'||a==='serviceRequest'){openModal(a,b?{service:b}:{});return;}if(a==='notifications'){openModal('notifications');return;}if(a==='newOperation'){openModal('quickActions');return;}if(a==='reminder'){openModal('info',{title:'Hatırlatma Ön İzlemesi',body:'Bekleyen ve geciken dairelere gönderilecek örnek SMS/e-posta metni hazırlandı. Hiçbir mesaj gönderilmedi.'});return;}if(a==='range6'){state.range='6';render();return;}if(a==='range12'){state.range='12';render();return;}if(a==='duesCSV'||a==='unitsCSV'){csvDownload(a==='duesCSV'?'yonetai-aidat-demo.csv':'yonetai-daireler-demo.csv',['Daire','Sakin','Blok','Tutar','Durum','Dönem'],state.units.map(function(x){return[x.unit,x.name,x.block,x.amount,x.status,'Kasım 2026'];}));return;}if(a==='metersCSV'){csvDownload('yonetai-sayac-demo.csv',['Daire','SayacID','Su_m3','Elektrik_kWh','Gaz_m3','Pil','Durum','Tarih'],state.meters.map(function(x){return[x.unit,x.id,x.water,x.electric,x.gas,x.battery,x.status,x.date];}));return;}if(a==='csvImport'){document.getElementById('meter-csv')?.click();return;}if(a==='print'){window.print();return;}if(a==='simulatePay'){var u=state.units.find(function(x){return x.unit==='B-08';});if(u){u.status='İşlendi (demo)';save('units',state.units);}state.modal=null;render();toast('Ödeme simülasyonu tamamlandı. Gerçek tahsilat yapılmadı.');return;}if(a==='advanceTicket'){var t=state.tickets.find(function(x){return String(x.id)===String(b);});if(t){t.status=t.status==='Yeni'?'Atandı':t.status==='Atandı'?'İşlemde':t.status==='İşlemde'?'Tamamlandı':'Tamamlandı';save('tickets',state.tickets);render();toast('İş emri demo aşaması güncellendi.');}return;}if(a==='duesRow'||a==='unitDetails'){var u=state.units.find(function(x){return String(x.id)===String(b);});if(u)openModal('info',{title:u.unit+' · '+u.name,body:'Blok: '+u.block+' · Dönem: Kasım 2026 · Tutar: '+currency(u.amount)+' · Durum: '+u.status+'. Bu kayıt demo amaçlıdır.'});return;}if(a==='copyCode'){var v=state.visitors[Number(b)];if(v){if(navigator.clipboard&&window.isSecureContext)navigator.clipboard.writeText(v.code).then(function(){toast('Örnek kod kopyalandı.');}).catch(function(){toast('Kod: '+v.code);});else toast('Örnek kod: '+v.code);}return;} }
-document.addEventListener('click',function(e){var voteButton=e.target.closest('[data-vote]');if(voteButton){if(state.role!=='resident'){toast('Yalnızca sakin rolüyle oy kullanılabilir.');return;}var poll=state.polls.find(function(p){return String(p.id)===String(voteButton.getAttribute('data-vote'));});var idx=Number(voteButton.getAttribute('data-index'));if(!poll||poll.closed||poll.votes['B-08']!=null||idx<0||idx>=poll.options.length)return;poll.votes['B-08']=idx;save('polls',state.polls);render();toast('Örnek oyunuz kaydedildi.');return;}var x=e.target.closest('[data-go]');if(x){go(x.getAttribute('data-go'));return;}var y=e.target.closest('[data-tab]');if(y){state.tab=y.getAttribute('data-tab');render();return;}var z=e.target.closest('[data-meter]');if(z){state.meterKind=z.getAttribute('data-meter');render();return;}var b=e.target.closest('[data-action]');if(b){if(b.getAttribute('data-action')==='modalBackdrop'&&e.target!==b)return;act(b.getAttribute('data-action'),b.getAttribute('data-id')||b.getAttribute('data-service'));}});
-document.addEventListener('change',function(e){if(e.target.id==='role-select'){switchRole(e.target.value);return;}if(e.target.id==='meter-csv'){
+function act(a,b){if(navSet().some(function(item){return item[0]===a;})){go(a);return;}if(a==='goNews'){state.modal=null;go('news');return;}if(a==='goDues'){state.modal=null;go('dues');return;}if(a==='goTickets'){state.modal=null;go('tickets');return;}if(a==='goDocuments'){state.modal=null;go('documents');return;}if(a==='bankInfo'){openModal('info',{title:'Eşleştirme İncelemesi',body:'Bu örnek hareket için aynı tutarda açık bir borç ve güvenilir daire eşleşmesi bulunamadı. Manuel inceleme gerekir.'});return;}if(a==='units'){go('units');return;}if(['newBooking','newMove','newDocument','newPoll'].includes(a)){openModal(a);return;}if(a==='quickActions'){openModal('quickActions');return;}if(a==='search'){openModal('search',{query:state.query});return;}if(a==='openDocument'){var d=state.documents.find(function(x){return String(x.id)===String(b);});if(d)openModal('document',{id:d.id});return;}if(a==='approveBooking'||a==='rejectBooking'||a==='cancelBooking'){var booking=state.bookings.find(function(x){return String(x.id)===String(b);});if(!booking)return;if(a==='cancelBooking'&&state.role!=='admin'&&booking.unit!=='B-08')return;if(a!=='cancelBooking'&&state.role!=='admin')return;booking.status=a==='approveBooking'?'Onaylandı':a==='rejectBooking'?'Reddedildi':'İptal edildi';save('bookings',state.bookings);render();toast('Rezervasyonun örnek durumu güncellendi.');return;}if(a==='approveMove'||a==='rejectMove'){if(state.role!=='admin')return;var moving=state.moves.find(function(x){return String(x.id)===String(b);});if(!moving)return;moving.status=a==='approveMove'?'Onaylandı':'Reddedildi';save('moves',state.moves);render();toast('Taşınma bildiriminin örnek durumu güncellendi.');return;}if(a==='closePoll'){if(state.role!=='admin')return;var closing=state.polls.find(function(x){return String(x.id)===String(b);});if(closing){closing.closed=true;save('polls',state.polls);render();toast('Anket kapatıldı.');}return;}if(a==='castVote'){if(state.role!=='resident'){toast('Bu örnek oylamaya sadece sakin rolü katılabilir.');return;}var poll=state.polls.find(function(x){return String(x.id)===String(b);});if(!poll||poll.closed||poll.votes['B-08']!=null)return;openModal('vote',{id:poll.id});return;}if(a==='matchBank'){if(state.role!=='admin')return;var movement=state.bank.find(function(x){return String(x.id)===String(b);});if(!movement||movement.status==='Eşleştirildi')return;var unit=state.units.find(function(u){return u.unit===movement.unit&&Number(u.amount)===Number(movement.amount)&&!/^Ödendi|^İşlendi/.test(u.status);});if(!unit){toast('Eşleşen açık borç bulunamadı; kayıt incelemeye bırakıldı.');return;}movement.status='Eşleştirildi';unit.status='Ödendi';save('bank',state.bank);save('units',state.units);render();toast('Örnek banka hareketi ve daire borcu eşleştirildi.');return;}if(a==='export'){act('duesCSV');return;}if(a==='navToggle'){state.nav=!state.nav;render();return;}if(a==='navClose'){state.nav=false;render();return;}if(a==='closeModal'||a==='modalBackdrop'){state.modal=null;render();return;}if(a==='newTicket'||a==='serviceRequest'){if(canCreateTicket())openModal(a,b?{service:b}:{});return;}if(a==='newVisitor'){if(state.role==='resident'||state.role==='admin')openModal(a);return;}if(a==='pay'){if(state.role==='resident'&&canPreviewResidentPayment(residentUnit()))openModal(a);return;}if(a==='newNews'||a==='newDues'||a==='assistant'){openModal(a,b?{service:b}:{});return;}if(a==='notifications'){openModal('notifications');return;}if(a==='newOperation'){openModal('quickActions');return;}if(a==='reminder'){openModal('info',{title:'Hatırlatma Ön İzlemesi',body:'Bekleyen ve geciken dairelere gönderilecek örnek SMS/e-posta metni hazırlandı. Hiçbir mesaj gönderilmedi.'});return;}if(a==='range6'){state.range='6';render();return;}if(a==='range12'){state.range='12';render();return;}if(a==='duesCSV'||a==='unitsCSV'){csvDownload(a==='duesCSV'?'yonetai-aidat-demo.csv':'yonetai-daireler-demo.csv',['Daire','Sakin','Blok','Tutar','Durum','Dönem'],state.units.map(function(x){return[x.unit,x.name,x.block,x.amount,x.status,'Kasım 2026'];}));return;}if(a==='metersCSV'){csvDownload('yonetai-sayac-demo.csv',['Daire','SayacID','Su_m3','Elektrik_kWh','Gaz_m3','Pil','Durum','Tarih'],state.meters.map(function(x){return[x.unit,x.id,x.water,x.electric,x.gas,x.battery,x.status,x.date];}));return;}if(a==='csvImport'){document.getElementById('meter-csv')?.click();return;}if(a==='print'){window.print();return;}if(a==='simulatePay'){if(state.modal?.type==='pay')simulateResidentPayment();return;}if(a==='advanceTicket'||a==='assignTicket'){openTicketAction(a,b);return;}if(a==='duesRow'||a==='unitDetails'){var u=state.units.find(function(x){return String(x.id)===String(b);});if(u)openModal('info',{title:u.unit+' · '+u.name,body:'Blok: '+u.block+' · Dönem: Kasım 2026 · Tutar: '+currency(u.amount)+' · Durum: '+u.status+'. Bu kayıt demo amaçlıdır.'});return;}if(a==='copyCode'){copyVisitorCode(b);return;} }
+document.addEventListener('click', (event) => {
+  const target = event.target;
+  if (!state.role) {
+    const group = target.closest('[data-entry-role]');
+    const account = target.closest('[data-demo-role]');
+    if (group) {
+      entryRole = group.dataset.entryRole;
+      render();
+      document.querySelector('[data-entry-role][aria-pressed="true"]')?.focus();
+    } else if (account) startDemoSession(account.dataset.demoRole);
+    return;
+  }
+
+  if (!target.closest('.account-menu')) document.querySelector('.account-menu[open]')?.removeAttribute('open');
+  const vote = target.closest('[data-vote]');
+  if (vote) {
+    if (state.role !== 'resident') return;
+    const poll = state.polls.find((item) => String(item.id) === vote.dataset.vote);
+    const choice = Number(vote.dataset.index);
+    const unit = DEMO_ACCOUNTS.resident.unit;
+    if (!poll || poll.closed || poll.votes[unit] != null || !Number.isInteger(choice) || choice < 0 || choice >= poll.options.length) return;
+    poll.votes[unit] = choice;
+    save('polls', state.polls);
+    render();
+    toast('Örnek oyunuz kaydedildi.');
+    return;
+  }
+
+  const destination = target.closest('[data-go]');
+  if (destination) return go(destination.dataset.go);
+  const filter = target.closest('[data-tab], [data-meter]');
+  if (filter) {
+    if (filter.dataset.tab) state.tab = filter.dataset.tab;
+    else state.meterKind = filter.dataset.meter;
+    render();
+    return;
+  }
+
+  const control = target.closest('[data-action]');
+  if (!control) return;
+  const { action, id, service } = control.dataset;
+  if (action === 'changeSession' || action === 'logout') return endDemoSession();
+  if (action === 'modalBackdrop' && target !== control) return;
+  act(action, id || service);
+});
+document.addEventListener('change',function(e){if(e.target.id==='meter-csv'){
  var file=e.target.files&&e.target.files[0];if(!file)return;
  if(file.size>1024*1024){toast('CSV dosyası 1 MB sınırını aşıyor.');e.target.value='';return;}
  var reader=new FileReader();reader.onload=function(){
@@ -194,11 +702,36 @@ document.addEventListener('change',function(e){if(e.target.id==='role-select'){s
  };reader.readAsText(file,'UTF-8');return;
  }});
 document.addEventListener('input',function(e){if(e.target.id==='filter-search'){var pos=e.target.selectionStart;state.query=e.target.value;var root=e.target.closest('.page');if(!root)return;var page=state.page;render();var x=document.getElementById('filter-search');if(x){x.focus();try{x.setSelectionRange(pos,pos);}catch(ignore){}}return;}});
-document.addEventListener('keydown',function(e){if(e.key==='Escape'&&state.modal){state.modal=null;render();return;}if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();document.getElementById('global-search')?.focus();return;}if(e.key==='Enter'&&e.target.id==='global-search'){e.preventDefault();openModal('search',{query:e.target.value.trim()});}});
-document.addEventListener('submit',function(e){var form=e.target;if(!form||!form.id.startsWith('form-'))return;e.preventDefault();var v=Object.fromEntries(new FormData(form));if(form.id==='form-ticket'){state.tickets.unshift({id:Math.max.apply(null,state.tickets.map(function(x){return x.id;}))+1,title:v.title,category:v.category,unit:state.role==='resident'?'B-08':v.unit,status:'Yeni',priority:v.priority,owner:'Atanmadı',desc:v.desc});save('tickets',state.tickets);state.modal=null;go('tickets');toast('Demo talebi oluşturuldu. Gerçek sisteme gönderilmedi.');}else if(form.id==='form-news'){state.news.unshift({id:Date.now(),title:v.title,body:v.body,kind:v.kind,date:'25 Kas 2026'});save('news',state.news);state.modal=null;go('news');toast('Duyuru bu tarayıcıya kaydedildi.');}else if(form.id==='form-visitor'){var code=String(Math.floor(100000+Math.random()*899999));state.visitors.unshift({name:v.name,unit:state.role==='resident'?'B-08':v.unit,date:v.date,status:'Onaylı',code:code});save('visitors',state.visitors);state.modal=null;go('visitors');toast('Demo ziyaretçi kodu oluşturuldu: '+code);}else if(form.id==='form-dues'){var u=state.units.find(function(x){return String(x.id)===String(v.id);});if(u){u.amount=Number(v.amount);u.status='Bekliyor';save('units',state.units);}state.modal=null;go('dues');toast('Örnek tahakkuk kaydı güncellendi.');}else if(form.id==='form-booking'){var bookingUnit=state.role==='resident'?'B-08':v.unit;if(!bookingUnit||!v.date||!v.time||!v.resource)return;if(v.date<todayISO()){toast('Geçmiş tarihe rezervasyon oluşturulamaz.');return;}var collides=state.bookings.some(function(b){return b.resource===v.resource&&b.date===v.date&&b.time===v.time&&b.status!=='Reddedildi'&&b.status!=='İptal edildi';});if(collides){toast('Bu zaman diliminde örnek bir talep zaten var. Başka saat seçin.');return;}state.bookings.unshift({id:Date.now(),resource:v.resource,date:v.date,time:v.time,unit:bookingUnit,note:v.note||'',status:'Onay bekliyor'});save('bookings',state.bookings);state.modal=null;go('bookings');toast('Rezervasyon talebiniz örnek kayıtlara eklendi.');}
-else if(form.id==='form-move'){var moveUnit=state.role==='resident'?'B-08':v.unit;if(!moveUnit||!v.date||!v.time)return;if(v.date<todayISO()){toast('Geçmiş tarihli bildirim oluşturulamaz.');return;}state.moves.unshift({id:Date.now(),unit:moveUnit,kind:v.kind||'Taşınma',date:v.date,time:v.time,note:v.note||'',status:'Onay bekliyor'});save('moves',state.moves);state.modal=null;go('moves');toast('Taşınma bildirimi yerel kayıtlarınıza eklendi.');}
-else if(form.id==='form-document'){if(state.role!=='admin')return;state.documents.unshift({id:Date.now(),title:v.title.trim(),category:v.category,body:v.body.trim(),date:todayISO()});save('documents',state.documents);state.modal=null;go('documents');toast('Belge özeti örnek kayıtlara eklendi.');}
-else if(form.id==='form-search'){openModal('search',{query:(v.q||'').trim()});}
-else if(form.id==='form-poll'){if(state.role!=='admin')return;var options=(v.options||'').split(/\r?\n/).map(function(x){return x.trim();}).filter(Boolean);if(options.length<2||options.length>5||new Set(options.map(function(x){return x.toLocaleLowerCase('tr');})).size!==options.length){toast('2–5 farklı seçenek girin.');return;}state.polls.unshift({id:Date.now(),title:v.title.trim(),description:v.description.trim(),options:options,votes:{},closed:false,date:todayISO()});save('polls',state.polls);state.modal=null;go('polls');toast('Anket örnek olarak kaydedildi.');}});
+document.addEventListener('keydown', (event) => {
+  if (!state.role) return;
+  if (event.key === 'Escape') {
+    const account = document.querySelector('.account-menu[open]');
+    if (account) {
+      account.open = false;
+      account.querySelector('summary').focus();
+      return;
+    }
+    if (state.modal) {
+      state.modal = null;
+      render();
+    }
+  }
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+    const search = document.getElementById('global-search');
+    if (search?.offsetWidth) {
+      event.preventDefault();
+      search.focus();
+    }
+  }
+  if (event.key === 'Enter' && event.target.id === 'global-search') {
+    event.preventDefault();
+    openModal('search', { query: event.target.value.trim() });
+  }
+});
+document.addEventListener('submit',function(e){var form=e.target;var formId=form.getAttribute('id');if(!formId?.startsWith('form-'))return;e.preventDefault();var v=Object.fromEntries(new FormData(form));if(['form-ticket','form-ticket-assign','form-ticket-complete'].includes(formId)){submitTicketForm(formId,v);}else if(formId==='form-news'){state.news.unshift({id:Date.now(),title:v.title,body:v.body,kind:v.kind,date:'25 Kas 2026'});save('news',state.news);state.modal=null;go('news');toast('Duyuru bu tarayıcıya kaydedildi.');}else if(formId==='form-visitor'){saveVisitorInvite(v);}else if(formId==='form-dues'){var u=state.units.find(function(x){return String(x.id)===String(v.id);});if(u){u.amount=Number(v.amount);u.status='Bekliyor';save('units',state.units);}state.modal=null;go('dues');toast('Örnek tahakkuk kaydı güncellendi.');}else if(formId==='form-booking'){var bookingUnit=state.role==='resident'?'B-08':v.unit;if(!bookingUnit||!v.date||!v.time||!v.resource)return;if(v.date<todayISO()){toast('Geçmiş tarihe rezervasyon oluşturulamaz.');return;}var collides=state.bookings.some(function(b){return b.resource===v.resource&&b.date===v.date&&b.time===v.time&&b.status!=='Reddedildi'&&b.status!=='İptal edildi';});if(collides){toast('Bu zaman diliminde örnek bir talep zaten var. Başka saat seçin.');return;}state.bookings.unshift({id:Date.now(),resource:v.resource,date:v.date,time:v.time,unit:bookingUnit,note:v.note||'',status:'Onay bekliyor'});save('bookings',state.bookings);state.modal=null;go('bookings');toast('Rezervasyon talebiniz örnek kayıtlara eklendi.');}
+else if(formId==='form-move'){var moveUnit=state.role==='resident'?'B-08':v.unit;if(!moveUnit||!v.date||!v.time)return;if(v.date<todayISO()){toast('Geçmiş tarihli bildirim oluşturulamaz.');return;}state.moves.unshift({id:Date.now(),unit:moveUnit,kind:v.kind||'Taşınma',date:v.date,time:v.time,note:v.note||'',status:'Onay bekliyor'});save('moves',state.moves);state.modal=null;go('moves');toast('Taşınma bildirimi yerel kayıtlarınıza eklendi.');}
+else if(formId==='form-document'){if(state.role!=='admin')return;state.documents.unshift({id:Date.now(),title:v.title.trim(),category:v.category,body:v.body.trim(),date:todayISO()});save('documents',state.documents);state.modal=null;go('documents');toast('Belge özeti örnek kayıtlara eklendi.');}
+else if(formId==='form-search'){openModal('search',{query:(v.q||'').trim()});}
+else if(formId==='form-poll'){if(state.role!=='admin')return;var options=(v.options||'').split(/\r?\n/).map(function(x){return x.trim();}).filter(Boolean);if(options.length<2||options.length>5||new Set(options.map(function(x){return x.toLocaleLowerCase('tr');})).size!==options.length){toast('2–5 farklı seçenek girin.');return;}state.polls.unshift({id:Date.now(),title:v.title.trim(),description:v.description.trim(),options:options,votes:{},closed:false,date:todayISO()});save('polls',state.polls);state.modal=null;go('polls');toast('Anket örnek olarak kaydedildi.');}});
 render();
 })();

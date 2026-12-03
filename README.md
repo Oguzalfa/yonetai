@@ -1,10 +1,16 @@
-# YönetAI V15 — Site ve Apartman Yönetimi
+# YönetAI — Site ve Apartman Yönetimi
 
 YönetAI, yönetici, site sakini ve saha ekibi için hazırlanan **mobil öncelikli, etkileşimli ürün ön izlemesidir**. Marka renkleri derin lacivert `#0A2953`, kurumsal mavi `#116CD5`, kırık beyaz `#F5F8FC` ve beyazdır. Profesyonel görünümü, doğru içerik hiyerarşisini, tutarlı ikon dilini ve gerçekçi akışları önceliklendirir.
 
 ## Canlı uygulama
 
 [https://yonetai.vercel.app](https://yonetai.vercel.app) — GitHub `Oguzalfa/yonetai` üzerinden Vercel production.
+
+## Demo girişi
+
+Giriş ekranında **Yönetim** sekmesinden Murat Kaya ile yönetim merkezini, Teknik Ekip ile saha görevlerini açabilirsiniz. **Sakin** sekmesinde Elif Kaya hesabı, Çınar Park Sitesi B-08 dairesinin ana sayfasını açar. Üst çubuktaki demo hesap menüsünden hesap değiştirebilir veya çıkış yapabilirsiniz.
+
+Oturum aynı sekmede sayfa yenilendiğinde korunur. Demo kayıtları tarayıcıda saklanır ve çıkıştan sonra da kalır. Roller, ortak işlem akışlarını denemek için örnek ekranlar sunar. [Kullanıcı akışları ve örnek senaryolar](docs/kullanici-akislari.md)
 
 ## Modüller
 
@@ -39,7 +45,15 @@ python -m http.server 8080
 
 ## QA
 
-`tests/smoke.py` Playwright/Chromium kurulu ortamda çalıştırılır. Yönetici menülerini, rol geçişlerini, rezervasyon/onay, belge ve anket etkileşimlerini, örnek banka eşleştirmesini, arama ekranını ve 320/375/390/430/768/1024/1440 px genişliklerinde taşma denetimini kapsar.
+`tests/smoke.py` giriş, oturum yenileme, hesap değiştirme ve çıkışı doğrular. Yönetim ekranlarını, arıza talebinin üç rol arasındaki aktarımını, rezervasyon ve onayı, ödeme simülasyonunu, belge ve anket etkileşimlerini, banka eşleştirmesini, aramayı ve 320/375/390/430/768/1024/1440 px genişliklerinde taşmayı da kontrol eder.
+
+```bash
+python -m pip install playwright
+python -m playwright install chromium
+python tests/smoke.py
+```
+
+Mevcut Chromium uyumlu tarayıcıyı kullanmak için `--chromium-executable` ile çalıştırılabilir dosyanın yolunu verin. Ekran görüntüleri için `--artifacts` ile bir klasör seçin.
 
 ## Üretime çıkış ön koşulları
 
