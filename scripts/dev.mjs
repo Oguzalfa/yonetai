@@ -8,6 +8,13 @@ const staticFiles = new Map([
   ['/', 'index.html'],
   ['/index.html', 'index.html'],
   ['/app.js', 'app.js'],
+  ['/governance.js', 'governance.js'],
+  ['/governance-ui.js', 'governance-ui.js'],
+  ['/governance.css', 'governance.css'],
+  ['/advisory.js', 'advisory.js'],
+  ['/advisory-ui.js', 'advisory-ui.js'],
+  ['/advisory-controller.js', 'advisory-controller.js'],
+  ['/advisory.css', 'advisory.css'],
   ['/style.css', 'style.css'],
   ['/favicon.svg', 'favicon.svg'],
   ['/logo.svg', 'logo.svg'],
@@ -52,4 +59,4 @@ const server = createServer(async (request, response) => {
   }
 });
 
-server.listen(port, host, () => console.log(`YönetAI http://${host}:${server.address().port}`));
+server.listen(port, host, () => console.log(`PIST Yönetir http://${host}:${server.address().port}`));

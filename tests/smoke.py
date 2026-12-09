@@ -1,4 +1,4 @@
-"""Browser smoke checks for the YönetAI static demo."""
+"""Browser smoke checks for the PIST Yönetir static demo."""
 
 import argparse
 import asyncio
@@ -11,11 +11,12 @@ from playwright.async_api import async_playwright, expect
 
 
 ROOT = Path(__file__).resolve().parent.parent
-ORIGIN = "http://yonetai.test"
+ORIGIN = "http://localhost:8080"
 WIDTHS = (320, 375, 390, 430, 768, 1024, 1440)
 ADMIN_VIEWS = (
     "overview", "units", "dues", "finance", "bank", "meters", "tickets", "visitors",
     "moves", "bookings", "news", "polls", "documents", "services", "settings",
+    "governance", "audit", "advisory",
 )
 TICKET_TITLE = "Saha akışı arıza kaydı"
 COMPLETION_NOTE = "Bağlantı düzeltildi ve kontrol edildi."
@@ -23,6 +24,13 @@ ASSETS = {
     "/": ("index.html", "text/html; charset=utf-8"),
     "/style.css": ("style.css", "text/css; charset=utf-8"),
     "/app.js": ("app.js", "text/javascript; charset=utf-8"),
+    "/governance.js": ("governance.js", "text/javascript; charset=utf-8"),
+    "/governance-ui.js": ("governance-ui.js", "text/javascript; charset=utf-8"),
+    "/governance.css": ("governance.css", "text/css; charset=utf-8"),
+    "/advisory.js": ("advisory.js", "text/javascript; charset=utf-8"),
+    "/advisory-ui.js": ("advisory-ui.js", "text/javascript; charset=utf-8"),
+    "/advisory-controller.js": ("advisory-controller.js", "text/javascript; charset=utf-8"),
+    "/advisory.css": ("advisory.css", "text/css; charset=utf-8"),
     "/favicon.svg": ("favicon.svg", "image/svg+xml"),
     "/logo.svg": ("logo.svg", "image/svg+xml"),
     "/logo-lockup.svg": ("logo-lockup.svg", "image/svg+xml"),
@@ -32,6 +40,12 @@ ASSETS = {
 async def serve_preview(route):
     url = urlsplit(route.request.url)
     asset = ASSETS.get(url.path)
+    if url.path.startswith("/marka/"):
+        candidate = (ROOT / url.path.lstrip("/")).resolve()
+        if candidate.is_relative_to(ROOT / "marka") and candidate.is_file():
+            content_types = {".png": "image/png", ".svg": "image/svg+xml"}
+            if candidate.suffix in content_types:
+                asset = (candidate, content_types[candidate.suffix])
     if f"{url.scheme}://{url.netloc}" != ORIGIN or asset is None:
         await route.abort()
         return
@@ -76,7 +90,7 @@ async def make_booking(page, booking_date):
 async def screen(page, artifacts, filename):
     if artifacts:
         artifacts.mkdir(parents=True, exist_ok=True)
-        await page.screenshot(path=artifacts / filename, full_page=True)
+        await page.screenshot(path=artifacts / filename, full_page=True, animations="disabled")
 
 
 async def check_management(page, artifacts):
@@ -229,7 +243,7 @@ async def main(args):
 
     async with async_playwright() as playwright:
         browser = await playwright.chromium.launch(headless=True, executable_path=args.chromium_executable)
-        context = await browser.new_context(viewport={"width": 1440, "height": 900})
+        context = await browser.new_context(viewport={"width": 1440, "height": 900}, locale="tr-TR", timezone_id="Europe/Istanbul")
         await context.route("**/*", only_local_requests if args.local_url else serve_preview)
         page = await context.new_page()
         page.set_default_timeout(5000)

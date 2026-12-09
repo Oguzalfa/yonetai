@@ -1,13 +1,21 @@
-# YönetAI — Görsel kimlik ve bileşen standartları
+# PIST Yönetir — Görsel kimlik ve bileşen standartları
 
 ## Logo
 
-Marka simgesi geometrik bir **Y monogramıdır**. Tek parça mimari plan hissi veren kollar ve merkezi gövde, uzaktan da ayırt edilebilecek net bir siluet oluşturur. Favicon, sidebar ve dışa aktarılan SVG aynı koordinat sistemini kullanır. Efekt, parıltı, 3D, maskot, robot veya dekoratif `AI` sembolü bulunmaz.
+Marka, onaylı **PIST | Yönetir** imzasıdır. PIST amblemi, PIST yazısı, ayraç ve Yönetir yazısı birlikte kullanılır. Eski YönetAI Y monogramı kullanılmaz. Efekt, parıltı, 3D, maskot, robot veya dekoratif `AI` sembolü bulunmaz.
 
-- Ana renk `#116CD5`, lacivert `#0A2953`, zemin `#F5F8FC`, beyaz `#FFFFFF`.
+- Marka laciverti `#12306B`, beyaz `#FFFFFF`. Amblem, yazı ve ayraç aynı renktedir; logoda ikinci mavi veya degrade yoktur.
+- Açık zeminde lacivert, lacivert/koyu zeminde beyaz logo kullanılır. Uygulamadaki ana eylemler ve seçili gezinme aynı lacivertten türetilir. Açık gri yüzeyler ile okunabilir nötr metinler destek rengidir. Başarı/uyarı/hata renkleri yalnız durum bildirir.
 - Gövde metni `IBM Plex Sans`, gösterim/başlık `Instrument Sans` (yerel sistem yedekleriyle).
-- Ana logonun biçimi değiştirilmeden, yalnızca rengi ve ölçeği bağlama göre uyarlanır.
-- En küçük ikon: 24px. Logo çevresinde en az monogram genişliğinin %20'si kadar boşluk.
+- Ana logonun biçimi ve 2038:316 oranı korunur. Yazı ayrıca dizilmez ve esnetilmez. En küçük ikon 24 px; logo çevresinde en az amblem genişliğinin %20'si kadar boşluk bırakılır.
+
+### Kaynak ve uygulama dosyaları
+
+`marka/PIST-Yonetir-Tek-Renk-Lacivert.png` ve `marka/PIST-Yonetir-Tek-Renk-Beyaz.png`, kullanıcının 3 Aralık 2026 tarihli onaylı, şeffaf kaynaklarının değiştirilmemiş kopyalarıdır. `marka/PIST-Yonetir-Lacivert-Renk-Karti.png` renk ve kullanım referansıdır.
+
+`logo-lockup.svg` özgün lacivert PNG'yi kendi içinde taşır; harici yüklemeye gerek duymaz. `logo.svg` ve `favicon.svg` aynı kaynağın yalnız amblemini SVG kırpma alanıyla gösterir. Kaynak pikseller değiştirilmez; bu dosyalar yeniden çizilmiş vektör logo olarak tanımlanmaz.
+
+Yan menüde `.brand-lockup`, girişte `.demo-entry-logo`, mobil üst çubukta `.mobile-brand img` kullanılır. Genişlik konteynere göre küçülür, yükseklik daima otomatik kalır. Beyaz kaynak koyu zemin gereken yerler için `marka/` altında korunur.
 
 ## Ürün tasarım kararları
 
@@ -17,3 +25,4 @@ Marka simgesi geometrik bir **Y monogramıdır**. Tek parça mimari plan hissi v
 - Her kart tek bir birincil göreve hizmet eder. Daire/hizmet tablosu, tarih ve tutar gibi bağlamsal bilgileri içermelidir.
 - Eksik veri durumunda açıklayıcı boş durum; yetkilendirmede sunucu doğrulaması yalnızca üretim sisteminde yapılır.
 - 44 px dokunma alanı hedefi, klavye odak rengi, erişilebilir form etiketleri ve dar mobilde yatay taşmama.
+- Yeni karar, gider ve denetçi ekranları mevcut V16 yerleşimini ve bu marka sistemini kullanır; farklı ürünlere ait kimlik eklenmez.
