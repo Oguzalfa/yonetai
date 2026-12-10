@@ -343,3 +343,106 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 @media (prefers-reduced-motion: reduce) {
   .sidebar, .nav-link, .btn, .mobile-nav button { transition: none; }
 }
+
+/* Resident workspace: private unit context and everyday actions. */
+.resident-workspace { min-width: 0; }
+.resident-workspace .page-title { align-items: center; }
+.resident-home-top { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 22px; margin-bottom: 28px; }
+.resident-account { padding: 24px; border: 1px solid #dce3ef; border-radius: 12px; background: #f0f3f9; min-width: 0; }
+.resident-section-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.resident-section-top > span { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 500; color: #55657e; }
+.resident-section-top > small { font-size: 12px; color: var(--muted); }
+.resident-section-top > .pill { flex-shrink: 0; font-size: 11px; }
+.resident-account-amount { margin: 22px 0 12px; color: var(--navy); font: 600 42px/1.1 var(--display); letter-spacing: -1.2px; font-variant-numeric: tabular-nums; }
+.resident-account-meta { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px 20px; font-size: 12px; color: #687791; line-height: 1.5; }
+.resident-account-meta b { color: #435371; font-weight: 500; margin-left: 4px; }
+.resident-account .btn { width: 100%; margin-top: 22px; min-height: 44px; justify-content: space-between; }
+.resident-account > small { display: block; margin-top: 11px; text-align: center; font-size: 11px; color: #7b879d; }
+.resident-panel { min-width: 0; border: 1px solid var(--line); border-radius: 12px; background: #fff; padding: 24px; }
+.resident-announcement { display: flex; flex-direction: column; align-items: flex-start; }
+.resident-announcement .resident-section-top { width: 100%; }
+.resident-panel h2 { font: 600 19px/1.35 var(--display); letter-spacing: -.3px; color: var(--ink); }
+.resident-announcement h2 { margin: 25px 0 10px; font-size: 23px; max-width: 360px; }
+.resident-panel p { font-size: 14px; color: var(--muted); line-height: 1.65; margin: 0; }
+.resident-link { display: inline-flex; align-items: center; justify-content: flex-start; gap: 9px; min-height: 44px; color: var(--navy); font-size: 13px; font-weight: 500; padding: 8px 0; background: none; border: 0; }
+.resident-link:hover { text-decoration: underline; text-underline-offset: 4px; }
+.resident-announcement .resident-link { margin-top: auto; padding-top: 16px; }
+.resident-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
+.resident-heading h2 { font: 600 17px/1.4 var(--display); letter-spacing: -.2px; color: var(--ink); }
+.resident-heading > span { font-size: 12px; color: var(--muted); }
+.resident-daily { margin: 0 0 28px; }
+.resident-shortcut-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; }
+.resident-shortcut-grid button { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; min-width: 0; min-height: 112px; padding: 18px; border: 1px solid var(--line); border-radius: 9px; background: #fff; color: var(--ink); text-align: left; }
+.resident-shortcut-grid button:hover { border-color: #c5cfdf; background: #fcfdff; }
+.resident-shortcut-grid button > span { color: #667f9f; }
+.resident-shortcut-grid strong { font-size: 13px; font-weight: 500; line-height: 1.4; }
+.resident-shortcut-grid button > svg { display: none; }
+.resident-home-bottom { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 22px; align-items: start; }
+.resident-records { display: grid; gap: 16px; }
+.resident-count { padding: 4px 7px; border-radius: 5px; background: #f2f4f7; font-size: 12px; }
+.resident-request-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 82px; border: 0; border-top: 1px solid var(--line); background: #fff; text-align: left; color: var(--ink); }
+.resident-request-row:hover { background: #fafbfc; }
+.resident-request-icon { flex: none; display: grid; place-items: center; width: 34px; height: 34px; color: #6d829e; background: #f0f3f8; border-radius: 7px; }
+.resident-request-row > span:nth-child(2) { flex: 1; min-width: 0; }
+.resident-request-row strong { display: block; font-size: 14px; font-weight: 500; line-height: 1.4; }
+.resident-request-row small { display: block; font-size: 12px; color: var(--muted); margin-top: 5px; line-height: 1.45; }
+.resident-request-row .pill { flex-shrink: 0; }
+.resident-requests .resident-link { border-top: 1px solid var(--line); padding-top: 15px; width: 100%; }
+.resident-small-panel { padding: 20px 23px 12px; }
+.resident-small-panel h2 { margin-top: 14px; margin-bottom: 7px; }
+.resident-small-panel h2 small { font: 400 13px var(--font); letter-spacing: 0; color: var(--muted); }
+.resident-small-panel p { font-size: 12px; }
+.resident-small-panel .resident-link { font-size: 12px; margin-top: 3px; }
+.resident-panel .resident-empty { padding: 13px 0 24px; }
+@media (max-width: 1100px) {
+  .resident-shortcut-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .resident-shortcut-grid button { flex-direction: row; align-items: center; gap: 11px; min-height: 70px; padding: 17px; }
+  .resident-shortcut-grid button > span { display: inline-flex; }
+  .resident-shortcut-grid button > svg { display: block; margin-left: auto; color: #a3adba; }
+  .resident-account, .resident-panel { padding: 21px; }
+  .resident-announcement h2 { font-size: 21px; }
+}
+@media (max-width: 760px) {
+  .resident-workspace .page-title { flex-direction: row; flex-wrap: nowrap; gap: 12px; align-items: center; margin-bottom: 22px; }
+  .resident-workspace .page-title h1 { font-size: 27px; letter-spacing: -.8px; }
+  .resident-workspace .page-title .subtitle { font-size: 13px; }
+  .resident-workspace .header-actions { width: auto; flex-shrink: 0; }
+  .resident-workspace .header-actions .btn { padding: 9px 11px; font-size: 12px; }
+  .resident-home-top, .resident-home-bottom { grid-template-columns: 1fr; gap: 16px; }
+  .resident-home-top { margin-bottom: 24px; }
+  .resident-account { padding: 20px; }
+  .resident-account-amount { font-size: 38px; margin-top: 18px; margin-bottom: 12px; }
+  .resident-account .btn { margin-top: 19px; font-size: 13px; }
+  .resident-account-meta { font-size: 12px; gap: 7px; }
+  .resident-account-meta b { margin-left: 2px; }
+  .resident-account > small { margin-top: 10px; }
+  .resident-section-top > span { font-size: 12px; }
+  .resident-section-top > small { font-size: 11px; }
+  .resident-announcement { padding: 18px 20px 11px; }
+  .resident-announcement h2 { margin: 15px 0 8px; font-size: 19px; }
+  .resident-announcement p { font-size: 13px; }
+  .resident-announcement .resident-link { margin-top: 5px; padding-top: 8px; font-size: 12px; }
+  .resident-heading { margin-bottom: 13px; gap: 10px; }
+  .resident-heading h2 { font-size: 17px; }
+  .resident-heading > span { font-size: 11px; }
+  .resident-shortcut-grid { gap: 8px; }
+  .resident-shortcut-grid button { min-height: 91px; flex-direction: column; justify-content: center; align-items: center; gap: 10px; padding: 13px 7px; text-align: center; }
+  .resident-shortcut-grid strong { font-size: 12px; }
+  .resident-shortcut-grid button > svg { display: none; }
+  .resident-daily { margin-bottom: 23px; }
+  .resident-requests { padding: 18px 19px 10px; }
+  .resident-request-row { gap: 10px; }
+  .resident-request-row strong { font-size: 13px; }
+  .resident-request-row .pill { font-size: 10px; }
+  .resident-request-icon { width: 28px; height: 30px; }
+  .resident-requests .resident-link { font-size: 12px; }
+  .resident-small-panel { padding: 19px 20px 10px; }
+}
+@media (max-width: 360px) {
+  .resident-workspace .page-title h1 { font-size: 24px; }
+  .resident-workspace .page-title .subtitle { font-size: 12px; }
+  .resident-workspace .header-actions .btn { padding-inline: 9px; font-size: 11px; }
+  .resident-account, .resident-panel { padding-inline: 17px; }
+  .resident-account-meta { flex-direction: column; gap: 3px; }
+  .resident-heading > span { font-size: 10px; }
+}

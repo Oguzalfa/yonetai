@@ -72,3 +72,11 @@ Tüm kaynaklara **10 Aralık 2026** tarihinde erişildi. Gözlemler resmî ürü
 - **320, 375, 390, 430, 768, 1024, 1440 px** genişliklerinde sayfa düzeyinde yatay taşma kontrol edildi. Gerçek geliştirme sunucusunda yeni stil dahil hiçbir statik dosya HTTP hatası veya JavaScript hatası oluşmadı.
 - Yönetim merkezi ve Evrak Asistanı için masaüstü/mobil görüntüler; danışmanlık ve denetim için modül görüntüleri incelendi. Görsel kayıtlar sentetik demo verisi içerir.
 - Mobil form alanları 16 px'e çıkarıldı. Bu çalışma kapsamlı WCAG uygunluk veya fiziksel iOS cihaz sertifikasyonu sayılmaz; kontrast ve ekran okuyucu denetimi için 4. bölümdeki ölçütler ürün kalite hedefi olarak kalır.
+
+## 8. Sakin portalı
+
+Sakin ana ekranında büyük bina görselinin yerini daire hesabı ve son duyuru aldı. Aidat tutarı, kayıt durumu ve son ödeme tarihi birlikte gösterilir. Altındaki altı kısa yol mevcut talep, sayaç, rezervasyon, ziyaretçi, belge ve taşınma ekranlarına açılır. Açık taleplerde sorumlu ve normalize durum; son sayaç kaydında su **endeksi**; ziyaretçi kartında son davet görülür. Mobil alt gezinme **Evim / Ödeme / Talepler / Duyuru / Diğer** olarak korunur.
+
+Bu görünüm mevcut demo daire filtrelerini kullanır. Gerçek kullanıcı kimliği veya sunucu yetkilendirmesi eklemez. Ödeme detayı simülasyon olarak kalır; simülasyon aidat borcunu kapatmaz. Pro evrak hazırlama kayıtları sakin belge arşivine otomatik yayımlanmaz. Bina duyuruları ortak, aidat/talep/sayaç/ziyaretçi verileri seçili demo dairesine aittir.
+
+Sakin görünümü değişikliğinden sonra ana tarayıcı regresyonu; sakin talebi, yönetici onayı, saha ilerlemesi, ödeme simülasyonu, rezervasyon ve yedi ekran genişliği kontrolleriyle geçti. Ana ekran 390 ve 1440 px görüntülerde ayrıca incelendi; 320–1440 px kontrol noktalarında sayfa taşması veya JavaScript hatası görülmedi.

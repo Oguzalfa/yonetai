@@ -766,38 +766,30 @@ function visitorPage(){
 }
 function servicesPage(){var header=title('YAŞAM SERVİSLERİ','Hizmet Pazarı','Sakinlere özel hizmet keşfi ve talep ön izlemesi.',button('Hizmet Talebi','serviceRequest','primary','plus'));var services=[['Temizlik & Bakım','Daire içi, ortak alan ve periyodik bakım hizmetleri.','leaf'],['Tesisat & Teknik','Su, elektrik ve küçük onarımlar için talep oluşturun.','tool'],['Taşınma & Nakliye','Güvenli taşınma planı ve taşıma ekibi talepleri.','building'],['Otopark & Yıkama','Otopark düzeni ve araç bakım talep yönetimi.','credit'],['Evcil Hayvan Hizmeti','Güvenilir bakım ve yürüyüş talepleri.','home'],['Kargo & Teslimat','Kargo bildirimlerini ve teslimat notlarını yönetin.','file']];return header+'<div class="site-banner"><div class="photo"></div><div class="info"><span class="eyebrow">YAŞAM KALİTESİ</span><h3>İyi bir site, iyi bir yaşam.</h3><p>Ortak alanlardan günlük ihtiyaçlara kadar bütün hizmetleri tek panelden keşfet.</p></div></div><div class="service-grid">'+services.map(function(s){return '<section class="service-card"><div class="ser-icon">'+icon(s[2],20)+'</div><h3>'+s[0]+'</h3><p>'+s[1]+'</p><button class="btn small" data-action="serviceRequest" data-service="'+s[0]+'">Talep Oluştur '+icon('arrow',12)+'</button></section>';}).join('')+'</div>';}
 function financePage(){var settled=state.units.filter(function(u){return /^Ödendi|^İşlendi/.test(u.status);}),total=state.units.reduce(function(s,u){return s+u.amount;},0),income=settled.reduce(function(s,u){return s+u.amount;},0);return title('MALİ YÖNETİM','Finans ve Raporlar','Kasım 2026 · 12 örnek daire kaydının özeti',button('Aidat CSV İndir','duesCSV','','download')+button('Yazdır','print','primary','print'))+'<div class="grid cols-4 mb16">'+metric('Örnek tahakkuk',currency(total),'bu kayıtlar','wallet')+metric('Örnek tahsilat',currency(income),'ödenen kayıtlar','chart')+metric('Ödenmemiş toplam',currency(total-income),'bekleyen + geciken','alert')+metric('Banka bağlantısı','Bağlı değil','örnek CSV görünümü','credit')+'</div><div class="split mb16"><section class="card card-pad"><div class="section-head"><div><h3>Tahsilat analizi</h3><p>Grafik, uygulama tasarımını göstermek amacıyla üretilmiştir; gerçek muhasebe verisi değildir.</p></div></div>'+chartSVG()+'</section><section class="card card-pad"><div class="section-head"><div><h3>Finans iş akışları</h3><p>Örnek kayıtlarla deneyin</p></div></div><div class="action-stack">'+quick('Banka hareketlerini eşleştir','Kayıtlarla aidatları karşılaştır','credit','bank')+quick('Tahakkuk listesi','Daire bazında ödeme durumları','wallet','dues')+quick('Belgeler ve kararlar','Yönetim belgelerini görüntüle','file','documents')+'</div></section></div><div class="notice">'+icon('shield',16)+' Bu ekran sadece örnek daire kayıtlarına dayalıdır. Kasa, banka ve resmi muhasebe bağlantısı yapılmamıştır.</div>';}
-function residentOverviewCard(label,iconName,summary,detail,action,page){
-  return '<section class="card card-pad"><div class="section-head"><h3>'+esc(label)+'</h3>'+icon(iconName,17)+'</div>'+
-    '<div class="activity-body"><strong>'+esc(summary)+'</strong><p class="subtitle">'+esc(detail)+'</p></div>'+
-    '<button type="button" class="section-link" data-go="'+page+'">'+esc(action)+' '+icon('arrow',12)+'</button></section>';
-}
 function residentPage(){
   var unit=residentUnit();
   var name=unit?unit.name.split(' ')[0]:'';
-  var head=title('DAİRE PORTALIM',name?'Merhaba, '+esc(name)+'.':'Dairem','Çınar Park Sitesi · '+esc(residentUnitCode()),
-    button('Yeni Talep','newTicket','primary','plus'));
-  var hero='<div class="resident-hero"><h2>Çınar Park <span style="color:#b7d8ff">Sitesi</span></h2>'+
-    '<button type="button" class="btn small" data-go="bookings">Ortak alanları görüntüle '+icon('arrow',12)+'</button></div>';
+  var head=title('SAKİN PORTALI',name?'Merhaba, '+esc(name)+'.':'Dairem','Çınar Park Sitesi · '+esc(residentUnitCode()),
+    button('Talep aç','newTicket','primary','plus'));
   var recentMeter=residentRecords(state.meters)[0];
   var meterAvailable=recentMeter&&recentMeter.status!=='Bağlantı yok'&&recentMeter.water!=null;
   var activeTickets=residentRecords(state.tickets).filter(function(ticket){return ticket.status!=='Tamamlandı';});
-  var lastTicket=activeTickets[0];
   var lastVisitor=residentRecords(state.visitors)[0];
   var latestNews=state.news[0];
-  var cards=[
-    residentOverviewCard('Kasım aidatı','wallet',unit?currency(unit.amount):'Aidat kaydı yok',
-      unit?[unit.status,unit.date].filter(Boolean).join(' · '):'','Aidat detayları','dues'),
-    residentOverviewCard('Sayaçlarım','droplet',
-      meterAvailable?Number(recentMeter.water).toLocaleString('tr-TR',{maximumFractionDigits:1})+' m³ su endeksi':'Okuma bilgisi yok',
-      recentMeter?recentMeter.date+' · '+recentMeter.status:'','Sayaç kayıtları','meters'),
-    residentOverviewCard('Taleplerim','tool',activeTickets.length?activeTickets.length+' açık talep':'Açık talep yok',
-      lastTicket?lastTicket.title+' · '+lastTicket.status:'','Taleplerimi görüntüle','tickets'),
-    residentOverviewCard('Ziyaretçi daveti','users',lastVisitor?lastVisitor.name:'Henüz davet yok',
-      lastVisitor?dateTR(lastVisitor.date)+' · '+lastVisitor.status:'','Davetlerimi görüntüle','visitors'),
-  ];
-  var news=residentOverviewCard('Son duyuru','bell',latestNews?latestNews.title:'Henüz duyuru yok',
-    latestNews?latestNews.body:'','Tüm duyurular','news');
-  return head+hero+'<div class="grid cols-2 mb16">'+cards.join('')+'</div>'+news;
+  var shortcuts=[['tickets','tool','Taleplerim'],['meters','droplet','Sayaçlarım'],['bookings','calendar','Rezervasyon'],['visitors','users','Ziyaretçi'],['documents','file','Belgeler'],['moves','key','Taşınma']];
+  var account='<section class="resident-account"><div class="resident-section-top"><span>'+icon('wallet',17)+' Kasım 2026 aidatı</span>'+(unit?badge(unit.status):'')+'</div>'+
+    '<div class="resident-account-amount">'+(unit?currency(unit.amount):'—')+'</div><div class="resident-account-meta"><span>'+esc(residentUnitCode())+' dairesi</span><span>Son ödeme tarihi <b>'+esc(unit?.date||'—')+'</b></span></div>'+
+    '<button type="button" class="btn primary" data-go="dues">Aidat ve ödeme detayları '+icon('arrow',15)+'</button><small>Örnek dönem kaydı</small></section>';
+  var announcement='<section class="resident-panel resident-announcement"><div class="resident-section-top"><span>'+icon('bell',17)+' Son duyuru</span><small>'+esc(latestNews?.date||'')+'</small></div>'+
+    '<h2>'+esc(latestNews?latestNews.title:'Henüz duyuru yok')+'</h2><p>'+esc(latestNews?latestNews.body:'Yönetimin paylaştığı duyuruları burada takip edebilirsiniz.')+'</p>'+
+    '<button type="button" class="resident-link" data-go="news">Tüm duyurular '+icon('arrow',14)+'</button></section>';
+  var daily='<section class="resident-daily"><div class="resident-heading"><h2>Günlük işlemler</h2><span>Daireniz için kısa yollar</span></div><div class="resident-shortcut-grid">'+shortcuts.map(function(item){return '<button type="button" data-go="'+item[0]+'"><span>'+icon(item[1],21)+'</span><strong>'+esc(item[2])+'</strong>'+icon('chevron',14)+'</button>';}).join('')+'</div></section>';
+  var requests='<section class="resident-panel resident-requests"><div class="resident-heading"><h2>Taleplerim</h2><span class="resident-count">'+activeTickets.length+' açık talep</span></div>'+
+    (activeTickets.length?activeTickets.slice(0,3).map(function(ticket){return '<button type="button" class="resident-request-row" data-go="tickets"><span class="resident-request-icon">'+icon('tool',18)+'</span><span><strong>'+esc(ticket.title)+'</strong><small>'+esc(ticket.owner==='Atanmadı'?'Sorumlu atanması bekleniyor':ticket.owner)+'</small></span>'+badge(ticketStatus(ticket))+'</button>';}).join(''):'<p class="resident-empty">Açık talebiniz bulunmuyor. Bir ihtiyaç olduğunda yeni talep oluşturabilirsiniz.</p>')+
+    '<button type="button" class="resident-link" data-go="tickets">Tüm taleplerimi görüntüle '+icon('arrow',14)+'</button></section>';
+  var readings='<section class="resident-panel resident-small-panel"><div class="resident-section-top"><span>'+icon('droplet',17)+' Son sayaç kaydı</span></div><h2>'+(meterAvailable?Number(recentMeter.water).toLocaleString('tr-TR',{maximumFractionDigits:1})+' <small>m³ su endeksi</small>':'Okuma bilgisi yok')+'</h2><p>'+esc(recentMeter?recentMeter.date+' · '+recentMeter.status:'Henüz okuma kaydı bulunmuyor.')+'</p><button type="button" class="resident-link" data-go="meters">Sayaç kayıtları '+icon('arrow',14)+'</button></section>';
+  var visitor='<section class="resident-panel resident-small-panel"><div class="resident-section-top"><span>'+icon('users',17)+' Ziyaretçi daveti</span></div><h2>'+esc(lastVisitor?lastVisitor.name:'Henüz davet yok')+'</h2><p>'+esc(lastVisitor?dateTR(lastVisitor.date)+' · '+lastVisitor.status:'Misafiriniz için ziyaretçi kaydı hazırlayın.')+'</p><button type="button" class="resident-link" data-go="visitors">Davetlerimi görüntüle '+icon('arrow',14)+'</button></section>';
+  return '<div class="resident-workspace">'+head+'<div class="resident-home-top">'+account+announcement+'</div>'+daily+'<div class="resident-home-bottom">'+requests+'<div class="resident-records">'+readings+visitor+'</div></div></div>';
 }
 function fieldPage() {
   var tickets = visibleTickets();
