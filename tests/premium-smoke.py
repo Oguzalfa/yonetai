@@ -99,7 +99,7 @@ async def quote_checks(page):
     await expect(quote.locator(".premium-total")).to_contain_text("Henüz belirlenmedi")
     await page.locator("#premium-plan").select_option("PLUS")
     saved = json.loads(await page.evaluate("key => sessionStorage.getItem(key)", PLAN_KEY))
-    assert saved == {"planCode": "PLUS", "planVersion": "2026-12-10"}
+    assert saved == {"planCode": "PLUS", "planVersion": await page.evaluate("YonetirPlans.CURRENT_VERSION")}
     await page.reload()
     await base.go(page, "premium")
     await expect(page.locator("#premium-plan")).to_have_value("PLUS")

@@ -6,7 +6,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
 
-  var CURRENT_VERSION = '2026-12-10';
+  var CURRENT_VERSION = '2026-12-10.2';
   var MAX_CENTS = BigInt(Number.MAX_SAFE_INTEGER);
 
   function freeze(value) {
@@ -25,9 +25,9 @@
     'notices.coordination', 'legal.case_handoff', 'legal.track_monitoring', 'audit.monthly_control',
     'service.weekly_review', 'service.monthly_report',
   ]);
-  function plan(code, name, unitAmountCents, features) {
+  function plan(code, name, unitAmountCents, features, version) {
     return {
-      code: code, version: CURRENT_VERSION, name: name, displayName: 'Yönetir ' + name,
+      code: code, version: version, name: name, displayName: 'Yönetir ' + name,
       currency: 'TRY', billingInterval: 'month', billingUnit: 'independent_unit',
       unitAmountCents: unitAmountCents, pricingMode: unitAmountCents === null ? 'custom' : 'per_unit',
       minimumChargeCents: null, taxMode: 'unresolved', features: features.slice(),
@@ -37,9 +37,14 @@
   // No historical subscription is invented. Unknown versions never fall back to current rights.
   var catalogs = freeze({
     '2026-12-10': {
-      TEMEL: plan('TEMEL', 'Temel', 10000, baseFeatures),
-      PLUS: plan('PLUS', 'Premium', 25000, premiumFeatures),
-      KURUMSAL: plan('KURUMSAL', 'Kurumsal', null, premiumFeatures),
+      TEMEL: plan('TEMEL', 'Temel', 10000, baseFeatures, '2026-12-10'),
+      PLUS: plan('PLUS', 'Premium', 25000, premiumFeatures, '2026-12-10'),
+      KURUMSAL: plan('KURUMSAL', 'Kurumsal', null, premiumFeatures, '2026-12-10'),
+    },
+    '2026-12-10.2': {
+      TEMEL: plan('TEMEL', 'Temel', 10000, baseFeatures, CURRENT_VERSION),
+      PLUS: plan('PLUS', 'Premium', 25000, premiumFeatures.concat(['documents.guided_preparation']), CURRENT_VERSION),
+      KURUMSAL: plan('KURUMSAL', 'Kurumsal', null, premiumFeatures.concat(['documents.guided_preparation']), CURRENT_VERSION),
     },
   });
 

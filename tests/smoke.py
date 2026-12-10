@@ -16,7 +16,7 @@ WIDTHS = (320, 375, 390, 430, 768, 1024, 1440)
 ADMIN_VIEWS = (
     "overview", "units", "dues", "finance", "bank", "meters", "tickets", "visitors",
     "moves", "bookings", "news", "polls", "documents", "services", "settings",
-    "governance", "audit", "advisory", "premium",
+    "governance", "audit", "advisory", "premium", "paperwork",
 )
 TICKET_TITLE = "Saha akışı arıza kaydı"
 COMPLETION_NOTE = "Bağlantı düzeltildi ve kontrol edildi."
@@ -35,6 +35,11 @@ ASSETS = {
     "/legal-rules.js": ("legal-rules.js", "text/javascript; charset=utf-8"),
     "/premium.js": ("premium.js", "text/javascript; charset=utf-8"),
     "/premium.css": ("premium.css", "text/css; charset=utf-8"),
+    "/document-workflows.js": ("document-workflows.js", "text/javascript; charset=utf-8"),
+    "/document-templates.js": ("document-templates.js", "text/javascript; charset=utf-8"),
+    "/document-controller.js": ("document-controller.js", "text/javascript; charset=utf-8"),
+    "/document-workspace.css": ("document-workspace.css", "text/css; charset=utf-8"),
+    "/document-print.css": ("document-print.css", "text/css; charset=utf-8"),
     "/favicon.svg": ("favicon.svg", "image/svg+xml"),
     "/logo.svg": ("logo.svg", "image/svg+xml"),
     "/logo-lockup.svg": ("logo-lockup.svg", "image/svg+xml"),

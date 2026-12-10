@@ -4,6 +4,8 @@ PIST Yönetir; yönetici, danışman, avukat, denetçi, site sakini ve saha ekib
 
 10 Aralık 2026 Premium geliştirme dilimi: **PLUS / Yönetir Premium 250 TL**, atanmış danışman, ödeme takibi, bildirim koordinasyonu, avukata dosya aktarımı, hukuk takibi ve aylık mali kontrol haklarını içerir. **Temel 100 TL** gerekli kayıt/denetçi erişimini korur; **Kurumsal** özel kapsam olarak sürer. Fiyatlar bağımsız bölüm başına aylıktır; KDV niteliği ve oranı belirtilmeden teklif incelemeye hazır hale gelmez. [Premium 250 uygulama teslimi](docs/premium-250-ilk-dilim.md)
 
+**Pro evrak ve defter asistanı:** `2026-12-10.2` kapsam sürümü, fiyatı değiştirmeden Premium/Kurumsal paketlere rehberli evrak hazırlığını ekler. Toplantı, yönetici seçimi ve kullanım kuralları için A4 çağrı/gündem, teslim çizelgesi, hazirun ve ayrı karar/karşıoy-imza alanları hazırlanır. Mevcut toplantıdan başlanabilir. Gerçek toplantı sonucu, imzalı nüsha referansı ve karar defteri referansı ayrı manuel adımlardır. Bu dilimde kontrollü şablonlar çalışır; canlı AI, yönetim planı OCR ve imzalı dosya yükleme henüz bağlı değildir. [Ürün akışı ve sonraki Codex görevleri](docs/pro-evrak-asistani.md) · [Mevzuat ve defter kuralları](docs/evrak-defter-hukuk-notlari.md)
+
 ## Canlı uygulama
 
 [https://yonetai.vercel.app](https://yonetai.vercel.app) — GitHub `Oguzalfa/yonetai` üzerinden Vercel production.
@@ -30,6 +32,8 @@ Oturum aynı sekmede sayfa yenilendiğinde korunur. Demo kayıtları tarayıcıd
 
 **Paket ve Kontroller:** Yönetici demo paketini seçer; yönetici, danışman, avukat ve denetçi kapsamı ve fiyat taslağını inceleyebilir. Proje/kurul süreci, geçici bütçe ve UETS tarihleri dayanak referanslarıyla önizlenir. Normal m28/toplu yapı m70 ve icra yollarının ayrı süreleri saf kural modülünde bulunur. Bunlar gerçek karar, tahakkuk, tebligat veya kesin hukuki son tarih oluşturmaz. [Kaynak ve API sicili](docs/legal-source-register.md)
 
+**Evrak ve Defter Asistanı:** Yönetici/danışman hazırlık yapar; yönetici taslağı kontrol eder, gerçek toplantı ve fiziksel kayıt beyanlarını ayrı kaydeder. Avukat/denetçi ilgili dosyayı ve geçmiş nüshaları okuyup yazdırabilir. İçerik değişince eski kontrol, imza ve defter izleri önceki revizyonda kalır; yeni sürüm taslak başlar. Paket düşüşünde mevcut evrakı okuma/yazdırma devam eder. Yazdırma hiçbir durum değişikliği yapmaz.
+
 ### Örnek etkileşimler
 
 - Rezervasyon başvurusu → tarih/saat çakışma kontrolü → yönetici onayı veya reddi → sakin iptali
@@ -40,6 +44,7 @@ Oturum aynı sekmede sayfa yenilendiğinde korunur. Demo kayıtları tarayıcıd
 - Duyuru ve belge özeti ekleme → kayıtta görüntüleme
 - Global arama → eşleşen daire, talep veya duyuru ekranına yönlendirme
 - CSV dışa/içe aktarma (örnek sayaç verisi), yazdırma, örnek kod kopyalama
+- Toplantı taslağından evrak hazırlığı → yönetici kontrolü → A4 önizleme → gerçek karar beyanı → imzalı nüsha referansı → fiziksel karar defteri referansı
 
 **Uyarı:** Bu ekranlar gerçek kullanıcı yönetimi, kimlik doğrulama, ödeme, bankacılık, SMS/e-posta, turnike kontrolü veya sayaç donanımına **bağlı değildir**. Roller yalnızca arayüzü gösterir ve güvenlik yetkisi sağlamaz. Kayıtlar `localStorage` üzerinde aynı tarayıcıya özeldir. Resmî yönetim/hukuki/muhasebe işlemi olarak kullanmayın. Gerçek daire ve sakinlerin kişisel verilerini bu prototipe girmeyin.
 
@@ -55,6 +60,8 @@ python -m http.server 8080
 
 Sayaç okuma API’sini de yerelde çalıştırmak için `node scripts/dev.mjs` komutunu kullanın. [Uzaktan sayaç okuma demosu](docs/uzaktan-sayac-okuma.md)
 
+Evrak alanı `document-workflows.js` (saf kayıt ve yetki kuralları), `document-templates.js` + `document-print.css` (A4 çıktı), `document-controller.js` + `document-workspace.css` (rehberli ekran) dosyalarındadır. Her çıktı kaydın kimliğini, içerik ve şablon sürümünü taşır. Fiziksel imza ve noter işlemleri bu modülde otomatik doğrulanmaz.
+
 ## QA
 
 `tests/smoke.py` giriş, oturum yenileme, hesap değiştirme ve çıkışı doğrular. Yönetim ekranlarını, arıza talebinin üç rol arasındaki aktarımını, rezervasyon ve onayı, ödeme simülasyonunu, belge ve anket etkileşimlerini, banka eşleştirmesini, aramayı ve 320/375/390/430/768/1024/1440 px genişliklerinde taşmayı da kontrol eder.
@@ -68,11 +75,14 @@ python tests/governance-smoke.py
 python tests/advisory-smoke.py
 python tests/storage-smoke.py
 python tests/premium-smoke.py
+python tests/document-smoke.py
 ```
 
 Mevcut Chromium uyumlu tarayıcıyı kullanmak için `--chromium-executable` ile çalıştırılabilir dosyanın yolunu verin. Ekran görüntüleri için `--artifacts` ile bir klasör seçin.
 
 Testler kayıt–belge–bulgu zincirini, rol/kapsam davranışını, kuruş doğruluğunu, CSV toplamını, Premium/Kurumsal dosya onaylarını, paket düşüşünde geçmişin korunmasını, vergi belirsizliğini, tarih kurallarını, mobil form taslağını, tarayıcı saklama hatalarını ve iki sekme çakışmasını kapsar. Demo rol/paket kontrolleri gerçek sunucu yetkilendirmesi değildir.
+
+Evrak testleri taslak → ayrı gerçek karar teyidi → imzalı nüsha → defter akışını, baskının durumu değiştirmemesini, yeni revizyonda eski kanıtların taşınmamasını, geçmiş nüsha çıktısını, HTML kaçışını, paket/rol sınırlarını ve tarayıcı saklama hatalarını kapsar.
 
 [10 Aralık geliştirme teslimi ve ekran görüntüleri](docs/gelistirme-2026-12-10.md)
 
@@ -80,7 +90,11 @@ Testler kayıt–belge–bulgu zincirini, rol/kapsam davranışını, kuruş do�
 
 Eski `ya-v14-*` kayıtları ve `ya-v16-demo-session` korunur. Yeni veri alanları `yonetir-governance-v1` ve `yonetir-advisory-v1` anahtarlarıdır. Bu veriler üretim veritabanına taşınmaz. Bozuk kayıtlar sessizce sıfırlanmaz; saklama başarısızsa form korunur ve başarı gösterilmez. Bir tarayıcı profili bütün demo hesaplarının ortak örnek kayıtlarını tutar.
 
+Evrak deposu `yonetir-document-workflows-v1` anahtarındadır. İlk açılışta boştur; gerçekleşmiş toplantı veya imzalı karar örneği uydurulmaz. Kaydedilmemiş evrak ve referans formları ekranın yeniden çizilmesinde korunur; sayfa yenileme veya oturum kapatmada geçici form belleği temizlenir. Kaydedilen dosyalar kalır.
+
 Demo paket seçimi sekmeye ait `sessionStorage` içinde `yonetir-demo-plan-v1` anahtarıyla `{planCode, planVersion}` olarak tutulur. Yeni sekmede varsayılan Premium'dur. Bilinmeyen sürüm güncele sessizce yükseltilmez. Hesap ve mevzuat form taslakları ekran geçişlerinde bellekte korunur; sayfa yenilemesinde başlangıca döner. Bu önizlemeler mali/danışmanlık kayıtlarını değiştirmez ve gerçek abonelik oluşturmaz.
+
+Tanınan eski `2026-12-10` kapsamı da sessizce değiştirilmez. Yönetici **Paket ve Kontroller → Güncel Pro kapsamını kullan** ile yeni evrak kapsamını örnek oturumunda seçebilir; mevcut dosya geçmişi ve eski fiyat/kapsam snapshot'ları korunur.
 
 ## Üretime çıkış ön koşulları
 

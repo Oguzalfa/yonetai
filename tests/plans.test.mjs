@@ -43,6 +43,22 @@ test('unknown plan, version and feature never gain rights through fallbacks or p
   assert.equal(P.hasFeature('PLUS', null), false);
 });
 
+test('guided documents are added in a new catalog without changing old quotes or basic archive rights', () => {
+  assert.equal(P.CURRENT_VERSION, '2026-12-10.2');
+  for (const code of ['PLUS', 'KURUMSAL']) {
+    assert.equal(P.hasFeature(code, 'documents.guided_preparation'), true);
+    assert.equal(P.hasFeature(code, 'documents.guided_preparation', '2026-12-10'), false);
+    assert.equal(P.getPlan(code, '2026-12-10').version, '2026-12-10');
+  }
+  assert.equal(P.hasFeature('TEMEL', 'documents.guided_preparation'), false);
+  assert.equal(P.hasFeature('TEMEL', 'governance.records'), true);
+  const prior = P.createQuote({ planCode: 'PLUS', planVersion: '2026-12-10', unitCount: 40 });
+  const current = P.createQuote({ planCode: 'PLUS', unitCount: 40 });
+  assert.equal(prior.baseAmountCents, current.baseAmountCents);
+  assert.equal(prior.planSnapshot.features.includes('documents.guided_preparation'), false);
+  assert.equal(current.planSnapshot.features.includes('documents.guided_preparation'), true);
+});
+
 test('quote previews use exactly 250 TL per unit each month and add no implicit minimum', () => {
   for (const unitCount of [1, 12, 20, 40, 80]) {
     const quote = P.createQuote({ planCode: 'PLUS', unitCount });
