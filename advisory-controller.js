@@ -7,7 +7,7 @@
     var key='yonetir-advisory-v1',error='',stale=false,selectedId=null,loadedRaw=null;
     var store=read();
     var roles=['admin','advisor','lawyer'];
-    function context(){return {tenantId:'demo-yonetir',buildingId:'cinar-park',role:host.state().role,actorName:host.actor(),planCode:'KURUMSAL'};}
+    function context(){var plan=host.plan();return {tenantId:'demo-yonetir',buildingId:'cinar-park',role:host.state().role,actorName:host.actor(),planCode:plan.planCode,planVersion:plan.planVersion};}
     function read(){
       try{
         var raw=localStorage.getItem(key),data=raw===null?domain.createSeed():JSON.parse(raw);
@@ -31,11 +31,14 @@
       if(name==='svcReload'){store=read();host.render();return;}
       if(!store||error){host.toast('Önce danışmanlık kayıt deposunu kontrol edin.');return;}
       if(name==='svcSelect'){
-        if(!domain.select(store,context()).cases.some(function(item){return item.id===id;}))return;
+        try{if(!domain.select(store,context()).cases.some(function(item){return item.id===id;}))return;}
+        catch(problem){host.toast(problem.message);return;}
         selectedId=id;host.go('advisory');return;
       }
       var kinds={svcNewCase:'newcase',svcReview:'review',svcReminder:'reminder',svcCost:'cost',svcApprove:'approve',svcLegal:'legal',svcExternal:'external',svcPayment:'payment',svcClose:'close',svcNote:'note'};
       var kind=kinds[name];if(!kind)return;
+      var ctx=context();
+      if(!root.YonetirPlans.hasFeature(ctx.planCode,'advisory.case_management',ctx.planVersion)){host.toast('Bu işlem için Premium danışmanlık kapsamı gerekir. Önceki dosyalar incelemeye açıktır.');return;}
       var role=host.state().role;
       if(['review','reminder'].includes(kind)&&role!=='advisor')return;
       if(['legal','external'].includes(kind)&&role!=='lawyer')return;
@@ -74,9 +77,12 @@
     function refreshIfStale(){if(stale)store=read();}
     function search(query){
       if(!store)return '<div class="empty">Danışmanlık kayıtları açılamadı.</div>';
+      if(!roles.includes(host.state().role))return '<div class="empty">Bu çalışma alanı için uygun demo rolü gerekli.</div>';
       var term=String(query||'').trim().toLocaleLowerCase('tr-TR');
       if(!term)return '<div class="empty">Dosya başlığı veya bölüm numarası yazın.</div>';
-      var rows=domain.select(store,context()).cases.filter(function(item){return (item.title+' '+item.unit).toLocaleLowerCase('tr-TR').includes(term);});
+      var rows;
+      try{rows=domain.select(store,context()).cases.filter(function(item){return (item.title+' '+item.unit).toLocaleLowerCase('tr-TR').includes(term);});}
+      catch(problem){return '<div class="gov-form-error" role="alert">Paket seçimi veya kayıt kapsamı doğrulanamadı. '+host.helpers.esc(problem.message)+'</div>';}
       return rows.length?'<div class="records-list search-results">'+rows.map(function(item){return '<button type="button" class="record-row result-row" data-action="svcSelect" data-id="'+host.helpers.esc(item.id)+'"><span class="record-icon">'+host.helpers.icon('file',18)+'</span><span class="record-main"><strong>'+host.helpers.esc(item.title)+'</strong><small>'+host.helpers.esc(item.unit)+'</small></span></button>';}).join('')+'</div>':'<div class="empty">Eşleşen danışmanlık dosyası yok.</div>';
     }
     window.addEventListener('storage',function(event){

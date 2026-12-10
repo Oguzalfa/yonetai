@@ -2,13 +2,13 @@
 
 PIST Yönetir; yönetici, danışman, avukat, denetçi, site sakini ve saha ekibi için hazırlanan **mobil öncelikli, etkileşimli ürün ön izlemesidir**. Onaylı marka lacivert `#12306B` ve beyazdır. Profesyonel görünümü, doğru içerik hiyerarşisini, tutarlı ikon dilini ve gerçekçi akışları önceliklendirir.
 
-10 Aralık 2026 geliştirme dilimi: mevcut uygulamaya bağlantılı karar–gider–denetçi akışı ve en üst paketin yönetim danışmanlığı/süreç takibi eklenmiştir. Paket planı **TEMEL 100 TL**, **PLUS 250 TL**, **KURUMSAL özel kapsam/teklif** olarak korunur. Bunlar bağımsız bölüm başına aylık hizmet tasarımıdır; vergi ve sözleşme kapsamı kesinleşmeden bağlayıcı teklif değildir. [Kurumsal danışmanlık akışı](docs/kurumsal-danismanlik-akisi.md)
+10 Aralık 2026 Premium geliştirme dilimi: **PLUS / Yönetir Premium 250 TL**, atanmış danışman, ödeme takibi, bildirim koordinasyonu, avukata dosya aktarımı, hukuk takibi ve aylık mali kontrol haklarını içerir. **Temel 100 TL** gerekli kayıt/denetçi erişimini korur; **Kurumsal** özel kapsam olarak sürer. Fiyatlar bağımsız bölüm başına aylıktır; KDV niteliği ve oranı belirtilmeden teklif incelemeye hazır hale gelmez. [Premium 250 uygulama teslimi](docs/premium-250-ilk-dilim.md)
 
 ## Canlı uygulama
 
 [https://yonetai.vercel.app](https://yonetai.vercel.app) — GitHub `Oguzalfa/yonetai` üzerinden Vercel production.
 
-Bu geliştirme dilimi `work/yonetir-governance-20261210` dalında hazırlanmıştır; üretim sürümü olarak yayımlanmamıştır. `vercel.json` yalnız bu çalışma dalı için otomatik Git dağıtımını kapatır. `main` ve diğer dalların dağıtım ayarını değiştirmez.
+Premium dilimi `work/yonetir-premium250-20261210` dalında, `work/yonetir-governance-20261210` çalışmasının üzerine hazırlanmıştır; üretim sürümü olarak yayımlanmamıştır. `vercel.json` bu iki çalışma dalı için otomatik Git dağıtımını kapatır. Canlı uygulamanın bu daldaki değişikliklerle aynı olduğu varsayılmaz.
 
 ## Demo girişi
 
@@ -26,7 +26,9 @@ Oturum aynı sekmede sayfa yenilendiğinde korunur. Demo kayıtları tarayıcıd
 
 **Denetçi:** dönemli gider/belge karşılaştırması, toplantı ve defter referansları, bulgu oluşturma, yönetici cevabı, gerekçeli kapanış, işlem geçmişi ve CSV.
 
-**Danışman ve avukat:** Kurumsal pakette yönetim danışmanlığı dosyaları, borç kontrolü, ödeme iletişimi taslağı, ayrı masraf önerisi ve yönetici onayı, hukuki değerlendirme, dış işlem referansı, kısmi/tam tahsilat kaydı ve gerekçeli kapanış. Bu sürüm, yetkili profesyonellerin örnek kayıt akışını gösterir; dış sistemlerde işlem yürütmez.
+**Danışman ve avukat:** Premium 250 ve Kurumsal kapsamlarında yönetim danışmanlığı dosyaları, borç kontrolü, ödeme iletişimi taslağı, ayrı masraf önerisi ve yönetici onayı, hukuki değerlendirme, dış işlem referansı, kısmi/tam tahsilat kaydı ve gerekçeli kapanış. Bu sürüm, profesyonellerin örnek kayıt akışını gösterir; dış sistemlerde işlem yürütmez.
+
+**Paket ve Kontroller:** Yönetici demo paketini seçer; yönetici, danışman, avukat ve denetçi kapsamı ve fiyat taslağını inceleyebilir. Proje/kurul süreci, geçici bütçe ve UETS tarihleri dayanak referanslarıyla önizlenir. Normal m28/toplu yapı m70 ve icra yollarının ayrı süreleri saf kural modülünde bulunur. Bunlar gerçek karar, tahakkuk, tebligat veya kesin hukuki son tarih oluşturmaz. [Kaynak ve API sicili](docs/legal-source-register.md)
 
 ### Örnek etkileşimler
 
@@ -49,7 +51,7 @@ Ek bağımlılık olmadan çalışır:
 python -m http.server 8080
 ```
 
-`http://localhost:8080` adresinde açın. Paylaşılan kabuk `index.html`, `style.css`, `app.js` dosyalarıdır. `governance.js`, `governance-ui.js`, `governance.css` karar/gider/denetçi modülünü; `advisory.js`, `advisory-ui.js`, `advisory-controller.js`, `advisory.css` Kurumsal danışmanlık akışını içerir. Onaylı marka kaynakları `marka/` altındadır; `logo.svg`, `logo-lockup.svg`, `favicon.svg` aynı özgün kaynağı gömer.
+`http://localhost:8080` adresinde açın. Paylaşılan kabuk `index.html`, `style.css`, `app.js` dosyalarıdır. `governance.js`, `governance-ui.js`, `governance.css` karar/gider/denetçi modülünü; `advisory.js`, `advisory-ui.js`, `advisory-controller.js`, `advisory.css` danışmanlık akışını içerir. `plans.js` merkezi paket/fiyat kataloğu, `legal-rules.js` saf mevzuat önizlemeleri, `premium.js` ve `premium.css` paket/kontrol ekranıdır. Onaylı marka kaynakları `marka/` altındadır; `logo.svg`, `logo-lockup.svg`, `favicon.svg` aynı özgün kaynağı gömer.
 
 Sayaç okuma API’sini de yerelde çalıştırmak için `node scripts/dev.mjs` komutunu kullanın. [Uzaktan sayaç okuma demosu](docs/uzaktan-sayac-okuma.md)
 
@@ -65,17 +67,20 @@ node --test tests/*.test.mjs
 python tests/governance-smoke.py
 python tests/advisory-smoke.py
 python tests/storage-smoke.py
+python tests/premium-smoke.py
 ```
 
 Mevcut Chromium uyumlu tarayıcıyı kullanmak için `--chromium-executable` ile çalıştırılabilir dosyanın yolunu verin. Ekran görüntüleri için `--artifacts` ile bir klasör seçin.
 
-Yeni testler kayıt–belge–bulgu zincirini, rol/kapsam davranışını, kuruş doğruluğunu, CSV toplamını, Kurumsal dosya onaylarını, tarayıcı saklama hatalarını ve iki sekme çakışmasını kapsar. Demo rol/paket kontrolleri gerçek sunucu yetkilendirmesi değildir.
+Testler kayıt–belge–bulgu zincirini, rol/kapsam davranışını, kuruş doğruluğunu, CSV toplamını, Premium/Kurumsal dosya onaylarını, paket düşüşünde geçmişin korunmasını, vergi belirsizliğini, tarih kurallarını, mobil form taslağını, tarayıcı saklama hatalarını ve iki sekme çakışmasını kapsar. Demo rol/paket kontrolleri gerçek sunucu yetkilendirmesi değildir.
 
 [10 Aralık geliştirme teslimi ve ekran görüntüleri](docs/gelistirme-2026-12-10.md)
 
 ## Örnek veri alanları
 
 Eski `ya-v14-*` kayıtları ve `ya-v16-demo-session` korunur. Yeni veri alanları `yonetir-governance-v1` ve `yonetir-advisory-v1` anahtarlarıdır. Bu veriler üretim veritabanına taşınmaz. Bozuk kayıtlar sessizce sıfırlanmaz; saklama başarısızsa form korunur ve başarı gösterilmez. Bir tarayıcı profili bütün demo hesaplarının ortak örnek kayıtlarını tutar.
+
+Demo paket seçimi sekmeye ait `sessionStorage` içinde `yonetir-demo-plan-v1` anahtarıyla `{planCode, planVersion}` olarak tutulur. Yeni sekmede varsayılan Premium'dur. Bilinmeyen sürüm güncele sessizce yükseltilmez. Hesap ve mevzuat form taslakları ekran geçişlerinde bellekte korunur; sayfa yenilemesinde başlangıca döner. Bu önizlemeler mali/danışmanlık kayıtlarını değiştirmez ve gerçek abonelik oluşturmaz.
 
 ## Üretime çıkış ön koşulları
 

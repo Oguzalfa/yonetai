@@ -1,22 +1,28 @@
-/* Yönetir Kurumsal: synthetic case coordination; no sending, legal action or authentication. */
+/* Yönetir Premium: synthetic case coordination; no sending, legal action or authentication. */
 (function (root, factory) {
   'use strict';
   if (typeof module === 'object' && module.exports) {
-    module.exports = factory(require('./governance.js'), typeof globalThis.crypto === 'object' ? globalThis.crypto : require('node:crypto'));
+    module.exports = factory(require('./governance.js'), typeof globalThis.crypto === 'object' ? globalThis.crypto : require('node:crypto'), require('./plans.js'));
   } else {
-    root.YonetirAdvisory = factory(root.YonetirGovernance, root.crypto);
+    root.YonetirAdvisory = factory(root.YonetirGovernance, root.crypto, root.YonetirPlans);
   }
-})(typeof globalThis !== 'undefined' ? globalThis : this, function (money, cryptoApi) {
+})(typeof globalThis !== 'undefined' ? globalThis : this, function (money, cryptoApi, plans) {
   'use strict';
 
   var STAGES = ['intake', 'reconciliation', 'reminder', 'legal_review', 'notice', 'enforcement', 'outcome', 'closed'];
   var ROLES = ['admin', 'advisor', 'lawyer'];
-  var PLANS = ['TEMEL', 'PLUS', 'KURUMSAL'];
   var PERMISSIONS = {
     'case.create': ['admin', 'advisor'], 'case.review': ['advisor'], 'case.reminder': ['advisor'],
     'case.cost_proposal': ['advisor', 'lawyer'], 'case.legal_request': ['admin'],
     'case.legal_review': ['lawyer'], 'case.external_record': ['lawyer'],
     'case.payment': ['admin'], 'case.close': ['advisor', 'lawyer'], 'case.note': ['advisor', 'lawyer'],
+  };
+  var COMMAND_FEATURES = {
+    'case.create': 'advisory.case_management', 'case.review': 'advisory.assigned_advisor',
+    'case.reminder': 'notices.coordination', 'case.cost_proposal': 'legal.case_handoff',
+    'case.legal_request': 'legal.case_handoff', 'case.legal_review': 'legal.track_monitoring',
+    'case.external_record': 'legal.track_monitoring', 'case.payment': 'collections.operational_followup',
+    'case.close': 'advisory.case_management', 'case.note': 'advisory.case_management',
   };
   var EXTERNAL_KINDS = ['noter_ihtar', 'resmi_tebligat', 'icra', 'dava'];
 
@@ -58,10 +64,11 @@
   }
   function context(value) {
     if (!object(value) || ROLES.indexOf(value.role) < 0) fail('Bu danışmanlık kayıtlarına yalnız yönetici, danışman veya avukat erişebilir.');
-    if (PLANS.indexOf(value.planCode) < 0) fail('Geçerli bir paket kodu gerekli.');
+    if (!plans || typeof plans.getPlan !== 'function' || typeof plans.hasFeature !== 'function') fail('Paket yetki kataloğu yüklenemedi.');
+    var selectedPlan = plans.getPlan(value.planCode, value.planVersion);
     return {
       tenantId: text(value.tenantId, 'Kurum kimliği', 120), buildingId: text(value.buildingId, 'Bina kimliği', 120),
-      role: value.role, actorName: text(value.actorName, 'İşlemi yapan kişi', 120), planCode: value.planCode,
+      role: value.role, actorName: text(value.actorName, 'İşlemi yapan kişi', 120), planCode: selectedPlan.code, planVersion: selectedPlan.version,
     };
   }
   function scoped(record, ctx) { return record.tenantId === ctx.tenantId && record.buildingId === ctx.buildingId; }
@@ -291,9 +298,9 @@
   function apply(store, rawContext, command) {
     validateStore(store);
     var ctx = context(rawContext);
-    if (ctx.planCode !== 'KURUMSAL') fail('Danışmanlık ve hukuki süreç koordinasyonu en üst KURUMSAL paketin demo akışıdır.');
     if (!object(command) || !Object.hasOwn(PERMISSIONS, command.type)) fail('Danışmanlık işlemi desteklenmiyor.');
     if (PERMISSIONS[command.type].indexOf(ctx.role) < 0) fail('Bu demo rolü seçilen danışmanlık işlemini yapamaz.');
+    if (!plans.hasFeature(ctx.planCode, 'advisory.case_management', ctx.planVersion) || !plans.hasFeature(ctx.planCode, COMMAND_FEATURES[command.type], ctx.planVersion)) fail('Paketiniz bu danışmanlık işlemi için gerekli hizmet hakkını içermiyor.');
     if (!Number.isSafeInteger(store.revision + 1)) fail('Danışmanlık kayıt revizyonu sınırı aşıldı.');
     var next = clone(store);
     var now = new Date().toISOString();
@@ -436,7 +443,7 @@
   }
 
   function createSeed() {
-    var admin = { tenantId: 'demo-yonetir', buildingId: 'cinar-park', role: 'admin', actorName: 'Murat Kaya', planCode: 'KURUMSAL' };
+    var admin = { tenantId: 'demo-yonetir', buildingId: 'cinar-park', role: 'admin', actorName: 'Murat Kaya', planCode: 'PLUS' };
     var advisor = Object.assign({}, admin, { role: 'advisor', actorName: 'Deniz Acar' });
     var store = { version: 1, revision: 0, cases: [], events: [] };
     var seedNumber = 1;

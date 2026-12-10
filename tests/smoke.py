@@ -16,7 +16,7 @@ WIDTHS = (320, 375, 390, 430, 768, 1024, 1440)
 ADMIN_VIEWS = (
     "overview", "units", "dues", "finance", "bank", "meters", "tickets", "visitors",
     "moves", "bookings", "news", "polls", "documents", "services", "settings",
-    "governance", "audit", "advisory",
+    "governance", "audit", "advisory", "premium",
 )
 TICKET_TITLE = "Saha akışı arıza kaydı"
 COMPLETION_NOTE = "Bağlantı düzeltildi ve kontrol edildi."
@@ -31,6 +31,10 @@ ASSETS = {
     "/advisory-ui.js": ("advisory-ui.js", "text/javascript; charset=utf-8"),
     "/advisory-controller.js": ("advisory-controller.js", "text/javascript; charset=utf-8"),
     "/advisory.css": ("advisory.css", "text/css; charset=utf-8"),
+    "/plans.js": ("plans.js", "text/javascript; charset=utf-8"),
+    "/legal-rules.js": ("legal-rules.js", "text/javascript; charset=utf-8"),
+    "/premium.js": ("premium.js", "text/javascript; charset=utf-8"),
+    "/premium.css": ("premium.css", "text/css; charset=utf-8"),
     "/favicon.svg": ("favicon.svg", "image/svg+xml"),
     "/logo.svg": ("logo.svg", "image/svg+xml"),
     "/logo-lockup.svg": ("logo-lockup.svg", "image/svg+xml"),

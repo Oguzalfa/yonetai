@@ -7,7 +7,8 @@ import { webcrypto } from 'node:crypto';
 
 const require = createRequire(import.meta.url);
 const A = require('../advisory.js');
-const ADMIN = Object.freeze({ tenantId: 'demo-yonetir', buildingId: 'cinar-park', role: 'admin', actorName: 'Murat Kaya', planCode: 'KURUMSAL' });
+const PLANS = require('../plans.js');
+const ADMIN = Object.freeze({ tenantId: 'demo-yonetir', buildingId: 'cinar-park', role: 'admin', actorName: 'Murat Kaya', planCode: 'PLUS', planVersion: PLANS.CURRENT_VERSION });
 const ADVISOR = Object.freeze({ ...ADMIN, role: 'advisor', actorName: 'Deniz Acar' });
 const LAWYER = Object.freeze({ ...ADMIN, role: 'lawyer', actorName: 'Av. Ece Demir' });
 const B21 = 'advisory-demo-b21';
@@ -44,8 +45,9 @@ test('seed contains three synthetic cases, one draft and no invented legal actio
   assert.notEqual(A.createSeed().cases[0].title, 'Mutated test');
 });
 
-test('browser UMD reuses the governance money parser and exposes a working isolated API', () => {
+test('browser UMD reuses the versioned plan catalog and governance money parser', () => {
   const context = vm.createContext({ crypto: webcrypto });
+  vm.runInContext(readFileSync(new URL('../plans.js', import.meta.url), 'utf8'), context);
   vm.runInContext(readFileSync(new URL('../governance.js', import.meta.url), 'utf8'), context);
   vm.runInContext(readFileSync(new URL('../advisory.js', import.meta.url), 'utf8'), context);
   const browser = context.YonetirAdvisory;
@@ -70,11 +72,14 @@ test('admin and advisor can intake debt or non-monetary management cases with st
   assert.throws(() => A.apply(seed, ADVISOR, { ...command, topic: 'management' }), /borç tutarı/);
 });
 
-test('plan and role gates apply before all mutations while permitted lower-plan roles can read', () => {
+test('Premium 250 has workflow rights while Temel retains scoped reads and cannot mutate', () => {
   const seed = A.createSeed();
-  for (const planCode of ['TEMEL', 'PLUS']) {
-    assert.equal(A.select(seed, { ...ADMIN, planCode }).cases.length, 3);
-    assert.throws(() => A.apply(seed, { ...ADMIN, planCode }, payment()), /KURUMSAL/);
+  assert.equal(A.select(seed, { ...ADMIN, planCode: 'TEMEL' }).cases.length, 3);
+  assert.throws(() => A.apply(seed, { ...ADMIN, planCode: 'TEMEL' }, payment()), /hizmet hakkı/);
+  for (const planCode of ['PLUS', 'KURUMSAL']) {
+    const paid = A.apply(seed, { ...ADMIN, planCode }, payment());
+    assert.equal(current(paid).paidCents, 100025);
+    assert.equal(seed.revision, 0, 'capabilities do not mutate the source');
   }
   for (const role of ['resident', 'field', 'auditor', null, 'ADMIN']) {
     assert.throws(() => A.select(seed, { ...ADMIN, role }), /yalnız yönetici, danışman veya avukat/);
@@ -85,6 +90,53 @@ test('plan and role gates apply before all mutations while permitted lower-plan 
   assert.throws(() => A.apply(seed, ADMIN, decision()), /demo rolü/);
   assert.throws(() => A.apply(seed, ADMIN, { type: 'case.close', caseId: MANAGEMENT, closureNote: 'Bitti.' }), /demo rolü/);
   assert.throws(() => A.apply(seed, LAWYER, { type: 'case.reminder', caseId: B21, draftText: 'Taslak' }), /demo rolü/);
+});
+
+test('every advisory mutation checks the capability and cannot be unlocked by a caller-supplied feature list', () => {
+  const seed = frozen(A.createSeed());
+  const before = structuredClone(seed);
+  const commands = [
+    [ADMIN, { type: 'case.create', title: 'Yeni danışmanlık', topic: 'management' }],
+    [ADVISOR, { type: 'case.review', caseId: B21, authorityReference: 'DEMO', ledgerReference: 'DEMO' }],
+    [ADVISOR, { type: 'case.reminder', caseId: B21, draftText: 'Örnek taslak' }],
+    [ADVISOR, proposal()], [ADMIN, approval()], [LAWYER, decision()], [LAWYER, external()],
+    [ADMIN, payment()], [ADVISOR, { type: 'case.close', caseId: MANAGEMENT, closureNote: 'Tamamlandı.' }],
+    [ADVISOR, { type: 'case.note', caseId: B21, message: 'Kontrol notu.' }],
+  ];
+  for (const [ctx, command] of commands) {
+    const lowerPlan = { ...ctx, planCode: 'TEMEL', features: PLANS.getPlan('PLUS').features };
+    assert.throws(() => A.apply(seed, lowerPlan, command), /hizmet hakkı/);
+  }
+  assert.deepEqual(seed, before);
+});
+
+test('unknown plan or plan version fails closed without changing existing case data', () => {
+  const seed = frozen(A.createSeed());
+  const before = structuredClone(seed);
+  for (const override of [{ planCode: 'PREMIUM-UNKNOWN' }, { planVersion: 'future-version' }, { planVersion: null }]) {
+    assert.throws(() => A.select(seed, { ...ADMIN, ...override }), /paket|Paket/);
+    assert.throws(() => A.apply(seed, { ...ADMIN, ...override }, payment()), /paket|Paket/);
+  }
+  const legacyContext = { ...ADMIN };
+  delete legacyContext.planVersion;
+  assert.equal(A.select(seed, legacyContext).cases.length, 3, 'existing contexts without a version use the current explicit catalog');
+  assert.deepEqual(seed, before);
+});
+
+test('Kurumsal compatibility preserves the approval, legal handoff, payment and closure flow', () => {
+  const corporateAdmin = { ...ADMIN, planCode: 'KURUMSAL' };
+  const corporateAdvisor = { ...ADVISOR, planCode: 'KURUMSAL' };
+  const corporateLawyer = { ...LAWYER, planCode: 'KURUMSAL' };
+  let result = A.apply(A.createSeed(), corporateAdvisor, proposal());
+  result = A.apply(result, corporateAdmin, approval());
+  result = A.apply(result, corporateLawyer, decision());
+  result = A.apply(result, corporateLawyer, external());
+  result = A.apply(result, corporateAdmin, payment({ amount: '9000' }));
+  result = A.apply(result, corporateLawyer, { type: 'case.close', caseId: B21, closureNote: 'Harici süreç ve bakiye kontrol edildi.' });
+  assert.equal(current(result).stage, 'closed');
+  assert.equal(current(result).budgetApprovals.length, 1);
+  assert.equal(current(result).externalRecords.length, 1);
+  assert.equal(A.validateStore(result), true);
 });
 
 test('debt reconciliation requires authority and ledger evidence before drafting or legal review', () => {

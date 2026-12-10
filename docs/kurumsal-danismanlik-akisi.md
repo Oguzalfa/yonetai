@@ -1,3 +1,9 @@
+# Güncel kapsam notu — 10 Aralık 2026
+
+Bu belge ilk Kurumsal tasarımın tarihçesini korur. Son kullanıcı talimatıyla danışmanlık, ödeme/bildirim koordinasyonu, avukata aktarım, hukuk takibi ve aylık kontrol **PLUS / Premium 250 TL** kapsamına alınmıştır. Eski "yalnız KURUMSAL" ve "250 TL'ye dahil değil" ifadeleri yeni paket sürümünün kapsam kararı değildir. Güncel davranış ve sınırlar için [Premium uygulama teslimini](premium-250-ilk-dilim.md) okuyun.
+
+---
+
 # Yönetir Kurumsal — Yönetim Danışmanlığı ve Süreç Takibi
 
 Tarih: 10 Aralık 2026 · Durum: ürün kapsamı ve çalışan yerel iş akışı ön izlemesi.

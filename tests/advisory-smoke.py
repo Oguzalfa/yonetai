@@ -55,7 +55,7 @@ async def select_case(page, title):
 
 async def create_debt_case(page):
     await base.go(page, "advisory")
-    await expect(page.locator(".page")).to_contain_text("KURUMSAL")
+    await expect(page.locator(".page")).to_contain_text("Premium")
     await page.locator('[data-action="svcNewCase"]').first.click()
     await submit(page, "newcase", {
         "title": DEBT_TITLE, "unit": "B-08", "topic": "debt", "amount": "9.000,00",

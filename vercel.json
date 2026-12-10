@@ -2,7 +2,8 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "git": {
     "deploymentEnabled": {
-      "work/yonetir-governance-20261210": false
+      "work/yonetir-governance-20261210": false,
+      "work/yonetir-premium250-20261210": false
     }
   }
 }

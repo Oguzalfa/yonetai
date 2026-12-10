@@ -4,7 +4,8 @@
 
   function create(helpers) {
     var h = helpers.esc, icon = helpers.icon, date = helpers.dateTR;
-    var domain = root.YonetirAdvisory;
+    var domain = root.YonetirAdvisory, plans = root.YonetirPlans;
+    function included(ctx,feature) {return plans.hasFeature(ctx.planCode,feature || 'advisory.case_management',ctx.planVersion);}
     var stages = {intake:'Dosya açıldı',reconciliation:'Kayıt kontrolü',reminder:'Ödeme iletişimi taslağı',legal_review:'Avukat incelemesi',notice:'İhtar / tebligat kaydı',enforcement:'İcra / dava takibi',outcome:'Sonuçlandırma',closed:'Dosya kapatıldı'};
     var externalKinds = {noter_ihtar:'Noter ihtarı',resmi_tebligat:'Resmî tebligat',icra:'İcra dosyası',dava:'Dava dosyası'};
     var roleNames = {admin:'Yönetici',advisor:'Danışman',lawyer:'Avukat'};
@@ -34,7 +35,7 @@
     function hasLegalHistory(item) {return !!item.legalRequestedAt || !!(item.externalRecords || []).length;}
     function legalReady(item) {return item.legalScopeApproved && item.legalReview && ['notice','enforcement'].includes(item.legalReview.route);}
     function actions(item,ctx) {
-      if (ctx.planCode !== 'KURUMSAL' || item.stage === 'closed') return [];
+      if (!included(ctx) || item.stage === 'closed') return [];
       var list = [], role = ctx.role, stage = item.stage, debt = item.topic === 'debt';
       if (role === 'advisor' && ['intake','reconciliation','reminder'].includes(stage)) list.push(['Kontrolü ' + (item.reviewedAt ? 'güncelle' : 'tamamla'),'svcReview','file']);
       if (role === 'advisor' && debt && item.balanceCents > 0 && item.reviewedAt && ['reconciliation','reminder'].includes(stage)) list.push([item.reminderDraft ? 'Taslağı düzenle' : 'Ödeme iletişimi taslağı','svcReminder','message']);
@@ -59,9 +60,12 @@
       return {owner:'Danışman',text:item.topic === 'debt' ? 'Yönetim yetkisini, hesap ekstresini ve ödeme kayıtlarını kontrol edin.' : 'Danışmanlık konusunu, yönetim yetkisini ve gerekli belgeleri inceleyin.'};
     }
     function scopeCard(ctx) {
-      return '<section class="svc-scope"><div class="svc-scope-copy"><span class="svc-kicker">KURUMSAL · EN ÜST PAKET</span><h2>Yönetim Danışmanlığı<br>ve Süreç Takibi</h2><p>Yönetici, danışman ve avukatın sorumlulukları aynı dosyada. Her aşamanın dayanağı, onayı ve sıradaki işi görünür.</p><div class="svc-scope-tags"><span>Atanmış danışman</span><span>Ödeme takibi</span><span>Hukuki süreç koordinasyonu</span></div></div><div class="svc-scope-price"><span>Hizmet kapsamına göre</span><strong>Özel teklif</strong><p>Avukatlık ve dış işlem giderleri ayrıca belirlenen, yönetici onaylı masraf bütçesiyle takip edilir.</p><span class="svc-preview-label">ÖRNEK HİZMET AKIŞI</span></div></section>' +
-        '<details class="svc-packages"><summary><span>' + icon('building',18) + ' Paketlerdeki yeri</span><span>Temel 100 TL · Plus 250 TL · Kurumsal' + icon('chevron',16) + '</span></summary><div class="svc-package-table"><table><caption>Paket başına yönetim hizmeti kapsamı</caption><thead><tr><th scope="col">Hizmet</th><th scope="col">TEMEL<small>100 TL / daire / ay</small></th><th scope="col">PLUS<small>250 TL / daire / ay</small></th><th scope="col">KURUMSAL<small>Özel kapsam ve teklif</small></th></tr></thead><tbody><tr><th scope="row">Mali kayıtlar, sakin ve denetçi erişimi</th><td>Dahil</td><td>Dahil</td><td>Dahil</td></tr><tr><th scope="row">Yönetim desteği</th><td>Aylık kontrol</td><td>Haftalık takip</td><td>Atanmış danışman ve dosya takibi</td></tr><tr><th scope="row">Ödeme iletişimi ve hukuki süreç dosyası</th><td>Üst paket kapsamında</td><td>Üst paket kapsamında</td><td>Danışman → yönetici onayı → avukat</td></tr><tr><th scope="row">Avukatlık, noter, tebligat ve harçlar</th><td>Ayrı kapsam</td><td>Ayrı kapsam</td><td>Ayrı, açıkça onaylanan masraf bütçesi</td></tr></tbody></table></div><p>Bu fiyatlar hizmet taslağıdır. Vergi niteliği ve bina kapsamı sözleşmede belirlenir. Kurumsal kapsam otomatik olarak 250 TL’ye dahil edilmez.</p></details>' +
-        (ctx.planCode !== 'KURUMSAL' ? '<div class="svc-plan-notice">' + icon('shield',18) + '<span>Bu çalışma alanının işlem akışı KURUMSAL paket kapsamındadır. Seçili paket: <strong>' + h(ctx.planCode || 'Tanımlanmadı') + '</strong>.</span></div>' : '');
+      var plan=plans.getPlan(ctx.planCode,ctx.planVersion), available=included(ctx);
+      var catalog=plans.listPlans(ctx.planVersion);
+      var rows=[['Mali kayıt ve denetçi erişimi','audit.evidence_access'],['Atanmış danışman','advisory.assigned_advisor'],['Ödeme takibi ve bildirim koordinasyonu','collections.operational_followup'],['Avukata aktarım ve hukuk takibi','legal.case_handoff'],['Aylık mali kontrol','audit.monthly_control']];
+      return '<section class="svc-scope"><div class="svc-scope-copy"><span class="svc-kicker">' + h(plan.displayName.toLocaleUpperCase('tr-TR')) + '</span><h2>Yönetim Danışmanlığı<br>ve Süreç Takibi</h2><p>Yönetici, danışman ve avukatın sorumlulukları aynı dosyada. Her aşamanın dayanağı, onayı ve sıradaki işi görünür.</p><div class="svc-scope-tags"><span>Danışman takibi</span><span>Yönetici onayı</span><span>Avukat incelemesi</span></div></div><div class="svc-scope-price"><span>' + (plan.unitAmountCents === null ? 'Hizmet kapsamına göre' : 'Bağımsız bölüm / ay') + '</span><strong>' + (plan.unitAmountCents === null ? 'Özel teklif' : money(plan.unitAmountCents)) + '</strong><p>Avukatlık ve dış işlem giderleri yönetici onaylı ayrı masraf bütçesiyle takip edilir. Vergi niteliği sözleşmede belirlenir.</p><button type="button" class="btn" data-go="premium">Paket hesabı ve kontroller ' + icon('arrow',15) + '</button></div></section>' +
+        '<details class="svc-packages"><summary><span>' + icon('building',18) + ' Paket kapsamını karşılaştır</span><span>Temel · Premium · Kurumsal ' + icon('chevron',16) + '</span></summary><div class="svc-package-table"><table><caption>Paket başına yönetim hizmeti kapsamı</caption><thead><tr><th scope="col">Hizmet</th>' + catalog.map(function(p){return '<th scope="col">' + h(p.name) + '<small>' + (p.unitAmountCents === null ? 'Özel kapsam' : money(p.unitAmountCents) + ' / bölüm / ay') + '</small></th>';}).join('') + '</tr></thead><tbody>' + rows.map(function(row){return '<tr><th scope="row">' + h(row[0]) + '</th>' + catalog.map(function(p){return '<td>' + (plans.hasFeature(p.code,row[1],p.version) ? 'Dahil' : 'Premium kapsamında') + '</td>';}).join('') + '</tr>';}).join('') + '<tr><th scope="row">Avukatlık, noter, tebligat ve harçlar</th><td>Ayrı kapsam</td><td>Onaylı ayrı masraf</td><td>Onaylı ayrı masraf</td></tr></tbody></table></div><p>Kapsam sürümü ' + h(plan.version) + '. Premium 250 TL danışmanlık, ödeme takibi, hukuk koordinasyonu ve aylık mali kontrolü içerir. Ekip ve saha kapasitesi sözleşmede tanımlanır.</p></details>' +
+        (!available ? '<div class="svc-plan-notice">' + icon('shield',18) + '<span>Seçili paket: <strong>' + h(plan.name) + '</strong>. Önceki dosyalar incelemeye açıktır. Yeni danışmanlık işlemleri için Premium kapsamı gerekir.</span></div>' : '');
     }
     function metrics(summary) {
       return '<div class="svc-metrics">' + [
@@ -133,8 +137,8 @@
       options = options || {};
       var data = domain.select(store,ctx), summary = domain.summary(store,ctx);
       var selected = data.cases.find(function (item) {return item.id === options.selectedId;}) || data.cases[0];
-      var canCreate = ctx.planCode === 'KURUMSAL' && ['admin','advisor'].includes(ctx.role);
-      var heading = helpers.title('KURUMSAL HİZMETLER','Danışmanlık merkezi',roleNames[ctx.role] + ' çalışma alanı · Yönetim, ödeme takibi ve hukuki koordinasyon',canCreate ? button('Yeni dosya','svcNewCase',null,true,'plus') : '');
+      var canCreate = included(ctx) && ['admin','advisor'].includes(ctx.role);
+      var heading = helpers.title('YÖNETİM HİZMETLERİ','Danışmanlık merkezi',roleNames[ctx.role] + ' çalışma alanı · Yönetim, ödeme takibi ve hukuki koordinasyon',canCreate ? button('Yeni dosya','svcNewCase',null,true,'plus') : '');
       var html = '<div class="svc-workspace">' + heading + scopeCard(ctx) + metrics(summary);
       if (!selected) html += '<section class="svc-empty"><span>' + icon('file',30) + '</span><h2>İlk dosyaya hazır</h2><p>Bir yönetim danışmanlığı konusu veya ödeme takip dosyası oluşturun. Sorumlular ve dayanaklar aynı akışta toplansın.</p>' + (canCreate ? button('Yeni dosya oluştur','svcNewCase',null,true,'plus') : '') + '</section>';
       else html += '<div class="svc-case-layout">' + casePicker(data.cases,selected) + caseDetail(selected,data.events,ctx) + '</div>';
