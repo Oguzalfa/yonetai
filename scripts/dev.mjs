@@ -25,6 +25,7 @@ const staticFiles = new Map([
   ['/document-workspace.css', 'document-workspace.css'],
   ['/document-print.css', 'document-print.css'],
   ['/style.css', 'style.css'],
+  ['/workspace-theme.css', 'workspace-theme.css'],
   ['/favicon.svg', 'favicon.svg'],
   ['/logo.svg', 'logo.svg'],
   ['/logo-lockup.svg', 'logo-lockup.svg'],

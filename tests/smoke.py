@@ -23,6 +23,7 @@ COMPLETION_NOTE = "Bağlantı düzeltildi ve kontrol edildi."
 ASSETS = {
     "/": ("index.html", "text/html; charset=utf-8"),
     "/style.css": ("style.css", "text/css; charset=utf-8"),
+    "/workspace-theme.css": ("workspace-theme.css", "text/css; charset=utf-8"),
     "/app.js": ("app.js", "text/javascript; charset=utf-8"),
     "/governance.js": ("governance.js", "text/javascript; charset=utf-8"),
     "/governance-ui.js": ("governance-ui.js", "text/javascript; charset=utf-8"),
@@ -104,6 +105,12 @@ async def screen(page, artifacts, filename):
 
 async def check_management(page, artifacts):
     await expect(page.locator("h1")).to_have_text("Yönetim merkezi")
+    await expect(page.locator(".work-stat").nth(0)).to_contain_text("₺31.250")
+    await expect(page.locator(".work-stat").nth(2)).to_contain_text("%58")
+    await page.locator('.work-stat[data-action="dashboardDues"][data-id="Gecikti"]').click()
+    await expect(page.locator(".data-table tbody tr")).to_have_count(2)
+    await expect(page.locator(".data-table tbody")).to_contain_text("B-21")
+    await expect(page.locator(".data-table tbody")).to_contain_text("C-21")
     for destination in ADMIN_VIEWS:
         await go(page, destination)
         await expect(page.locator("h1")).to_have_count(1)
@@ -118,6 +125,10 @@ async def check_management(page, artifacts):
     await go(page, "bank")
     await page.locator('[data-action="matchBank"]').first.click()
     await expect(page.get_by_text("Eşleştirildi", exact=True).first).to_be_visible()
+    await go(page, "overview")
+    await expect(page.locator(".work-stat").nth(0)).to_contain_text("₺35.750")
+    await expect(page.locator(".work-stat").nth(2)).to_contain_text("%66")
+    await expect(page.locator(".work-count")).to_have_text("6")
 
     search = page.locator("#global-search")
     await search.fill("asansör")
