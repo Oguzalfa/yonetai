@@ -1,0 +1,190 @@
+/* Resident visual layer. All content, states and actions belong to the existing portal. */
+.resident-workspace {
+  --resident-navy: #10285b;
+  --resident-ink: #192842;
+  --resident-muted: #67758b;
+  --resident-line: #e3e9f2;
+  min-width: 0;
+}
+.resident-workspace .page-title { align-items: center; margin-bottom: 27px; }
+.resident-workspace .eyebrow { color: #6b7a93; font-size: 11px; letter-spacing: .105em; font-weight: 600; }
+.resident-workspace .page-title h1 { color: var(--resident-ink); font-size: 33px; font-weight: 600; letter-spacing: -1.05px; }
+.resident-workspace .page-title .subtitle { color: var(--resident-muted); font-size: 14px; margin-top: 10px; }
+.resident-workspace .header-actions .btn { border-radius: 12px; padding-inline: 17px; min-height: 44px; font-size: 13px; }
+.resident-workspace .resident-home-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
+  gap: 22px;
+  margin-bottom: 30px;
+  align-items: stretch;
+}
+.resident-workspace .resident-account {
+  position: relative;
+  isolation: isolate;
+  min-width: 0;
+  overflow: hidden;
+  padding: 27px 29px 19px;
+  border: 1px solid #263e70;
+  border-radius: 22px;
+  background: var(--resident-navy);
+  box-shadow: 0 12px 26px -15px #12306b70;
+}
+.resident-workspace .resident-account::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  right: -25px;
+  top: 16px;
+  width: 214px;
+  height: 239px;
+  border: 1px solid #abc4f11a;
+  border-radius: 4px;
+  background-image: repeating-linear-gradient(90deg, transparent 0 31px, #b9d1fd14 31px 32px), repeating-linear-gradient(0deg, transparent 0 33px, #b9d1fd14 33px 34px);
+  transform: skewY(-19deg) rotate(3deg);
+}
+.resident-workspace .resident-account::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  right: 28px;
+  top: -94px;
+  width: 244px;
+  height: 244px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #5775b037 0%, #476aab09 58%, transparent 70%);
+}
+.resident-workspace .resident-section-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.resident-workspace .resident-section-top > span { display: inline-flex; align-items: center; gap: 9px; color: #536784; font-size: 13px; font-weight: 500; line-height: 1.5; }
+.resident-workspace .resident-section-top > small { color: var(--resident-muted); font-size: 12px; white-space: nowrap; }
+.resident-workspace .resident-account .resident-section-top > span { color: #d2def3; }
+.resident-workspace .resident-account .resident-section-top > span:first-child svg { width: 19px; height: 19px; color: #b8cff7; }
+.resident-workspace .resident-account .resident-section-top > .pill { border: 1px solid #f5e0ba; border-radius: 7px; padding: 5px 9px; background: #fff0d7; color: #785016; font-size: 11px; font-weight: 500; }
+.resident-workspace .resident-account .resident-section-top > .pill.ok { color: #215d43; border-color: #cde7d9; background: #e6f4ed; }
+.resident-workspace .resident-account .resident-section-top > .pill.danger { color: #923e34; border-color: #f1c9c0; background: #fbe8e3; }
+.resident-workspace .resident-account-amount { margin: 25px 0 15px; color: #fff; font: 600 48px/1.08 var(--display); letter-spacing: -1.65px; font-variant-numeric: tabular-nums; }
+.resident-workspace .resident-account-meta { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 9px 15px; font-size: 12px; color: #c4d2eb; line-height: 1.55; }
+.resident-workspace .resident-account-meta b { color: #f1f5fd; font-weight: 500; margin-left: 4px; }
+.resident-workspace .resident-account .btn.primary { justify-content: space-between; width: 100%; min-height: 47px; padding: 11px 15px; margin-top: 23px; border: 1px solid #fff; border-radius: 11px; color: #12306b; background: #fff; font-size: 13px; font-weight: 600; box-shadow: 0 4px 10px #05163015; }
+.resident-workspace .resident-account .btn.primary:hover { color: #0b2554; border-color: #ebf0fb; background: #f1f5ff; }
+.resident-workspace .resident-account .btn.primary:focus-visible { outline-color: #b6d2ff; outline-offset: 4px; }
+.resident-workspace .resident-account > small { display: block; margin-top: 11px; color: #bdcce6; font-size: 11px; text-align: center; line-height: 1.5; }
+.resident-workspace .resident-panel { min-width: 0; border: 1px solid var(--resident-line); border-radius: 20px; padding: 25px 27px; background: #fff; box-shadow: 0 4px 18px -14px #142e5b35; }
+.resident-workspace .resident-announcement { position: relative; display: flex; flex-direction: column; align-items: flex-start; background: #fff; }
+.resident-workspace .resident-announcement .resident-section-top { width: 100%; }
+.resident-workspace .resident-announcement .resident-section-top > span svg { box-sizing: content-box; padding: 8px; width: 17px; height: 17px; color: #345b9b; background: #edf2fa; border-radius: 11px; }
+.resident-workspace .resident-panel h2 { color: var(--resident-ink); font: 600 20px/1.35 var(--display); letter-spacing: -.45px; }
+.resident-workspace .resident-announcement h2 { max-width: 390px; font-size: 25px; line-height: 1.25; letter-spacing: -.65px; margin: 22px 0 12px; }
+.resident-workspace .resident-panel p { color: var(--resident-muted); font-size: 14px; line-height: 1.65; margin: 0; }
+.resident-workspace .resident-link { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 9px 0; color: #23497e; font-size: 13px; font-weight: 500; background: transparent; border: 0; }
+.resident-workspace .resident-link:hover { color: #10285b; text-decoration: underline; text-underline-offset: 4px; }
+.resident-workspace .resident-link svg { transition: transform .18s ease; }
+.resident-workspace .resident-link:hover svg { transform: translateX(3px); }
+.resident-workspace .resident-announcement .resident-link { margin-top: auto; padding-top: 17px; }
+.resident-workspace .resident-heading { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 16px; }
+.resident-workspace .resident-heading h2 { color: var(--resident-ink); font: 600 18px/1.4 var(--display); letter-spacing: -.35px; }
+.resident-workspace .resident-heading > span { color: var(--resident-muted); font-size: 12px; line-height: 1.45; }
+.resident-workspace .resident-daily { margin-bottom: 28px; }
+.resident-workspace .resident-shortcut-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; }
+.resident-workspace .resident-shortcut-grid button { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 15px; min-width: 0; min-height: 128px; padding: 20px; border: 1px solid var(--resident-line); border-radius: 17px; background: #fff; color: #293e5d; text-align: left; box-shadow: 0 3px 8px -7px #16356840; transition: transform .18s ease, border-color .18s ease, box-shadow .18s ease; }
+.resident-workspace .resident-shortcut-grid button > span { display: grid; place-items: center; width: 42px; height: 42px; border: 1px solid #e0e8f7; border-radius: 13px; color: #335d9e; background: #eef3fc; }
+.resident-workspace .resident-shortcut-grid button:nth-child(3n+2) > span { color: #315980; border-color: #e0e9f1; background: #f0f5f9; }
+.resident-workspace .resident-shortcut-grid button:nth-child(3n) > span { color: #485e89; border-color: #e7e8f3; background: #f2f3fa; }
+.resident-workspace .resident-shortcut-grid button > span svg { width: 22px; height: 22px; stroke-width: 1.65; }
+.resident-workspace .resident-shortcut-grid strong { color: var(--resident-ink); font-size: 13px; font-weight: 500; line-height: 1.4; }
+.resident-workspace .resident-shortcut-grid button > svg { display: none; }
+.resident-workspace .resident-shortcut-grid button:hover { border-color: #bdcce3; background: #fff; box-shadow: 0 8px 18px -12px #1a3c763f; transform: translateY(-2px); }
+.resident-workspace .resident-shortcut-grid button:active { transform: translateY(0); }
+.resident-workspace .resident-home-bottom { display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr); gap: 22px; align-items: start; }
+.resident-workspace .resident-records { display: grid; gap: 17px; }
+.resident-workspace .resident-count { padding: 5px 9px; border: 1px solid #e1e8f4; border-radius: 7px; color: #42618e; background: #f2f5fa; font-size: 12px; }
+.resident-workspace .resident-request-row { display: flex; align-items: center; gap: 13px; width: 100%; min-height: 90px; padding: 15px 0; border: 0; border-top: 1px solid var(--resident-line); text-align: left; background: #fff; color: var(--resident-ink); }
+.resident-workspace .resident-request-row:hover { background: #fcfdff; }
+.resident-workspace .resident-request-icon { display: grid; place-items: center; flex: none; width: 42px; height: 42px; border-radius: 13px; background: #f0f4fa; color: #456892; }
+.resident-workspace .resident-request-row > span:nth-child(2) { flex: 1; min-width: 0; }
+.resident-workspace .resident-request-row strong { display: block; font-size: 14px; font-weight: 500; line-height: 1.45; overflow-wrap: anywhere; }
+.resident-workspace .resident-request-row small { display: block; margin-top: 5px; color: var(--resident-muted); font-size: 12px; line-height: 1.5; }
+.resident-workspace .resident-request-row .pill { flex-shrink: 0; font-size: 11px; border-radius: 6px; padding: 5px 8px; }
+.resident-workspace .resident-requests .resident-link { width: 100%; border-top: 1px solid var(--resident-line); padding-top: 15px; }
+.resident-workspace .resident-small-panel { padding: 21px 25px 13px; }
+.resident-workspace .resident-small-panel .resident-section-top > span svg { box-sizing: content-box; padding: 7px; color: #345b9b; background: #f0f4fa; border-radius: 10px; }
+.resident-workspace .resident-small-panel h2 { margin-top: 14px; margin-bottom: 7px; font-size: 22px; }
+.resident-workspace .resident-small-panel h2 small { color: var(--resident-muted); font: 400 13px var(--font); letter-spacing: 0; }
+.resident-workspace .resident-small-panel p { color: var(--resident-muted); font-size: 12px; }
+.resident-workspace .resident-small-panel .resident-link { margin-top: 4px; font-size: 12px; }
+.resident-workspace .resident-panel .resident-empty { padding: 14px 0 24px; }
+@media (max-width: 1100px) {
+  .resident-workspace .resident-home-top, .resident-workspace .resident-home-bottom { gap: 18px; }
+  .resident-workspace .resident-account { padding: 23px 23px 18px; }
+  .resident-workspace .resident-panel { padding: 22px; }
+  .resident-workspace .resident-account-meta { flex-direction: column; gap: 4px; }
+  .resident-workspace .resident-announcement h2 { font-size: 23px; }
+  .resident-workspace .resident-shortcut-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .resident-workspace .resident-shortcut-grid button { min-height: 89px; padding: 17px; flex-direction: row; justify-content: flex-start; align-items: center; gap: 12px; }
+  .resident-workspace .resident-shortcut-grid button > svg { display: block; margin-left: auto; color: #9baac2; }
+  .resident-workspace .resident-small-panel { padding: 20px 22px 12px; }
+}
+@media (max-width: 760px) {
+  .resident-workspace .page-title { flex-direction: row; flex-wrap: nowrap; align-items: center; gap: 10px; margin-bottom: 22px; }
+  .resident-workspace .eyebrow { font-size: 10px; letter-spacing: .1em; margin-bottom: 7px; }
+  .resident-workspace .page-title h1 { font-size: 28px; letter-spacing: -.9px; }
+  .resident-workspace .page-title .subtitle { font-size: 13px; line-height: 1.55; margin-top: 8px; }
+  .resident-workspace .header-actions { width: auto; flex-shrink: 0; }
+  .resident-workspace .header-actions .btn { min-height: 44px; border-radius: 12px; padding: 10px 12px; font-size: 12px; }
+  .resident-workspace .resident-home-top, .resident-workspace .resident-home-bottom { grid-template-columns: 1fr; gap: 17px; }
+  .resident-workspace .resident-home-top { margin-bottom: 25px; }
+  .resident-workspace .resident-account { padding: 22px 22px 17px; border-radius: 21px; }
+  .resident-workspace .resident-account::before { width: 164px; height: 210px; right: -34px; top: 17px; }
+  .resident-workspace .resident-account::after { right: 2px; top: -86px; }
+  .resident-workspace .resident-section-top > span { font-size: 12px; }
+  .resident-workspace .resident-section-top > small { font-size: 11px; }
+  .resident-workspace .resident-account-amount { font-size: 45px; margin: 22px 0 16px; letter-spacing: -1.5px; }
+  .resident-workspace .resident-account-meta { flex-direction: column; gap: 4px; font-size: 12px; }
+  .resident-workspace .resident-account-meta b { margin-left: 3px; }
+  .resident-workspace .resident-account .btn.primary { margin-top: 20px; min-height: 47px; font-size: 13px; padding-inline: 14px; }
+  .resident-workspace .resident-account > small { margin-top: 10px; font-size: 11px; }
+  .resident-workspace .resident-announcement { padding: 20px 21px 11px; border-radius: 19px; }
+  .resident-workspace .resident-announcement .resident-section-top > span svg { padding: 7px; width: 16px; height: 16px; border-radius: 10px; }
+  .resident-workspace .resident-announcement h2 { font-size: 20px; line-height: 1.3; margin: 16px 0 9px; letter-spacing: -.4px; }
+  .resident-workspace .resident-announcement p { font-size: 14px; line-height: 1.6; }
+  .resident-workspace .resident-announcement .resident-link { margin-top: 5px; padding-top: 8px; font-size: 12px; }
+  .resident-workspace .resident-heading { gap: 10px; margin-bottom: 14px; }
+  .resident-workspace .resident-heading h2 { font-size: 18px; }
+  .resident-workspace .resident-heading > span { font-size: 11px; }
+  .resident-workspace .resident-shortcut-grid { gap: 9px; }
+  .resident-workspace .resident-shortcut-grid button { min-height: 112px; padding: 14px 6px; flex-direction: column; justify-content: center; align-items: center; gap: 11px; border-radius: 16px; text-align: center; }
+  .resident-workspace .resident-shortcut-grid button > span { width: 40px; height: 40px; border-radius: 12px; }
+  .resident-workspace .resident-shortcut-grid button > span svg { width: 21px; height: 21px; }
+  .resident-workspace .resident-shortcut-grid strong { font-size: 12px; }
+  .resident-workspace .resident-shortcut-grid button > svg { display: none; }
+  .resident-workspace .resident-daily { margin-bottom: 25px; }
+  .resident-workspace .resident-requests { padding: 20px 20px 11px; border-radius: 19px; }
+  .resident-workspace .resident-request-row { gap: 10px; min-height: 92px; }
+  .resident-workspace .resident-request-icon { width: 35px; height: 38px; border-radius: 11px; }
+  .resident-workspace .resident-request-row strong { font-size: 13px; }
+  .resident-workspace .resident-request-row small { font-size: 12px; }
+  .resident-workspace .resident-request-row .pill { font-size: 10px; padding: 5px 6px; }
+  .resident-workspace .resident-requests .resident-link { font-size: 12px; }
+  .resident-workspace .resident-small-panel { padding: 20px 21px 12px; border-radius: 19px; }
+  .resident-workspace .resident-small-panel h2 { font-size: 23px; }
+  .resident-workspace .resident-small-panel h2 small { font-size: 13px; }
+}
+@media (max-width: 360px) {
+  .resident-workspace .page-title h1 { font-size: 24px; letter-spacing: -.7px; }
+  .resident-workspace .page-title .subtitle { font-size: 12px; }
+  .resident-workspace .header-actions .btn { padding-inline: 10px; font-size: 11px; }
+  .resident-workspace .resident-account { padding-inline: 19px; }
+  .resident-workspace .resident-account-amount { font-size: 42px; }
+  .resident-workspace .resident-panel { padding-inline: 18px; }
+  .resident-workspace .resident-heading > span { max-width: 105px; text-align: right; }
+  .resident-workspace .resident-shortcut-grid { gap: 8px; }
+  .resident-workspace .resident-shortcut-grid button { min-height: 105px; }
+  .resident-workspace .resident-shortcut-grid strong { font-size: 11px; }
+  .resident-workspace .resident-request-row { gap: 8px; }
+  .resident-workspace .resident-request-icon { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .resident-workspace .resident-shortcut-grid button, .resident-workspace .resident-link svg { transition: none; }
+  .resident-workspace .resident-shortcut-grid button:hover, .resident-workspace .resident-link:hover svg { transform: none; }
+}

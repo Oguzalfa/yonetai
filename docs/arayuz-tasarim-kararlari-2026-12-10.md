@@ -1,5 +1,7 @@
 # Yönetir arayüz tasarım kararları
 
+**Güncel görsel katman:** Renk, yüzey, giriş, sakin ekranı ve mobil gezinmenin 23 Aralık 2026 uygulaması için [görsel yenileme kaydına](arayuz-gorsel-yenileme-2026-12-23.md) bakın. Aşağıdaki belge ilk bilgi mimarisi ve doğrulama kaydını korur.
+
 **Karar ve kaynak erişim tarihi:** 10 Aralık 2026  
 **Kapsam:** Mevcut demo için bilgi hiyerarşisi, görünüm ve mobil gezinme; sonraki ürün dilimi için uygulanabilir ölçütler.
 

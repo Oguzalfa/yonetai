@@ -24,6 +24,7 @@ ASSETS = {
     "/": ("index.html", "text/html; charset=utf-8"),
     "/style.css": ("style.css", "text/css; charset=utf-8"),
     "/workspace-theme.css": ("workspace-theme.css", "text/css; charset=utf-8"),
+    "/resident-experience.css": ("resident-experience.css", "text/css; charset=utf-8"),
     "/app.js": ("app.js", "text/javascript; charset=utf-8"),
     "/governance.js": ("governance.js", "text/javascript; charset=utf-8"),
     "/governance-ui.js": ("governance-ui.js", "text/javascript; charset=utf-8"),
