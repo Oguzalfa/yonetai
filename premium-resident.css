@@ -1,0 +1,456 @@
+/* Resident portal refinement. Uses existing records and routes; no state or role changes. */
+.resident-workspace {
+  --resident-navy: #12306b;
+  --resident-ink: #16263e;
+  --resident-muted: #63738a;
+  --resident-line: #e1e7ef;
+}
+
+.resident-workspace .page-title {
+  align-items: center;
+  margin-bottom: 28px;
+}
+.resident-workspace .page-title h1 {
+  font-size: clamp(29px, 2.7vw, 38px);
+  font-weight: 600;
+  letter-spacing: -1.25px;
+}
+.resident-workspace .page-title .subtitle { margin-top: 8px; }
+.resident-workspace .eyebrow {
+  color: #657b98;
+  font-size: 10px;
+  letter-spacing: .15em;
+  margin-bottom: 9px;
+}
+.resident-workspace .header-actions .btn {
+  min-height: 44px;
+  border-radius: 11px;
+  padding-inline: 17px;
+}
+.resident-workspace .resident-home-top {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 22px;
+  align-items: stretch;
+  margin-bottom: 22px;
+}
+
+/* One deliberate, dark financial card keeps the primary figure easy to find. */
+.resident-workspace .resident-account {
+  display: flex;
+  flex-direction: column;
+  min-height: 326px;
+  padding: 25px 28px 19px;
+  border: 1px solid #183771;
+  border-radius: 20px;
+  background: #12306b;
+  box-shadow: 0 12px 28px -19px #102a5f85;
+}
+.resident-workspace .resident-account::before {
+  width: 230px;
+  height: 230px;
+  right: -130px;
+  top: -78px;
+  border: 1px solid #cfdeff19;
+  border-radius: 50%;
+  background: none;
+  box-shadow: 0 0 0 30px #d6e3ff04, 0 0 0 60px #d6e3ff03;
+  transform: none;
+}
+.resident-workspace .resident-account::after { display: none; }
+.resident-workspace .resident-account .resident-section-top > span {
+  color: #d7e3f8;
+  font-size: 13px;
+  gap: 9px;
+}
+.resident-workspace .resident-account .resident-section-top > span:first-child svg {
+  color: #c2d5f8;
+  width: 18px;
+  height: 18px;
+}
+.resident-workspace .resident-account .resident-section-top > .pill {
+  padding: 5px 8px;
+  border: 1px solid #f9deb72b;
+  background: #fff1da;
+  border-radius: 6px;
+  color: #80540d;
+  font-size: 11px;
+  line-height: 1.4;
+}
+.resident-workspace .resident-account .resident-section-top > .pill.ok {
+  background: #e6f4ed;
+  color: #215d43;
+  border-color: #cde7d9;
+}
+.resident-workspace .resident-account .resident-section-top > .pill.danger {
+  background: #fbe8e3;
+  color: #923e34;
+  border-color: #f1c9c0;
+}
+.resident-workspace .resident-account-caption {
+  display: block;
+  margin-top: 27px;
+  color: #c4d3ec;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.resident-workspace .resident-account-amount {
+  margin: 6px 0 23px;
+  color: #fff;
+  font: 600 clamp(42px, 4.2vw, 54px)/1.05 var(--display);
+  letter-spacing: -1.8px;
+  font-variant-numeric: tabular-nums;
+}
+.resident-workspace .resident-account-meta {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px 22px;
+  margin: 0 0 21px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid #d6e3ff21;
+  color: #dce6f8;
+}
+.resident-workspace .resident-account-meta > span { display: grid; gap: 4px; }
+.resident-workspace .resident-account-meta small {
+  color: #c4d3e8;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.4;
+}
+.resident-workspace .resident-account-meta b {
+  margin: 0;
+  color: #f4f7ff;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: .02em;
+}
+.resident-workspace .resident-account .btn.primary {
+  min-height: 46px;
+  width: 100%;
+  margin-top: auto;
+  padding: 11px 15px;
+  border: 1px solid #fff;
+  border-radius: 10px;
+  background: #fff;
+  color: #12306b;
+  font-size: 13px;
+  font-weight: 600;
+  box-shadow: 0 2px 3px #081a3d0a;
+}
+.resident-workspace .resident-account .btn.primary:hover {
+  color: #12306b;
+  background: #edf3ff;
+  border-color: #edf3ff;
+}
+.resident-workspace .resident-account .btn.primary:focus-visible {
+  outline: 2px solid #d1e2ff;
+  outline-offset: 4px;
+}
+.resident-workspace .resident-account > small {
+  margin-top: 10px;
+  color: #c4d2ec;
+  font-size: 10px;
+  letter-spacing: .02em;
+}
+
+/* Quick routes sit alongside the account on desktop and directly below it on mobile. */
+.resident-workspace .resident-daily {
+  margin: 0;
+  padding: 25px 25px 23px;
+  border: 1px solid var(--resident-line);
+  border-radius: 20px;
+  background: #fff;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 4px 12px -11px #18355c36;
+}
+.resident-workspace .resident-heading { gap: 12px; margin-bottom: 20px; }
+.resident-workspace .resident-heading h2 {
+  color: var(--resident-ink);
+  font: 600 18px/1.4 var(--display);
+  letter-spacing: -.35px;
+}
+.resident-workspace .resident-heading > span {
+  color: var(--resident-muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+.resident-workspace.resident-first-release .resident-shortcut-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  flex: 1;
+}
+.resident-workspace .resident-shortcut-grid button {
+  position: relative;
+  min-height: 108px;
+  padding: 16px;
+  gap: 12px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  text-align: left;
+  border: 1px solid #e6ebf3;
+  border-radius: 12px;
+  background: #f9fafc;
+  box-shadow: none;
+  transition: border-color .16s ease, background .16s ease;
+}
+.resident-workspace .resident-shortcut-grid button > span {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid #dee7f5;
+  border-radius: 10px;
+  background: #edf2fb;
+  color: #294f8c;
+}
+.resident-workspace .resident-shortcut-grid button:nth-child(3n+2) > span,
+.resident-workspace .resident-shortcut-grid button:nth-child(3n) > span {
+  border-color: #dee7f5;
+  background: #edf2fb;
+  color: #294f8c;
+}
+.resident-workspace .resident-shortcut-grid button > span svg { width: 19px; height: 19px; }
+.resident-workspace .resident-shortcut-grid strong {
+  font-size: 13px;
+  line-height: 1.4;
+  font-weight: 500;
+  color: #263d5f;
+}
+.resident-workspace .resident-shortcut-grid button > svg {
+  display: block;
+  position: absolute;
+  right: 14px;
+  top: 17px;
+  width: 13px;
+  height: 13px;
+  color: #8c9db5;
+  margin: 0;
+}
+.resident-workspace .resident-shortcut-grid button:hover {
+  background: #f0f5ff;
+  border-color: #bfcde3;
+  box-shadow: none;
+  transform: none;
+}
+
+/* Announcements read as a compact notice, leaving daily actions close to the top. */
+.resident-workspace .resident-panel {
+  border: 1px solid var(--resident-line);
+  border-radius: 18px;
+  background: #fff;
+  padding: 24px 25px;
+  box-shadow: 0 4px 12px -11px #18355c36;
+}
+.resident-workspace .resident-announcement {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 11px 22px;
+  margin-bottom: 22px;
+  padding: 20px 25px;
+  align-items: center;
+}
+.resident-workspace .resident-announcement .resident-section-top {
+  grid-column: 1 / -1;
+  justify-content: flex-start;
+  gap: 14px;
+}
+.resident-workspace .resident-announcement .resident-section-top > span {
+  gap: 8px;
+  color: #425c80;
+  font-size: 11px;
+  font-weight: 500;
+}
+.resident-workspace .resident-announcement .resident-section-top > span svg {
+  box-sizing: border-box;
+  padding: 0;
+  width: 16px;
+  height: 16px;
+  background: none;
+  color: #587aa8;
+  border-radius: 0;
+}
+.resident-workspace .resident-announcement .resident-section-top > small {
+  font-size: 11px;
+  color: #77859a;
+}
+.resident-workspace .resident-announcement-body { min-width: 0; }
+.resident-workspace .resident-announcement h2 {
+  max-width: none;
+  margin: 0 0 5px;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: -.25px;
+}
+.resident-workspace .resident-announcement p {
+  max-width: 80ch;
+  font-size: 13px;
+  line-height: 1.6;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.resident-workspace .resident-announcement .resident-link {
+  min-height: 44px;
+  margin: 0;
+  padding: 9px 12px;
+  align-self: center;
+  border: 1px solid #e1e8f2;
+  border-radius: 9px;
+  background: #fafbfd;
+  white-space: nowrap;
+  font-size: 12px;
+}
+.resident-workspace .resident-link {
+  min-height: 44px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #244b83;
+}
+.resident-workspace .resident-home-bottom { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 22px; }
+.resident-workspace .resident-requests { padding-bottom: 10px; }
+.resident-workspace .resident-count {
+  color: #50698d;
+  background: #f3f6fb;
+  border: 1px solid #e5ebf4;
+  border-radius: 6px;
+  padding: 4px 7px;
+  white-space: nowrap;
+}
+.resident-workspace .resident-request-row {
+  gap: 11px;
+  min-height: 83px;
+  padding: 16px 0;
+  background: #fff;
+  border-color: #edf0f5;
+}
+.resident-workspace .resident-request-icon {
+  display: grid;
+  width: 35px;
+  height: 35px;
+  border-radius: 10px;
+  color: #526e97;
+  background: #f1f5fb;
+}
+.resident-workspace .resident-request-row strong { font-size: 13px; font-weight: 500; line-height: 1.5; }
+.resident-workspace .resident-request-row small { margin-top: 4px; font-size: 12px; line-height: 1.5; color: var(--resident-muted); }
+.resident-workspace .resident-request-row .pill { font-size: 10px; padding: 4px 6px; border-radius: 5px; }
+.resident-workspace .resident-requests .resident-link { justify-content: space-between; padding: 12px 0; }
+.resident-workspace .resident-panel .resident-empty { padding: 7px 0 25px; font-size: 13px; line-height: 1.65; }
+.resident-workspace .resident-panel.mvp-plan-card { padding: 23px 25px 11px; }
+.resident-workspace .mvp-plan-card .resident-section-top > span { font-size: 11px; color: #5d7495; }
+.resident-workspace .resident-panel.mvp-plan-card h2 {
+  margin: 10px 0 5px;
+  font-size: 18px;
+  letter-spacing: -.35px;
+}
+.resident-workspace .resident-panel.mvp-plan-card > p { font-size: 11px; margin-bottom: 9px; }
+.resident-workspace .mvp-plan-list { margin: 0 0 4px; }
+.resident-workspace .mvp-plan-list > button { min-height: 76px; padding: 12px 0; gap: 11px; border-color: #edf0f5; }
+.resident-workspace .mvp-plan-list .mvp-plan-day { flex-basis: 40px; min-height: 45px; border-radius: 8px; background: #f5f7fb; border-color: #e4eaf3; }
+.resident-workspace .mvp-plan-day b { font-size: 16px; font-weight: 600; }
+.resident-workspace .mvp-plan-list .mvp-plan-day small { font-size: 9px; }
+.resident-workspace .mvp-plan-list strong { font-size: 13px; font-weight: 500; line-height: 1.4; }
+.resident-workspace .mvp-plan-list small { font-size: 12px; line-height: 1.5; color: var(--resident-muted); }
+.resident-workspace .mvp-plan-card > .resident-link { width: 100%; justify-content: space-between; padding: 11px 0; }
+.resident-workspace button:focus-visible { outline: 2px solid #416cae; outline-offset: 3px; }
+
+@media (max-width: 1100px) {
+  .resident-workspace .resident-home-top,
+  .resident-workspace .resident-home-bottom { gap: 18px; }
+  .resident-workspace .resident-account { padding: 24px 23px 18px; }
+  .resident-workspace .resident-daily { padding: 24px 20px 21px; }
+  .resident-workspace .resident-shortcut-grid button { min-height: 104px; padding: 14px; }
+  .resident-workspace .resident-heading > span { font-size: 10px; }
+  .resident-workspace .resident-panel { padding-inline: 22px; }
+}
+
+@media (max-width: 760px) {
+  .resident-workspace .page-title { margin-bottom: 22px; align-items: center; gap: 10px; }
+  .resident-workspace .page-title h1 { font-size: 28px; letter-spacing: -.9px; }
+  .resident-workspace .page-title .subtitle { font-size: 12px; line-height: 1.5; margin-top: 7px; }
+  .resident-workspace .eyebrow { font-size: 9px; margin-bottom: 7px; letter-spacing: .13em; }
+  .resident-workspace .header-actions .btn { min-height: 44px; padding: 10px 12px; font-size: 12px; border-radius: 10px; }
+  .resident-workspace .resident-home-top { grid-template-columns: 1fr; gap: 17px; margin-bottom: 17px; }
+  .resident-workspace .resident-account { min-height: 0; padding: 22px 22px 16px; border-radius: 19px; }
+  .resident-workspace .resident-account-caption { margin-top: 23px; font-size: 11px; }
+  .resident-workspace .resident-account-amount { font-size: 46px; margin: 6px 0 21px; letter-spacing: -1.6px; }
+  .resident-workspace .resident-account-meta { gap: 12px 18px; margin-bottom: 18px; padding-bottom: 16px; }
+  .resident-workspace .resident-account-meta b { font-size: 12px; }
+  .resident-workspace .resident-account-meta small { font-size: 12px; }
+  .resident-workspace .resident-account .resident-section-top > span { font-size: 12px; }
+  .resident-workspace .resident-account .resident-section-top > .pill { padding: 4px 7px; font-size: 10px; }
+  .resident-workspace .resident-account .btn.primary { min-height: 45px; padding: 10px 13px; margin-top: 0; font-size: 12px; }
+  .resident-workspace .resident-account > small { font-size: 10px; margin-top: 9px; }
+  .resident-workspace .resident-daily { padding: 19px 16px 16px; border-radius: 17px; }
+  .resident-workspace .resident-daily .resident-heading { margin-bottom: 15px; }
+  .resident-workspace .resident-heading h2 { font-size: 17px; }
+  .resident-workspace .resident-heading > span { font-size: 10px; }
+  .resident-workspace.resident-first-release .resident-shortcut-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+  .resident-workspace .resident-shortcut-grid button {
+    min-height: 92px;
+    padding: 8px 3px;
+    justify-content: flex-start;
+    align-items: center;
+    gap: 10px;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    text-align: center;
+  }
+  .resident-workspace .resident-shortcut-grid button > span { width: 41px; height: 41px; border-radius: 12px; }
+  .resident-workspace .resident-shortcut-grid button > span svg { width: 20px; height: 20px; }
+  .resident-workspace .resident-shortcut-grid strong { font-size: 11px; line-height: 1.4; max-width: 80px; }
+  .resident-workspace .resident-shortcut-grid button > svg { display: none; }
+  .resident-workspace .resident-announcement { grid-template-columns: 1fr; gap: 10px; padding: 18px 20px 12px; margin-bottom: 17px; border-radius: 17px; }
+  .resident-workspace .resident-announcement .resident-section-top { gap: 11px; }
+  .resident-workspace .resident-announcement .resident-section-top > small { font-size: 10px; margin-left: auto; }
+  .resident-workspace .resident-announcement h2 { font-size: 17px; line-height: 1.4; margin-bottom: 6px; }
+  .resident-workspace .resident-announcement p { font-size: 12px; line-height: 1.65; -webkit-line-clamp: 3; }
+  .resident-workspace .resident-announcement .resident-link { justify-content: space-between; padding: 9px 0; border: 0; border-radius: 0; background: transparent; font-size: 11px; }
+  .resident-workspace .resident-home-bottom { grid-template-columns: 1fr; gap: 17px; }
+  .resident-workspace .resident-panel { border-radius: 17px; }
+  .resident-workspace .resident-requests { padding: 20px 20px 9px; }
+  .resident-workspace .resident-requests .resident-heading { margin-bottom: 16px; }
+  .resident-workspace .resident-request-row { gap: 10px; min-height: 82px; }
+  .resident-workspace .resident-request-row strong { font-size: 12px; }
+  .resident-workspace .resident-request-row small { font-size: 12px; }
+  .resident-workspace .resident-request-row .pill { font-size: 10px; padding: 4px 6px; }
+  .resident-workspace .resident-request-icon { width: 32px; height: 34px; border-radius: 9px; }
+  .resident-workspace .resident-requests .resident-link { font-size: 11px; }
+  .resident-workspace .resident-panel.mvp-plan-card { padding: 20px 20px 10px; }
+  .resident-workspace .resident-panel.mvp-plan-card h2 { font-size: 18px; }
+  .resident-workspace .mvp-plan-list strong { font-size: 12px; }
+  .resident-workspace .mvp-plan-list small { font-size: 12px; }
+  .resident-workspace .mvp-plan-card > .resident-link { font-size: 11px; }
+}
+
+@media (max-width: 360px) {
+  .resident-workspace .page-title h1 { font-size: 25px; }
+  .resident-workspace .page-title .subtitle { font-size: 11px; }
+  .resident-workspace .header-actions .btn { font-size: 11px; padding-inline: 10px; }
+  .resident-workspace .resident-account { padding-inline: 19px; }
+  .resident-workspace .resident-account-amount { font-size: 43px; }
+  .resident-workspace .resident-daily { padding-inline: 12px; }
+  .resident-workspace .resident-daily .resident-heading { padding-inline: 3px; }
+  .resident-workspace .resident-heading h2 { font-size: 16px; }
+  .resident-workspace .resident-heading > span { font-size: 9px; }
+  .resident-workspace .resident-shortcut-grid strong { font-size: 10px; }
+  .resident-workspace .resident-shortcut-grid button > span { width: 38px; height: 38px; }
+  .resident-workspace .resident-panel { padding-inline: 18px; }
+  .resident-workspace .resident-request-row { gap: 8px; }
+  .resident-workspace .resident-request-icon { display: none; }
+  .resident-workspace .resident-count { font-size: 10px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .resident-workspace .resident-shortcut-grid button,
+  .resident-workspace .resident-link svg { transition: none; }
+  .resident-workspace .resident-link:hover svg { transform: none; }
+}

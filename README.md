@@ -103,6 +103,8 @@ Oylama testleri öneri ve oy sürümünü, gerçek toplantı ile uygulama görü
 
 [10 Aralık geliştirme teslimi ve ekran görüntüleri](docs/gelistirme-2026-12-10.md)
 
+[24 Aralık premium arayüz teslimi ve doğrulama kapsamı](docs/premium-arayuz-2026-12-24.md)
+
 ## Örnek veri alanları
 
 Eski `ya-v14-*` kayıtları ve `ya-v16-demo-session` korunur. Yeni veri alanları `yonetir-governance-v1` ve `yonetir-advisory-v1` anahtarlarıdır. Bu veriler üretim veritabanına taşınmaz. Bozuk kayıtlar sessizce sıfırlanmaz; saklama başarısızsa form korunur ve başarı gösterilmez. Bir tarayıcı profili bütün demo hesaplarının ortak örnek kayıtlarını tutar.
