@@ -6,7 +6,7 @@ Marka, onaylı **PIST | Yönetir** imzasıdır. PIST amblemi, PIST yazısı, ayr
 
 - Marka laciverti `#12306B`, beyaz `#FFFFFF`. Amblem, yazı ve ayraç aynı renktedir; logoda ikinci mavi veya degrade yoktur.
 - Açık zeminde lacivert, lacivert/koyu zeminde beyaz logo kullanılır. Uygulamadaki ana eylemler ve seçili gezinme aynı lacivertten türetilir. Açık gri yüzeyler ile okunabilir nötr metinler destek rengidir. Başarı/uyarı/hata renkleri yalnız durum bildirir.
-- Gövde metni `IBM Plex Sans`, gösterim/başlık `Instrument Sans` (yerel sistem yedekleriyle).
+- Ekran arayüzünde gövde ve başlık için yerelden sunulan `Manrope` kullanılır (`Yonetir Sans` CSS ailesi). Normal ve kalın WOFF dosyaları `assets/fonts/` içindedir; Türkçe karakterler korunur. Lisans aynı klasördeki `OFL-Manrope.txt` dosyasındadır. Resmî çıktı şablonları kendi baskı kurallarını korur.
 - Ana logonun biçimi ve 2038:316 oranı korunur. Yazı ayrıca dizilmez ve esnetilmez. En küçük ikon 24 px; logo çevresinde en az amblem genişliğinin %20'si kadar boşluk bırakılır.
 
 ### Kaynak ve uygulama dosyaları
@@ -20,6 +20,8 @@ Yan menüde `.brand-lockup`, girişte `.demo-entry-logo`, mobil üst çubukta `.
 ## Ürün tasarım kararları
 
 - Gereksiz 3D öğe, soyut küre, robot, pastel ikon kutusu, yapay neon efekt veya dekoratif grafik yok.
+- Sakin ana ekranı ve girişteki mimari bina görseli, yaşam alanı bağlamını destekleyen özgün ve temsili bir illüstrasyondur. `assets/yonetir-residence.webp` gerçek bir binanın fotoğrafı veya kaydı olarak sunulmaz; logoya, finansal verilere ve resmî çıktılara eklenmez.
+- Ortak kabuk koyu lacivert menü ile açık çalışma yüzeyini ayırır. Yönetici ana ekranında tek bir güçlü tahsilat özeti bulunur; aynı tutar iki büyük kartta tekrar edilmez. Sakin mobil ekranında aidat kartı yaklaşık 280 px altında kalır, dört günlük kısayol ayrı büyük bir dış kart olmadan sunulur.
 - Özellikle finans ekranlarında gerçek veriymiş gibi görünen uydurma büyüme oranları yok. Örnek veri ve gerçek entegrasyon ayrımı görünürdür.
 - Butonlar bağlama özeldir: Başvuruyu Kaydet, Anketi Kapat, Eşleştir, Onayla, Reddet, Talebi Kaydet.
 - Her kart tek bir birincil göreve hizmet eder. Daire/hizmet tablosu, tarih ve tutar gibi bağlamsal bilgileri içermelidir.

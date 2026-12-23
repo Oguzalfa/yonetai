@@ -45,6 +45,9 @@ const staticFiles = new Map([
   ['/premium-interface.css', 'premium-interface.css'],
   ['/premium-dashboard.css', 'premium-dashboard.css'],
   ['/premium-resident.css', 'premium-resident.css'],
+  ['/assets/yonetir-residence.webp', 'assets/yonetir-residence.webp'],
+  ['/assets/fonts/manrope-regular.woff', 'assets/fonts/manrope-regular.woff'],
+  ['/assets/fonts/manrope-bold.woff', 'assets/fonts/manrope-bold.woff'],
   ['/favicon.svg', 'favicon.svg'],
   ['/logo.svg', 'logo.svg'],
   ['/logo-lockup.svg', 'logo-lockup.svg'],
@@ -54,6 +57,8 @@ const types = {
   js: 'text/javascript; charset=utf-8',
   css: 'text/css; charset=utf-8',
   svg: 'image/svg+xml',
+  webp: 'image/webp',
+  woff: 'font/woff',
 };
 
 const server = createServer(async (request, response) => {
