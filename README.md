@@ -2,6 +2,8 @@
 
 PIST Yönetir; yönetici, danışman, avukat, denetçi, site sakini ve saha ekibi için hazırlanan **mobil öncelikli, etkileşimli ürün ön izlemesidir**. Onaylı marka lacivert `#12306B` ve beyazdır. Profesyonel görünümü, doğru içerik hiyerarşisini, tutarlı ikon dilini ve gerçekçi akışları önceliklendirir.
 
+**24 Aralık 2026 — ilk sürüm:** Ana akış **aidat takibi, masraf takibi, yıllık iş planı ve talepler** olarak düzenlendi. Sayaç okuma ilk sürümden çıkarıldı. Pro ve diğer demo modülleri ikincil menülerdedir. [İlk sürüm kapsamı, uygulama ve sonraki Codex işleri](docs/ilk-surum-kapsami-2026-12-24.md)
+
 10 Aralık 2026 Premium geliştirme dilimi: **PLUS / Yönetir Premium 250 TL**, atanmış danışman, ödeme takibi, bildirim koordinasyonu, avukata dosya aktarımı, hukuk takibi ve aylık mali kontrol haklarını içerir. **Temel 100 TL** gerekli kayıt/denetçi erişimini korur; **Kurumsal** özel kapsam olarak sürer. Fiyatlar bağımsız bölüm başına aylıktır; KDV niteliği ve oranı belirtilmeden teklif incelemeye hazır hale gelmez. [Premium 250 uygulama teslimi](docs/premium-250-ilk-dilim.md)
 
 **Pro evrak ve defter asistanı:** `2026-12-10.2` kapsam sürümü, fiyatı değiştirmeden Premium/Kurumsal paketlere rehberli evrak hazırlığını ekler. Toplantı, yönetici seçimi ve kullanım kuralları için A4 çağrı/gündem, teslim çizelgesi, hazirun ve ayrı karar/karşıoy-imza alanları hazırlanır. Mevcut toplantıdan başlanabilir. Gerçek toplantı sonucu, imzalı nüsha referansı ve karar defteri referansı ayrı manuel adımlardır. Bu dilimde kontrollü şablonlar çalışır; canlı AI, yönetim planı OCR ve imzalı dosya yükleme henüz bağlı değildir. [Ürün akışı ve sonraki Codex görevleri](docs/pro-evrak-asistani.md) · [Mevzuat ve defter kuralları](docs/evrak-defter-hukuk-notlari.md)
@@ -20,11 +22,11 @@ Oturum aynı sekmede sayfa yenilendiğinde korunur. Demo kayıtları tarayıcıd
 
 ## Modüller
 
-**Yönetici:** yönetim özeti, bağımsız bölümler, aidat/tahsilat, finans ve raporlar, örnek banka hareketi eşleştirme, su/elektrik/doğalgaz sayaç merkezi, arıza ve iş emirleri, ziyaretçi yönetimi, taşınma ve izinler, ortak alan rezervasyonları, duyurular, anketler, belgeler ve karar özetleri, hizmet pazarı, sürüm bilgisi.
+**Yönetici:** yönetim özeti, aidat takibi, dönemli masraf takibi, yıllık iş planı ve talepler ana akıştır. Daireler, duyurular ve belge arşivi destek bölümleridir. Finans özeti, örnek banka eşleştirme, ziyaretçi/taşınma/rezervasyon, anket ve hizmetler ikincil menüdedir.
 
-**Sakin:** ana sayfa, ödeme ön izlemesi, talepler, kendi sayaç kayıtları, duyurular, ziyaretçi daveti, ortak alan rezervasyon başvurusu ve iptali, taşınma bildirimi, belge görüntüleme, anket katılımı, hizmetler ve yardım.
+**Sakin:** kendi aidatı ve ödeme ön izlemesi, kendi talepleri, yayımlanmış yıllık iş planı, duyurular ve belge özetleri. Ziyaretçi, rezervasyon, taşınma, anket ve hizmetler ikincil menüdedir. Plan bütçesi, sorumlusu ve yönetim iç notu bu görünümde yer almaz.
 
-**Saha:** saha özeti, görevler, sayaç kontrol listesi, taşınma takvimi, duyurular ve yardım.
+**Saha:** atanan talepler, görev ilerletme/tamamlama, yayımlanmış plan işleri, duyurular ve yardım. Sayaç kontrol listesi ilk sürümde gösterilmez.
 
 **Denetçi:** dönemli gider/belge karşılaştırması, toplantı ve defter referansları, bulgu oluşturma, yönetici cevabı, gerekçeli kapanış, işlem geçmişi ve CSV.
 
@@ -41,9 +43,11 @@ Oturum aynı sekmede sayfa yenilendiğinde korunur. Demo kayıtları tarayıcıd
 - Anket oluşturma → sakin görüşü → katılım oranı → anketi kapatma
 - Daire/tahakkuk kaydı → örnek banka hareketi eşleştirme (tutar doğrulama)
 - Arıza talebi → atama → işlemde → tamamlandı
+- Masraf ekle → dönem toplamı → belge özeti → kayıt inceleme / CSV
+- Yıllık iş planla → tarih/sorumlu/tahmini bütçe → durumu güncelle → seçili işleri sakinlerle paylaş
 - Duyuru ve belge özeti ekleme → kayıtta görüntüleme
 - Global arama → eşleşen daire, talep veya duyuru ekranına yönlendirme
-- CSV dışa/içe aktarma (örnek sayaç verisi), yazdırma, örnek kod kopyalama
+- Aidat ve masraf CSV dışa aktarma, yazdırma, örnek kod kopyalama
 - Toplantı taslağından evrak hazırlığı → yönetici kontrolü → A4 önizleme → gerçek karar beyanı → imzalı nüsha referansı → fiziksel karar defteri referansı
 
 **Uyarı:** Bu ekranlar gerçek kullanıcı yönetimi, kimlik doğrulama, ödeme, bankacılık, SMS/e-posta, turnike kontrolü veya sayaç donanımına **bağlı değildir**. Roller yalnızca arayüzü gösterir ve güvenlik yetkisi sağlamaz. Kayıtlar `localStorage` üzerinde aynı tarayıcıya özeldir. Resmî yönetim/hukuki/muhasebe işlemi olarak kullanmayın. Gerçek daire ve sakinlerin kişisel verilerini bu prototipe girmeyin.
@@ -58,7 +62,7 @@ python -m http.server 8080
 
 `http://localhost:8080` adresinde açın. Paylaşılan kabuk `index.html`, `style.css`, `app.js` dosyalarıdır. `governance.js`, `governance-ui.js`, `governance.css` karar/gider/denetçi modülünü; `advisory.js`, `advisory-ui.js`, `advisory-controller.js`, `advisory.css` danışmanlık akışını içerir. `plans.js` merkezi paket/fiyat kataloğu, `legal-rules.js` saf mevzuat önizlemeleri, `premium.js` ve `premium.css` paket/kontrol ekranıdır. Onaylı marka kaynakları `marka/` altındadır; `logo.svg`, `logo-lockup.svg`, `favicon.svg` aynı özgün kaynağı gömer.
 
-Sayaç okuma API’sini de yerelde çalıştırmak için `node scripts/dev.mjs` komutunu kullanın. [Uzaktan sayaç okuma demosu](docs/uzaktan-sayac-okuma.md)
+Statik dosya izin listesiyle geliştirme sunucusunu çalıştırmak için `node scripts/dev.mjs` kullanın. `daily-finance-ui.js/css` masraf görünümünü, `annual-plan.js`, `annual-plan-ui.js/css` yıllık planı içerir. Sayaç adaptörü kodu korunur, fakat ilk sürüm ekranlarında kullanılmaz. [Korunan sayaç prototipi](docs/uzaktan-sayac-okuma.md)
 
 Evrak alanı `document-workflows.js` (saf kayıt ve yetki kuralları), `document-templates.js` + `document-print.css` (A4 çıktı), `document-controller.js` + `document-workspace.css` (rehberli ekran) dosyalarındadır. Her çıktı kaydın kimliğini, içerik ve şablon sürümünü taşır. Fiziksel imza ve noter işlemleri bu modülde otomatik doğrulanmaz.
 
@@ -76,6 +80,7 @@ python tests/advisory-smoke.py
 python tests/storage-smoke.py
 python tests/premium-smoke.py
 python tests/document-smoke.py
+python tests/first-release-smoke.py
 ```
 
 Mevcut Chromium uyumlu tarayıcıyı kullanmak için `--chromium-executable` ile çalıştırılabilir dosyanın yolunu verin. Ekran görüntüleri için `--artifacts` ile bir klasör seçin.

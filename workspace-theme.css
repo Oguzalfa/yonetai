@@ -502,3 +502,63 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .resident-account-meta { flex-direction: column; gap: 3px; }
   .resident-heading > span { font-size: 10px; }
 }
+
+/* First release: daily management, scoped expenses and planned work. */
+.nav-secondary { margin: 22px 0 4px; }
+.nav-secondary > summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 42px; padding: 8px 12px; color: #aabbd3; font-size: 10px; letter-spacing: .1em; cursor: pointer; list-style: none; }
+.nav-secondary > summary::-webkit-details-marker { display: none; }
+.nav-secondary > summary svg { transition: transform .16s ease; }
+.nav-secondary[open] > summary svg { transform: rotate(90deg); }
+.nav-secondary > summary:hover { color: #fff; }
+.nav-secondary > summary:focus-visible { outline: 2px solid #b6cff8; outline-offset: 2px; border-radius: 8px; }
+.mvp-plan-card { overflow: hidden; }
+.work-assistant.mvp-plan-card { color: #fff; }
+.work-stat > strong { white-space: nowrap; }
+.work-stat > strong.work-stat-long { font-size: 27px; }
+.mvp-plan-card h2 { margin: 18px 0 8px; font-size: 22px; line-height: 1.3; }
+.mvp-plan-card > p { margin: 0 0 16px; font-size: 12px; }
+.mvp-plan-list { display: grid; margin: 4px 0 18px; }
+.mvp-plan-list > button { display: flex; align-items: center; gap: 11px; min-width: 0; min-height: 76px; width: 100%; padding: 12px 0; border: 0; border-bottom: 1px solid #ffffff24; color: inherit; background: transparent; text-align: left; }
+.mvp-plan-list > button:last-child { border-bottom: 0; }
+.mvp-plan-list > button > span:nth-child(2) { flex: 1; min-width: 0; }
+.mvp-plan-list strong { display: block; font-size: 13px; line-height: 1.5; font-weight: 550; overflow-wrap: anywhere; }
+.mvp-plan-list small { display: block; margin-top: 3px; color: #c5d3eb; font-size: 10px; line-height: 1.5; }
+.mvp-plan-list .mvp-plan-day { display: grid; place-items: center; flex: 0 0 42px; min-height: 49px; padding: 5px; border: 1px solid #ffffff29; border-radius: 10px; background: #ffffff0d; }
+.mvp-plan-day b { font-size: 17px; line-height: 1.1; }
+.mvp-plan-list .mvp-plan-day small { margin: 0; font-size: 9px; text-transform: uppercase; }
+.mvp-plan-list > button > svg { flex: 0 0 14px; opacity: .65; }
+.mvp-plan-list > button:hover strong { text-decoration: underline; text-underline-offset: 4px; }
+.mvp-plan-empty { padding: 12px 0; font-size: 12px; line-height: 1.7; }
+.resident-panel.mvp-plan-card { padding: 22px; }
+.resident-panel.mvp-plan-card h2 { margin: 18px 0 7px; color: var(--ink); font-size: 21px; }
+.resident-panel.mvp-plan-card > p { color: var(--muted); }
+.resident-panel .mvp-plan-list > button { border-color: var(--line); color: var(--ink); }
+.resident-panel .mvp-plan-list small { color: var(--muted); }
+.resident-panel .mvp-plan-day { background: #f0f4fb; border-color: #e3eaf6; color: #244775; }
+.resident-panel .mvp-plan-empty { color: var(--muted); }
+.resident-workspace.resident-first-release .resident-shortcut-grid { grid-template-columns: repeat(4,minmax(0,1fr)); }
+.mvp-expense-list { padding: 0 20px; }
+.mvp-expense-list > button { display: flex; align-items: center; gap: 10px; width: 100%; min-width: 0; min-height: 76px; padding: 12px 0; border: 0; border-bottom: 1px solid var(--line); background: transparent; color: var(--ink); text-align: left; }
+.mvp-expense-list > button:last-child { border-bottom: 0; }
+.mvp-expense-icon { display: grid; place-items: center; width: 32px; height: 34px; flex: 0 0 32px; border-radius: 9px; background: #f0f4fb; color: #5c77a2; }
+.mvp-expense-list > button > span:nth-child(2) { flex: 1; min-width: 0; }
+.mvp-expense-list strong { display: block; font-size: 12px; line-height: 1.5; font-weight: 500; overflow-wrap: anywhere; }
+.mvp-expense-list small { display: block; margin-top: 3px; color: var(--muted); font-size: 10px; }
+.mvp-expense-list b { font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.mvp-finance-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 22px; }
+.mvp-finance-facts { display: grid; gap: 20px; margin: 0; padding: 22px; }
+.mvp-finance-facts > div { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+.mvp-finance-facts dt { color: var(--muted); font-size: 13px; }
+.mvp-finance-facts dd { margin: 0; color: var(--ink); font-size: 23px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.mvp-finance-note { margin-top: 18px; color: var(--muted); font-size: 12px; line-height: 1.8; }
+@media (max-width: 760px) {
+  .resident-workspace.resident-first-release .resident-shortcut-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .work-stat > strong.work-stat-long { font-size: 21px; letter-spacing: -.04em; }
+  .mvp-finance-grid { grid-template-columns: 1fr; gap: 16px; }
+  .mvp-expense-list { padding-inline: 18px; }
+  .mvp-plan-card h2 { font-size: 21px; }
+  .resident-panel.mvp-plan-card { padding: 20px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nav-secondary > summary svg { transition: none; }
+}

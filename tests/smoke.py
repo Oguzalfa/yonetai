@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parent.parent
 ORIGIN = "http://localhost:8080"
 WIDTHS = (320, 375, 390, 430, 768, 1024, 1440)
 ADMIN_VIEWS = (
-    "overview", "units", "dues", "finance", "bank", "meters", "tickets", "visitors",
+    "overview", "units", "dues", "expenses", "annual", "finance", "bank", "tickets", "visitors",
     "moves", "bookings", "news", "polls", "documents", "services", "settings",
     "governance", "audit", "advisory", "premium", "paperwork",
 )
@@ -28,6 +28,11 @@ ASSETS = {
     "/app.js": ("app.js", "text/javascript; charset=utf-8"),
     "/governance.js": ("governance.js", "text/javascript; charset=utf-8"),
     "/governance-ui.js": ("governance-ui.js", "text/javascript; charset=utf-8"),
+    "/daily-finance-ui.js": ("daily-finance-ui.js", "text/javascript; charset=utf-8"),
+    "/daily-finance.css": ("daily-finance.css", "text/css; charset=utf-8"),
+    "/annual-plan.js": ("annual-plan.js", "text/javascript; charset=utf-8"),
+    "/annual-plan-ui.js": ("annual-plan-ui.js", "text/javascript; charset=utf-8"),
+    "/annual-plan.css": ("annual-plan.css", "text/css; charset=utf-8"),
     "/governance.css": ("governance.css", "text/css; charset=utf-8"),
     "/advisory.js": ("advisory.js", "text/javascript; charset=utf-8"),
     "/advisory-ui.js": ("advisory-ui.js", "text/javascript; charset=utf-8"),
@@ -78,7 +83,11 @@ async def leave(page, action):
 
 
 async def go(page, destination):
-    await page.locator(f'.sidebar .nav-link[data-go="{destination}"]').click()
+    target = page.locator(f'.sidebar .nav-link[data-go="{destination}"]')
+    group = target.locator('xpath=ancestor::details')
+    if await group.count() and not await group.evaluate('(node) => node.open'):
+        await group.locator('summary').click()
+    await target.click()
 
 
 async def check_widths(page, label):
@@ -107,7 +116,8 @@ async def screen(page, artifacts, filename):
 async def check_management(page, artifacts):
     await expect(page.locator("h1")).to_have_text("Yönetim merkezi")
     await expect(page.locator(".work-stat").nth(0)).to_contain_text("₺31.250")
-    await expect(page.locator(".work-stat").nth(2)).to_contain_text("%58")
+    await expect(page.locator(".work-stat").nth(2)).to_contain_text("24.450")
+    await expect(page.locator(".work-percentage")).to_contain_text("%58")
     await page.locator('.work-stat[data-action="dashboardDues"][data-id="Gecikti"]').click()
     await expect(page.locator(".data-table tbody tr")).to_have_count(2)
     await expect(page.locator(".data-table tbody")).to_contain_text("B-21")
@@ -119,7 +129,7 @@ async def check_management(page, artifacts):
     await go(page, "overview")
     await screen(page, artifacts, "desktop-dashboard.png")
     await page.locator('[data-action="newOperation"]').click()
-    await expect(page.locator(".quick-modal-btn")).to_have_count(6)
+    await expect(page.locator(".quick-modal-btn")).to_have_count(5)
     await page.keyboard.press("Escape")
     await expect(page.locator(".modal")).to_have_count(0)
 
@@ -128,14 +138,14 @@ async def check_management(page, artifacts):
     await expect(page.get_by_text("Eşleştirildi", exact=True).first).to_be_visible()
     await go(page, "overview")
     await expect(page.locator(".work-stat").nth(0)).to_contain_text("₺35.750")
-    await expect(page.locator(".work-stat").nth(2)).to_contain_text("%66")
+    await expect(page.locator(".work-percentage")).to_contain_text("%66")
     await expect(page.locator(".work-count")).to_have_text("6")
 
     search = page.locator("#global-search")
     await search.fill("asansör")
     await search.press("Enter")
     await page.locator('.search-results [data-go="tickets"]').first.click()
-    await expect(page.locator("h1")).to_have_text("Arıza & İş Emirleri")
+    await expect(page.locator("h1")).to_have_text("Talepler ve İşler")
 
     await go(page, "moves")
     await page.locator('[data-action="newMove"]').first.click()
@@ -171,10 +181,7 @@ async def check_resident(page, artifacts):
     await expect(page.get_by_text("Demo onayı", exact=True)).to_be_visible()
     await expect(dues.locator(".pill")).to_have_text(original_status)
 
-    await go(page, "meters")
-    await page.locator('[data-meter="gas"]').click()
-    await expect(page.locator("tbody tr")).to_have_count(1)
-    await expect(page.locator("tbody tr")).to_contain_text("B-08")
+    await expect(page.locator('.sidebar [data-go="meters"]')).to_have_count(0)
 
     await go(page, "visitors")
     await page.locator('[data-action="newVisitor"]').click()
@@ -283,12 +290,12 @@ async def main(args):
         await new_tab.close()
 
         await check_management(page, args.artifacts)
-        if args.local_url:
+        if args.local_url and await page.locator('.sidebar [data-go="meters"]').count():
             await check_remote_meters(page, "site", {"A-03", "B-08", "C-21"})
         await leave(page, "changeSession")
         await enter(page, "resident")
         await check_resident(page, args.artifacts)
-        if args.local_url:
+        if args.local_url and await page.locator('.sidebar [data-go="meters"]').count():
             await check_remote_meters(page, "resident", {"B-08"})
         await leave(page, "logout")
         await page.reload()
@@ -317,7 +324,7 @@ async def main(args):
         await browser.close()
         print("PASS: three demo roles, sessions, resident actions, management approvals, field handoff, mobile navigation and seven viewport widths.")
         if args.local_url:
-            print("PASS: site and resident meter scopes against the local HTTP API.")
+            print("PASS: application flows loaded from the local HTTP server. Meter UI is excluded from the first release.")
 
 
 if __name__ == "__main__":
