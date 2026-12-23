@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parent.parent
 ORIGIN = "http://localhost:8080"
 WIDTHS = (320, 375, 390, 430, 768, 1024, 1440)
 ADMIN_VIEWS = (
-    "overview", "units", "dues", "expenses", "annual", "owners", "finance", "bank", "tickets", "visitors",
+    "overview", "units", "dues", "expenses", "annual", "owners", "decisions", "finance", "bank", "tickets", "visitors",
     "moves", "bookings", "news", "polls", "documents", "services", "settings",
     "governance", "audit", "advisory", "premium", "paperwork",
 )
@@ -38,6 +38,11 @@ ASSETS = {
     "/owners-guide.css": ("owners-guide.css", "text/css; charset=utf-8"),
     "/building-setup.js": ("building-setup.js", "text/javascript; charset=utf-8"),
     "/building-setup.css": ("building-setup.css", "text/css; charset=utf-8"),
+    "/decision-voting.js": ("decision-voting.js", "text/javascript; charset=utf-8"),
+    "/decision-voting-ui.js": ("decision-voting-ui.js", "text/javascript; charset=utf-8"),
+    "/decision-voting-controller.js": ("decision-voting-controller.js", "text/javascript; charset=utf-8"),
+    "/decision-voting-print.js": ("decision-voting-print.js", "text/javascript; charset=utf-8"),
+    "/decision-voting.css": ("decision-voting.css", "text/css; charset=utf-8"),
     "/governance.css": ("governance.css", "text/css; charset=utf-8"),
     "/advisory.js": ("advisory.js", "text/javascript; charset=utf-8"),
     "/advisory-ui.js": ("advisory-ui.js", "text/javascript; charset=utf-8"),

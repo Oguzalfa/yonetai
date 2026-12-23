@@ -147,3 +147,5 @@ button.owners-intent:hover { transform:translateY(-2px); border-color:#a9bedc; b
   .owners-guide button,.owners-rule > summary > svg { transition:none; }
   button.owners-intent:hover { transform:none; }
 }
+
+.owners-voting-callout{display:flex;align-items:center;justify-content:space-between;gap:20px;margin-top:22px}.owners-voting-callout h2{margin:0 0 6px}.owners-voting-callout p{margin:0;color:#667a9c;font-size:14px;line-height:1.6}.owners-voting-callout .btn{flex-shrink:0}@media(max-width:700px){.owners-voting-callout{align-items:stretch;flex-direction:column}.owners-voting-callout .btn{width:100%}}

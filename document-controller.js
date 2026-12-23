@@ -98,7 +98,7 @@
     }
     function detail() {
       var record=selected();if(!record){pane='home';return home();}
-      return lockedNotice()+'<section class="doc-panel doc-detail-head"><div><span class="doc-kicker">'+h(statusLabel(record))+'</span><h2>'+h(record.title)+'</h2><p>'+h(record.fields.buildingName||'Bina adı bekleniyor')+' · İçerik sürümü '+record.revision+' · Kayıt '+record.version+'</p></div><div class="doc-actions">'+actionButton('Çıktıyı incele','docPreview',record.id,true)+(canWrite()?actionButton('İçeriği düzenle','docEdit',record.id):'')+actionButton('Dosyalar','docHome')+'</div></section><div class="doc-detail-grid"><div>'+guidance(record)+reviewForms(record)+'</div><div>'+evidence(record)+historyPanel(record)+'</div></div>';
+      return lockedNotice()+'<section class="doc-panel doc-detail-head"><div><span class="doc-kicker">'+h(statusLabel(record))+'</span><h2>'+h(record.title)+'</h2><p>'+h(record.fields.buildingName||'Bina adı bekleniyor')+' · İçerik sürümü '+record.revision+' · Kayıt '+record.version+'</p></div><div class="doc-actions">'+actionButton('Çıktıyı incele','docPreview',record.id,true)+(canWrite()?actionButton('İçeriği düzenle','docEdit',record.id)+actionButton('Kurul gündemine al','voteFromDocument',record.id):'')+actionButton('Dosyalar','docHome')+'</div></section><div class="doc-detail-grid"><div>'+guidance(record)+reviewForms(record)+'</div><div>'+evidence(record)+historyPanel(record)+'</div></div>';
     }
     function preview() {
       if(!previewRecord)return detail();
@@ -208,13 +208,14 @@
       if(!allowed())return;
       if(name==='docSection'&&pane==='preview'){previewSection=value;host.render();}
     }
+    function proposalSource(id){if(!allowed()||!canWrite()||!store||storageError||stale)return null;var record=records().find(function(item){return item.id===id;});if(!record)return null;return {title:record.title,description:record.fields.decisionText||(record.fields.agenda||[]).join('\n'),source:{type:'document',id:record.id,title:record.title,version:record.version}};}
     function resetSession(){editor=null;buffers={};formBuffers={};selectedId=null;previewRecord=null;pane='home';error='';if(stale)store=read();}
     root.addEventListener('storage',function(event){
       if(event.key!==key&&event.key!==null)return;
       if(pane==='editor'||pane==='preview'||document.querySelector('form[id^="form-doc-"]')){stale=true;if(host.state().page==='paperwork')host.toast('Evrak kayıtları başka sekmede değişti. Formunuz korundu.');return;}
       store=read();if(host.state().page==='paperwork')host.render();
     });
-    return {page:page,action:action,submit:submit,capture:capture,change:change,resetSession:resetSession};
+    return {page:page,action:action,submit:submit,capture:capture,change:change,proposalSource:proposalSource,resetSession:resetSession};
   }
   root.YonetirDocumentController={create:create};
 })(window);

@@ -76,6 +76,7 @@
 
     function shortcuts(role) {
       var items = [];
+      if (role !== 'field') items.push(linkButton('Oylama ve tutanak', 'decisions', 'users'));
       if (['admin','auditor'].includes(role)) items.push(linkButton('Kararlar ve defter', 'governance', 'file'));
       if (role === 'admin') items.push(linkButton('Masraf takibi', 'expenses', 'wallet'));
       if (['admin','resident','field'].includes(role)) items.push(linkButton('Yıllık iş planı', 'annual', 'calendar'));
@@ -94,8 +95,9 @@
       var header = helpers.title('BİNA YÖNETİMİ', 'Kat malikleri ve kurallar', canPrepare ? 'Toplantıyı hazırlayın, kararları ve bina kurallarını birlikte takip edin.' : 'Toplantı, karar ve bina kurallarının nasıl hazırlandığını öğrenin.');
       // setupHtml is produced by the host's trusted setup renderer, never from an input field.
       var setup = typeof options.setupHtml === 'string' && options.setupHtml ? '<div class="owners-setup-slot">' + options.setupHtml + '</div>' : '';
+      var voting = options.role === 'field' ? '' : '<section class="owners-panel owners-voting-callout"><div><h2>Oylamadan imzalı tutanağa</h2><p>Katılımı, oy dağılımını ve imza kayıtlarını aynı dosyada takip edin.</p></div><button type="button" class="btn primary" data-go="decisions">'+(canPrepare?'Oylama ve tutanakları aç':'Oylamaları gör')+' '+icon('arrow',16)+'</button></section>';
       var context = '<div class="owners-context"><span>' + icon('building', 18) + h(buildingName || 'Bina yönetimi rehberi') + '</span><span>' + icon('file', 16) + ' Yönetim planı ve kanun dayanakları</span></div>';
-      return '<div class="owners-guide' + (publicView ? ' owners-public' : '') + '">' + header + setup + context + intentCards(canPrepare) + '<div class="owners-preparation-grid">' + preparation() + workflow() + '</div>' + rulesSection(options) + shortcuts(options.role) + '</div>';
+      return '<div class="owners-guide' + (publicView ? ' owners-public' : '') + '">' + header + setup + context + intentCards(canPrepare) + voting + '<div class="owners-preparation-grid">' + preparation() + workflow() + '</div>' + rulesSection(options) + shortcuts(options.role) + '</div>';
     }
 
     return Object.freeze({page: page});

@@ -79,3 +79,5 @@
 @media(max-width:350px){.annual-stat{padding:13px}.annual-stat strong{font-size:23px}.annual-month-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.annual-month{font-size:11px}.annual-work{padding:13px;gap:10px}.annual-work-meta{display:grid;gap:8px}.annual-work-foot{display:block}.annual-edit{padding-left:0}.annual-work h3{font-size:14px}}
 @media(max-width:760px){.annual-month{font-size:11px}.annual-note{font-size:12px}.annual-modal .modal-actions .btn.primary{flex:1;min-width:130px}}
 @media(prefers-reduced-motion:reduce){.annual-workspace *{transition:none!important;animation:none!important}}
+
+.annual-work-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:10px 18px}.annual-work-actions .annual-edit{min-height:44px}@media(max-width:600px){.annual-work-actions{width:100%;justify-content:space-between}}
