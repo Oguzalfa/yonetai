@@ -2,6 +2,8 @@
 
 Kontrol tarihi: **10 Aralık 2026**. Modül sürümü: **2026-12-10.1**.
 
+**24 Aralık 2026 rehber kontrolü:** Yeni Kat malikleri ve kurallar ekranı için [mevzuat.gov.tr konsolide KMK](https://www.mevzuat.gov.tr/MevzuatMetin/1.5.634.htm), [resmî PDF](https://www.mevzuat.gov.tr/mevzuatmetin/1.5.634.pdf) ve [7579 sayılı Kanun'un Resmî Gazete metni](https://resmigazete.gov.tr/eskiler/2026/05/20260522-1.htm) bu kez doğrudan okunabildi. Bu doğrulama yeni rehber içeriğine aittir; aşağıdaki saf hesap modülünün sürümü ve kontrol tarihi değiştirilmedi. [Yeni rehber kapsamı](kat-malikleri-arslan-kurulum-2026-12-24.md)
+
 Bu kayıt `legal-rules.js` içindeki saf önizlemeleri açıklar. Hesap; belge incelemesi, geçerli kurul kararı, kimlik/yetki doğrulaması, avukat görüşü veya resmî işlem değildir. Fonksiyonlar hiçbir kayıt değiştirmez, bildirim göndermez, projeyi kesinleştirmez ve icra/dava açmaz. Bütün önizlemeler `requiresReview: true`, `canExecute: false` döndürür. Gerçek işlem için sunucu yetkileri ve doğrulanmış delil akışı ayrıca gereklidir.
 
 ## Kaynaklar ve doğrulama sınırı

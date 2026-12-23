@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parent.parent
 ORIGIN = "http://localhost:8080"
 WIDTHS = (320, 375, 390, 430, 768, 1024, 1440)
 ADMIN_VIEWS = (
-    "overview", "units", "dues", "expenses", "annual", "finance", "bank", "tickets", "visitors",
+    "overview", "units", "dues", "expenses", "annual", "owners", "finance", "bank", "tickets", "visitors",
     "moves", "bookings", "news", "polls", "documents", "services", "settings",
     "governance", "audit", "advisory", "premium", "paperwork",
 )
@@ -33,6 +33,11 @@ ASSETS = {
     "/annual-plan.js": ("annual-plan.js", "text/javascript; charset=utf-8"),
     "/annual-plan-ui.js": ("annual-plan-ui.js", "text/javascript; charset=utf-8"),
     "/annual-plan.css": ("annual-plan.css", "text/css; charset=utf-8"),
+    "/owners-guide-data.js": ("owners-guide-data.js", "text/javascript; charset=utf-8"),
+    "/owners-guide-ui.js": ("owners-guide-ui.js", "text/javascript; charset=utf-8"),
+    "/owners-guide.css": ("owners-guide.css", "text/css; charset=utf-8"),
+    "/building-setup.js": ("building-setup.js", "text/javascript; charset=utf-8"),
+    "/building-setup.css": ("building-setup.css", "text/css; charset=utf-8"),
     "/governance.css": ("governance.css", "text/css; charset=utf-8"),
     "/advisory.js": ("advisory.js", "text/javascript; charset=utf-8"),
     "/advisory-ui.js": ("advisory-ui.js", "text/javascript; charset=utf-8"),

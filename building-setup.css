@@ -1,0 +1,47 @@
+/* New-building setup remains visually separate from the active demo records. */
+.building-setup-card, .building-setup-modal { color:#1b2433; font-size:14px; line-height:1.55; }
+.building-setup-card { padding:22px; margin:0 0 24px; background:#fff; border:1px solid #e4e7ec; border-radius:12px; }
+.building-setup-intro { display:flex; align-items:center; flex-wrap:wrap; gap:12px; }
+.building-setup-intro > div { flex:1; min-width:160px; }
+.building-setup-icon { width:40px; height:40px; flex:none; display:grid; place-items:center; color:#12306b; background:#f2f4f8; border-radius:8px; }
+.building-setup-kicker { display:block; color:#667085; font-size:12px; }
+.building-setup-card h2 { margin:3px 0 0; color:#1b2433; font-size:20px; font-weight:600; line-height:1.4; overflow-wrap:anywhere; }
+.building-setup-status { display:inline-flex; align-items:center; padding:4px 8px; border-radius:5px; color:#53647f; background:#edf1f8; font-size:12px; }
+.building-setup-card > p { margin:16px 0; color:#667085; font-size:14px; line-height:1.6; }
+.building-setup-facts { display:flex; flex-wrap:wrap; gap:9px 24px; padding:14px 0; border-top:1px solid #e4e7ec; border-bottom:1px solid #e4e7ec; color:#667085; font-size:13px; }
+.building-setup-facts span { min-width:0; overflow-wrap:anywhere; }
+.building-setup-facts b { color:#344054; font-weight:500; }
+.building-setup-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:16px; }
+.building-setup-card .btn, .building-setup-modal .btn { min-height:44px; border-radius:8px; font-size:13px; white-space:normal; }
+.building-setup-card > small { display:block; margin-top:13px; color:#667085; font-size:12px; line-height:1.6; }
+.building-setup-error { margin:14px 0; padding:12px 14px; color:#963b30; background:#fff4f1; border:1px solid #f1cdc6; border-radius:8px; font-size:13px; line-height:1.6; overflow-wrap:anywhere; }
+.building-setup-error[hidden] { display:none; }
+.building-setup-modal { width:100%; max-width:640px; }
+.building-setup-modal .modal-head h3 { font-size:20px; font-weight:600; color:#1b2433; }
+.building-setup-modal .modal-body { min-width:0; }
+.building-setup-description { margin:0 0 20px; color:#667085; font-size:14px; line-height:1.6; }
+.building-setup-modal .field { font-size:13px; font-weight:500; color:#475467; }
+.building-setup-modal .field input, .building-setup-modal .field textarea, .building-setup-modal .field select { min-height:44px; font-size:16px; color:#1b2433; border:1px solid #d0d5dd; border-radius:8px; background:#fff; }
+.building-setup-modal .field textarea { resize:vertical; }
+.building-setup-form-grid { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+.building-setup-form-grid > * { min-width:0; }
+.building-setup-help { margin:4px 0 16px; color:#667085; font-size:12px; line-height:1.6; }
+.building-setup-conflict { padding:14px; margin:16px 0; color:#805817; background:#fff9ed; border:1px solid #efdfb9; border-radius:8px; font-size:13px; line-height:1.6; overflow-wrap:anywhere; }
+.building-setup-conflict p { margin:5px 0; }
+.building-setup-conflict ul { padding-left:20px; margin:9px 0 14px; }
+.building-setup-conflict label { display:flex; gap:10px; align-items:flex-start; color:#1b2433; }
+.building-setup-conflict input[type="checkbox"] { width:18px; height:18px; flex:none; margin-top:3px; accent-color:#12306b; }
+.building-setup-modal .modal-actions { flex-wrap:wrap; }
+.building-setup-card :focus-visible, .building-setup-modal :focus-visible { outline:2px solid #12306b; outline-offset:3px; }
+@media(max-width:600px) {
+  .building-setup-card { padding:18px; }
+  .building-setup-intro > div { min-width:120px; }
+  .building-setup-card h2 { font-size:19px; }
+  .building-setup-status { margin-left:52px; }
+  .building-setup-facts { flex-direction:column; gap:7px; }
+  .building-setup-actions .btn { width:100%; justify-content:center; }
+  .building-setup-modal .modal-body { padding:20px; }
+  .building-setup-form-grid { grid-template-columns:1fr; gap:0; }
+  .building-setup-modal .modal-actions { padding:16px 20px; }
+  .building-setup-modal .modal-actions .primary { flex:1; }
+}

@@ -4,6 +4,8 @@ PIST Yönetir; yönetici, danışman, avukat, denetçi, site sakini ve saha ekib
 
 **24 Aralık 2026 — ilk sürüm:** Ana akış **aidat takibi, masraf takibi, yıllık iş planı ve talepler** olarak düzenlendi. Sayaç okuma ilk sürümden çıkarıldı. Pro ve diğer demo modülleri ikincil menülerdedir. [İlk sürüm kapsamı, uygulama ve sonraki Codex işleri](docs/ilk-surum-kapsami-2026-12-24.md)
 
+**Kat malikleri ve kurallar:** Kaynaklı yönetim rehberi ana menüye eklendi. Toplantı, yönetici seçimi ve bina kuralları mevcut Pro evrak akışına açılır. Kullanıcının verdiği **Arslan Apartmanı** adıyla ayrı bir kurulum taslağı tutulur; bu taslak aktif bina kapsamını veya Çınar Park örnek kayıtlarını değiştirmez. [Rehber, kurulum ve kaynak kontrolü](docs/kat-malikleri-arslan-kurulum-2026-12-24.md)
+
 10 Aralık 2026 Premium geliştirme dilimi: **PLUS / Yönetir Premium 250 TL**, atanmış danışman, ödeme takibi, bildirim koordinasyonu, avukata dosya aktarımı, hukuk takibi ve aylık mali kontrol haklarını içerir. **Temel 100 TL** gerekli kayıt/denetçi erişimini korur; **Kurumsal** özel kapsam olarak sürer. Fiyatlar bağımsız bölüm başına aylıktır; KDV niteliği ve oranı belirtilmeden teklif incelemeye hazır hale gelmez. [Premium 250 uygulama teslimi](docs/premium-250-ilk-dilim.md)
 
 **Pro evrak ve defter asistanı:** `2026-12-10.2` kapsam sürümü, fiyatı değiştirmeden Premium/Kurumsal paketlere rehberli evrak hazırlığını ekler. Toplantı, yönetici seçimi ve kullanım kuralları için A4 çağrı/gündem, teslim çizelgesi, hazirun ve ayrı karar/karşıoy-imza alanları hazırlanır. Mevcut toplantıdan başlanabilir. Gerçek toplantı sonucu, imzalı nüsha referansı ve karar defteri referansı ayrı manuel adımlardır. Bu dilimde kontrollü şablonlar çalışır; canlı AI, yönetim planı OCR ve imzalı dosya yükleme henüz bağlı değildir. [Ürün akışı ve sonraki Codex görevleri](docs/pro-evrak-asistani.md) · [Mevzuat ve defter kuralları](docs/evrak-defter-hukuk-notlari.md)
@@ -81,6 +83,7 @@ python tests/storage-smoke.py
 python tests/premium-smoke.py
 python tests/document-smoke.py
 python tests/first-release-smoke.py
+python tests/owners-guide-smoke.py
 ```
 
 Mevcut Chromium uyumlu tarayıcıyı kullanmak için `--chromium-executable` ile çalıştırılabilir dosyanın yolunu verin. Ekran görüntüleri için `--artifacts` ile bir klasör seçin.
@@ -88,6 +91,8 @@ Mevcut Chromium uyumlu tarayıcıyı kullanmak için `--chromium-executable` ile
 Testler kayıt–belge–bulgu zincirini, rol/kapsam davranışını, kuruş doğruluğunu, CSV toplamını, Premium/Kurumsal dosya onaylarını, paket düşüşünde geçmişin korunmasını, vergi belirsizliğini, tarih kurallarını, mobil form taslağını, tarayıcı saklama hatalarını ve iki sekme çakışmasını kapsar. Demo rol/paket kontrolleri gerçek sunucu yetkilendirmesi değildir.
 
 Evrak testleri taslak → ayrı gerçek karar teyidi → imzalı nüsha → defter akışını, baskının durumu değiştirmemesini, yeni revizyonda eski kanıtların taşınmamasını, geçmiş nüsha çıktısını, HTML kaçışını, paket/rol sınırlarını ve tarayıcı saklama hatalarını kapsar.
+
+Kat malikleri rehberi testleri resmî kaynakları, üç evrak hazırlama bağlantısını, rol ve paket sınırlarını, Arslan kurulum taslağının kalıcılığını ve diğer binanın kayıtlarının korunmasını kontrol eder. Kurulum alanlarının başlangıçta yalnız verilen bina adıyla açılması, sekme çakışmaları ve saklama hataları ayrıca birim testleriyle doğrulanır.
 
 [10 Aralık geliştirme teslimi ve ekran görüntüleri](docs/gelistirme-2026-12-10.md)
 
