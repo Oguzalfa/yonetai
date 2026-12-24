@@ -191,6 +191,7 @@ function menu(){
     sheet.querySelector('p').hidden=!!sheet.querySelector('section:not([hidden])');
   };
   sheet.showModal();
+  if(matchMedia('(min-width: 851px)').matches)sheet.querySelector('input').focus();
 }
 
 const noticeList=rows=>list(rows,r=>`<small>${day(r.created)}</small><p>${h(r.body)}</p>`);
@@ -228,15 +229,51 @@ function content(){
   return ({members,expenses:expensesPage,annual:annualController.page,governance:governancePage,audit:governancePage,decisions:decisionVotingController.page,paperwork:documentController.page,advisory:advisoryController.page,rules:buildingRulesController.page,arrears:arrearsController.page})[state.page]();
 }
 
+function adaptWorkspace(scroll){
+  const side=document.querySelector('.p-side');
+  side.scrollTop=scroll;
+  const selected=side.querySelector('.chosen');
+  if(selected){
+    selected.setAttribute('aria-current','page');
+    if(side.clientHeight&&(selected.offsetTop<scroll||selected.offsetTop+selected.offsetHeight>scroll+side.clientHeight))
+      side.scrollTop=selected.offsetTop-side.clientHeight/2;
+  }
+  const table=document.querySelector('.svc-package-table table');
+  if(table){
+    const names=[...table.tHead.rows[0].cells].map(c=>c.firstChild.textContent);
+    for(const row of table.tBodies[0].rows)for(const cell of row.querySelectorAll('td'))cell.dataset.plan=names[cell.cellIndex];
+  }
+  const page=document.querySelector('main.page');
+  const editor=page.querySelector(':scope > .p-card:first-child > form:is([data-api=invite],[data-api=charge],[data-api=notice],[data-api=request])');
+  if(!editor||!page.querySelector(':scope > .p-card:nth-child(2)'))return;
+  page.classList.add('has-editor');
+  const heading=editor.previousElementSibling;
+  const trigger=document.createElement('button');
+  trigger.className='editor-toggle';
+  trigger.type='button';
+  trigger.setAttribute('aria-expanded',String(!page.querySelector('.p-item')));
+  editor.id='record-editor';
+  trigger.setAttribute('aria-controls',editor.id);
+  trigger.innerHTML=icon('plus',18)+h(heading.textContent);
+  trigger.onclick=()=>trigger.setAttribute('aria-expanded',String(trigger.getAttribute('aria-expanded')!=='true'));
+  editor.before(trigger);
+}
+document.addEventListener('keydown',event=>{
+  if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='k'&&!document.querySelector('dialog[open],.modal-backdrop')){
+    event.preventDefault();menu();
+  }
+});
 function render(){
+  const sideScroll=document.querySelector('.p-side')?.scrollTop||0;
   state.units=currentUnits();
   const main=content();
   const active=dock.some(d=>d[0]===state.page);
   app.innerHTML=`<div class="p-shell app-role-${user.role}"><aside class="p-side">${logo}${links()}</aside>
     <div class="p-body"><header class="p-head"><button data-go="home" class="h-brand"><i>${icon(state.page==='home'?'building':'arrow',20)}</i><span>${h(user.site)}<small>${state.page==='home'?'Yönetir':h(pages[state.page][0])}</small></span></button>
-    <div><button class="h-bell" data-go="alerts" aria-label="Bildirimler">${icon('bell',21)}</button><button class="h-person" data-go="account" aria-label="Hesabım">${h(initials)}</button></div></header>
+    <div><button class="desktop-search" data-search-menu aria-label="İşlem ara">${icon('search',18)} İşlem ara <kbd>${/Mac/.test(navigator.platform)?'⌘ K':'Ctrl K'}</kbd></button><button class="h-bell" data-go="alerts" aria-label="Bildirimler">${icon('bell',21)}</button><button class="h-person" data-go="account" aria-label="Hesabım">${h(initials)}</button></div></header>
     <main class="page page-${state.page}">${main}</main></div><nav class="p-foot" aria-label="Ana menü">${dock.map(d=>compact(...d)).join('')}<button class="${active?'':'chosen'}" data-open-menu>${icon('grid',20)}<span>Menü</span></button></nav>${modalHTML()}</div>`;
 
+  adaptWorkspace(sideScroll);
   updateBadge();
   const publish=document.querySelector('#form-voting-publish');
   if(publish)publish.insertAdjacentHTML('afterbegin','<label class="field">Kapanış günü · İsteğe bağlı<input type="date" data-ballot-end></label><p>Türkiye saatiyle 09.00’da oy alımı durur. Tarihi boş bırakırsanız oylamayı siz kapatırsınız. Yayımladığınızda uygun malik ve belgeli vekil hesaplarına bildirim gider.</p>');
@@ -290,7 +327,7 @@ document.addEventListener('submit',async e=>{
   handlers[f.id.split('-')[1]]?.submit(f.id,v);
 });
 document.addEventListener('click',async e=>{
-  if(e.target.closest('[data-open-menu]'))return menu();
+  if(e.target.closest('[data-open-menu],[data-search-menu]'))return menu();
   const b=e.target.closest('[data-go],[data-action],[data-op]');
   if(!b)return;
   const {go:to,action:a,id,op:cmd}=b.dataset;
@@ -299,7 +336,10 @@ document.addEventListener('click',async e=>{
     go(to);
     const fast=b.dataset.fast;
     if(admin&&['govExpense','govScan'].includes(fast))governanceAction(fast);
-    if(['request','notice','invite'].includes(fast))document.querySelector('.p-form input,.p-form textarea')?.focus();
+    if(['request','notice','invite'].includes(fast)){
+      document.querySelector('.editor-toggle')?.setAttribute('aria-expanded','true');
+      document.querySelector('.p-form input,.p-form textarea')?.focus();
+    }
     return;
   }
   if(cmd){
