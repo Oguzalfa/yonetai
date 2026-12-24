@@ -2,9 +2,10 @@
   "dependencies": {
     "@tesseract.js-data/tur": "1.0.0",
     "pdfjs-dist": "4.10.38",
+    "pg": "8.23.1",
     "tesseract.js": "6.0.1"
   },
   "scripts": {
-    "build": "node scripts/build.mjs"
+    "build": "node scripts/live.mjs"
   }
 }

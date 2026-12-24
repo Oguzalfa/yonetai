@@ -1,0 +1,17 @@
+CREATE TABLE buildings(id text primary key,name text not null,active boolean not null);
+INSERT INTO buildings VALUES ('arslan','Arslan Apartmanı',true);
+CREATE TABLE people(id uuid primary key default gen_random_uuid(),building text not null references buildings,role text not null check(role in ('admin','resident')),name text not null,phone text unique,unit text,secret text,invite text unique,deadline timestamptz,active boolean default true,created timestamptz default now(),check(role='admin' or unit is not null));
+CREATE UNIQUE INDEX first_manager ON people(building) WHERE role='admin';
+CREATE TABLE sessions(token text primary key,person uuid references people on delete cascade,expires timestamptz not null);
+CREATE TABLE attempts(k text primary key,n int not null,until_at timestamptz not null);
+CREATE TABLE modules(building text references buildings,k text not null,v text not null,revision integer not null,primary key(building,k));
+CREATE TABLE charges(id uuid primary key default gen_random_uuid(),building text references buildings,unit text not null,period text not null,cents bigint not null check(cents>0),due date not null,paid timestamptz,unique(building,unit,period));
+CREATE TABLE requests(id uuid primary key default gen_random_uuid(),person uuid references people,body text not null,reply text,status text default 'Yeni',created timestamptz default now());
+CREATE TABLE notices(id uuid primary key default gen_random_uuid(),building text references buildings,body text not null,created timestamptz default now());
+CREATE TABLE attachments(id uuid primary key,building text references buildings,filename text not null,mime text not null,content bytea not null);
+CREATE TABLE activity(id bigint generated always as identity primary key,person uuid references people,action text not null,at_time timestamptz default now());
+GRANT USAGE ON SCHEMA public TO yonetir_app;
+GRANT SELECT ON buildings TO yonetir_app;
+GRANT SELECT,INSERT,UPDATE ON people,charges,requests,notices,modules TO yonetir_app;
+GRANT SELECT,INSERT,UPDATE,DELETE ON sessions,attempts,attachments TO yonetir_app;
+GRANT INSERT ON activity TO yonetir_app;

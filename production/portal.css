@@ -1,0 +1,59 @@
+body{background:#f4f6fa;color:#102954;margin:0}
+.p-shell,.p-entry,dialog,.p-loading{font:14px/1.55 Manrope,system-ui,sans-serif;color:#112d57;overflow-wrap:anywhere}
+.p-shell *,.p-entry *{box-sizing:border-box;min-width:0}
+.p-loading{text-align:center;padding:20vh 0}
+.p-logo{width:178px;height:auto;filter:brightness(0) invert(1);display:block}
+.p-entry{display:grid;place-items:center;min-height:100dvh;padding:28px 14px;background:linear-gradient(150deg,#e7eef7,#fafbfe)}
+.p-entry section{background:white;overflow:hidden;box-shadow:0 22px 75px #17365e19;border-radius:26px;width:min(100%,870px);display:grid;grid-template-columns:44% 1fr}
+.p-photo,.p-welcome{background:linear-gradient(180deg,#0b264ba8,#10295222 50%,#091e44ed),url(/assets/yonetir-residence.webp) center/cover;color:white;display:flex;flex-direction:column;justify-content:space-between;padding:30px}
+.p-photo strong{font-size:25px;letter-spacing:-.8px}
+.p-entry .p-form{padding:46px;gap:17px}
+.p-form{display:grid;gap:13px}
+.p-form label{font-size:13px;font-weight:700;display:grid;gap:6px}
+.p-form input,.p-form textarea,.p-form select,dialog textarea{border:1px solid #ccd9e9;border-radius:12px;padding:12px;background:#f8fafd;color:#112955;width:100%;font:inherit;font-size:16px;font-weight:500;min-height:48px}
+.p-form textarea,dialog textarea{min-height:100px}
+.p-form [role=alert]{color:#a63232}
+.p-form [role=alert]:empty{display:none}
+.p-form h1,.p-welcome h1{font-size:28px;letter-spacing:-1px;margin:0;color:inherit}
+.p-form small,.p-item small,.p-stats small{color:#526784;font-size:13px}
+.p-btn,.p-tools button,.p-head button,.p-side button,.p-foot button,.p-stats button{display:inline-flex;gap:9px;align-items:center;justify-content:center;font:inherit;font-weight:700;cursor:pointer;color:#12306b;background:#eef3fd;min-height:45px;border:0;border-radius:12px;padding:10px 14px}
+.p-btn.primary{color:white;background:#12306b}
+.p-btn:disabled{opacity:.5}
+.p-tools button:hover,.p-btn:hover{filter:brightness(.95)}
+.p-shell{display:grid;grid-template-columns:242px minmax(0,1fr);min-height:100vh}
+.p-side{position:sticky;top:0;height:100dvh;overflow:auto;background:#10284a;padding:26px 15px}
+.p-side .p-logo{margin:0 10px 24px}
+.p-side b{display:block;color:white;padding:10px;margin:0 0 12px}
+.p-side button{width:100%;justify-content:flex-start;color:#dae7fb;background:transparent}
+.p-side button:hover{background:#ffffff12}
+.p-side .chosen{background:white;color:#133467}
+.p-head{background:white;display:flex;align-items:center;justify-content:space-between;padding:12px 4%;border-bottom:1px solid #dae4ee}
+.p-head button{background:transparent;padding:8px}
+.p-body main.page{margin:auto;padding:28px 4% 115px;width:100%;max-width:1300px}
+.p-welcome{border-radius:20px;padding:28px;min-height:210px;background:linear-gradient(95deg,#102c58 5%,#102c58bb 50%,#102c5833),url(/assets/yonetir-residence.webp) center 55%/cover}
+.p-tools{display:flex;gap:8px;flex-wrap:wrap}
+.p-welcome .p-tools{margin-top:12px}
+.p-welcome .p-tools button{color:white;background:#163967dd;border:1px solid #ffffff66}
+.p-card,.p-stats button{background:white;border:1px solid #e0e7f1;border-radius:19px;box-shadow:0 4px 16px #17345006;padding:22px;margin-bottom:16px}
+.p-card h2{font-size:19px;margin:0 0 14px;letter-spacing:-.5px}
+.p-stats{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:16px 0 0}
+.p-stats button{flex-direction:column;align-items:start;font-size:clamp(18px,2vw,26px);letter-spacing:-.5px}
+.p-item{padding:16px 0;border-top:1px solid #e1e8f0}
+.p-item small{display:block}
+.p-item .p-btn{margin:8px 5px 0 0}
+.p-item p{white-space:pre-line}
+.p-foot{display:none}
+dialog{padding:24px;border:0;border-radius:18px;max-width:min(440px,92vw);box-shadow:0 10px 60px #10244822}
+dialog::backdrop{background:#0c203c99}
+dialog button{margin:12px 8px 0 0}
+@media(max-width:850px){
+.p-shell{display:block}.p-side{display:none}.p-head{padding:8px 10px;font-size:13px}.p-head button{gap:5px}
+.p-body main.page{padding:16px 14px 128px}.p-welcome,.p-card{padding:17px}
+.p-tools button{font-size:13px;padding:9px;gap:6px}
+.p-stats button{padding:14px}
+.p-foot{display:grid;grid-template-columns:repeat(5,1fr);position:fixed;bottom:0;left:0;right:0;background:white;z-index:30;box-shadow:0 -4px 18px #10254c0e;padding:6px 3px calc(6px + env(safe-area-inset-bottom))}
+.p-foot button{flex-direction:column;font-size:11px;line-height:1.15;gap:5px;padding:6px 2px;background:white}
+.p-foot .chosen{background:#eaf2ff}
+}
+@media(max-width:650px){.p-entry section{display:block;max-width:430px}.p-photo{padding:22px;min-height:153px}.p-photo strong{font-size:21px}.p-entry .p-form{padding:24px;gap:14px}.p-photo .p-logo{width:150px}.p-welcome h1{font-size:24px}}
+@media print{.p-head,.p-side,.p-foot{display:none!important}.p-shell{display:block}.p-body main.page{padding:0}}
