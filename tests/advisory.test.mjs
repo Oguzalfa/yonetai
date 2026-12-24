@@ -389,3 +389,196 @@ test('actor audit history records every approval, manual reference and payment w
   assert.equal(current(store).history.at(-1).version, current(store).version);
   assert.equal(A.validateStore(store), true);
 });
+
+const intakeSource = (overrides = {}) => ({
+  topic: 'debt', title: 'B-21 kalan anapara kontrolü', unit: 'B-21', amountCents: 123456,
+  sourceSummary: 'Kalan anapara: 1.234,56 TL\nGecikme tazminatı önizlemesi: 85,20 TL\nHukuki inceleme bekliyor.',
+  sourceId: 'arrears:demo-b21', sourceVersion: 2, sourceKind: 'arrears', ...overrides,
+});
+const intakeCommand = (overrides = {}) => ({
+  type: 'case.create', topic: 'debt', title: 'İncelenecek dosya', unit: 'B-21', amount: '1234,56', ...overrides,
+});
+
+test('intake source snapshots are detached, optional and preserved without granting legal approval', () => {
+  const seed = frozen(A.createSeed());
+  const source = intakeSource();
+  const expected = structuredClone(source);
+  const result = A.apply(seed, ADMIN, intakeCommand({ sourceSnapshot: source }));
+  const added = result.cases.at(-1);
+  assert.deepEqual(added.sourceSnapshot, expected);
+  assert.equal(added.principalCents, 123456, 'only the submitted principal becomes the case amount');
+  assert.equal(added.stage, 'intake');
+  assert.equal(added.reviewedAt, null);
+  assert.equal(added.legalScopeApproved, false);
+  assert.deepEqual(added.externalRecords, []);
+  source.sourceSummary = 'Changed upstream';
+  assert.deepEqual(added.sourceSnapshot, expected);
+  const later = A.apply(result, ADVISOR, { type: 'case.note', caseId: added.id, message: 'Kaynak dayanakları incelenecek.' });
+  assert.deepEqual(later.cases.at(-1).sourceSnapshot, expected);
+  assert.equal(A.validateStore(JSON.parse(JSON.stringify(later))), true);
+  assert.equal(A.validateStore(seed), true, 'legacy records need no snapshot migration');
+  const plain = A.apply(seed, ADMIN, intakeCommand());
+  assert.equal(Object.hasOwn(plain.cases.at(-1), 'sourceSnapshot'), false);
+  assert.equal(seed.revision, 0);
+});
+
+test('source bounds, identity, version and principal types fail before saving or mutating records', () => {
+  const seed = frozen(A.createSeed());
+  const invalid = [
+    null, [], intakeSource({ sourceId: ' ' }), intakeSource({ sourceId: 'a'.repeat(181) }),
+    intakeSource({ sourceId: 'arrears:<script>' }), intakeSource({ sourceVersion: 0 }),
+    intakeSource({ sourceVersion: Number.MAX_SAFE_INTEGER + 1 }), intakeSource({ sourceVersion: {} }),
+    intakeSource({ sourceVersion: 'v 1' }), intakeSource({ sourceVersion: 'v'.repeat(61) }),
+    intakeSource({ sourceKind: 'arrears\" onclick=' }), intakeSource({ sourceSummary: '' }),
+    intakeSource({ sourceSummary: 'x'.repeat(6001) }), intakeSource({ sourceSummary: 'Bad\u0000data' }),
+    intakeSource({ title: 'x'.repeat(201) }), intakeSource({ unit: 'x'.repeat(61) }),
+    intakeSource({ amountCents: -1 }), intakeSource({ amountCents: 1.25 }), intakeSource({ amountCents: '100' }),
+    intakeSource({ amountCents: Number.MAX_SAFE_INTEGER + 1 }), intakeSource({ topic: 'unknown' }),
+    intakeSource({ legalScopeApproved: true }), intakeSource({ topic: 'management', amountCents: 100 }),
+  ];
+  for (const source of invalid) {
+    assert.throws(() => A.prepareDraft(source));
+    assert.throws(() => A.apply(seed, ADMIN, intakeCommand({ sourceSnapshot: source })));
+  }
+  const saved = A.apply(seed, ADMIN, intakeCommand({ sourceSnapshot: intakeSource() }));
+  saved.cases.at(-1).sourceSnapshot.sourceVersion = 0;
+  const before = structuredClone(saved);
+  assert.throws(() => A.validateStore(saved), /sürümü/);
+  assert.deepEqual(saved, before);
+  assert.equal(seed.revision, 0);
+  const managementSource = intakeSource({ topic: 'management', unit: '', amountCents: 0, sourceVersion: 'rules-v1' });
+  assert.equal(A.prepareDraft(managementSource).sourceVersion, 'rules-v1');
+  assert.equal(A.prepareDraft(intakeSource({ amountCents: undefined })).amountCents, undefined);
+  assert.throws(() => A.apply(seed, LAWYER, intakeCommand({ sourceSnapshot: intakeSource() })), /demo rolü/);
+  assert.throws(() => A.apply(seed, { ...ADMIN, planCode: 'TEMEL' }, intakeCommand({ sourceSnapshot: intakeSource() })), /hizmet hakkı/);
+});
+
+function intakeHarness(role = 'admin', planCode = 'PLUS') {
+  const state = { role, page: 'advisory', modal: null };
+  const plan = { planCode, planVersion: PLANS.CURRENT_VERSION };
+  const records = new Map();
+  const toasts = [];
+  let writes = 0;
+  const storage = {
+    fail: false,
+    getItem: (key) => records.has(key) ? records.get(key) : null,
+    setItem: (key, value) => {
+      if (storage.fail) throw Object.assign(new Error('quota'), { name: 'QuotaExceededError' });
+      writes++; records.set(key, value);
+    },
+  };
+  const helpers = {
+    esc: (value) => String(value).replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]),
+    icon: () => '', dateTR: (value) => value, title: () => '',
+  };
+  const window = { YonetirAdvisory: A, YonetirPlans: PLANS, addEventListener: () => {} };
+  const context = vm.createContext({ window, localStorage: storage, document: { querySelector: () => null } });
+  vm.runInContext(readFileSync(new URL('../advisory-ui.js', import.meta.url), 'utf8'), context);
+  vm.runInContext(readFileSync(new URL('../advisory-controller.js', import.meta.url), 'utf8'), context);
+  const controller = window.YonetirAdvisoryController.create({
+    state: () => state, plan: () => plan, actor: () => 'Demo kullanıcı', helpers,
+    render: () => {}, go: (page) => { state.page = page; state.modal = null; },
+    openModal: (type, extra) => { state.modal = { type, ...extra }; }, toast: (message) => toasts.push(message),
+  });
+  return { controller, state, plan, storage, toasts, get writes() { return writes; },
+    saved: () => JSON.parse(records.get('yonetir-advisory-v1')) };
+}
+
+test('the bridge previews escaped source text and exact principal without any storage write', () => {
+  const harness = intakeHarness();
+  const source = intakeSource({ title: 'Kaynak <img src=x>', sourceSummary: '</p><script>alert(1)</script>\nİkinci satır' });
+  assert.equal(harness.controller.startDraft(source), true);
+  assert.equal(harness.writes, 0);
+  assert.equal(harness.state.modal.type, 'svc:newcase');
+  source.title = 'Upstream changed';
+  const html = harness.controller.modal('newcase');
+  assert.match(html, /value="1234,56"/);
+  assert.match(html, /Kalan anapara/);
+  assert.match(html, /&lt;img src=x&gt;/);
+  assert.match(html, /&lt;script&gt;alert\(1\)&lt;\/script&gt;/);
+  assert.match(html, /<br>İkinci satır/);
+  assert.match(html, /data-svc-source-summary/);
+  assert.doesNotMatch(html, /<script>|<img|name="sourceSnapshot"|name="sourceSummary"|Upstream changed/);
+  assert.equal(harness.writes, 0);
+  harness.controller.submit('form-svc-newcase', intakeCommand({ title: 'Düzeltilmiş başlık', amount: '1200,00', sourceSnapshot: intakeSource({ sourceId: 'forged' }) }));
+  assert.equal(harness.writes, 1);
+  const saved = harness.saved().cases.at(-1);
+  assert.equal(saved.title, 'Düzeltilmiş başlık');
+  assert.equal(saved.principalCents, 120000);
+  assert.equal(saved.sourceSnapshot.amountCents, 123456, 'the original source is independent of edited case fields');
+  assert.equal(saved.sourceSnapshot.sourceId, 'arrears:demo-b21', 'form fields cannot replace the source');
+  assert.equal(saved.sourceSnapshot.title, 'Kaynak <img src=x>');
+  assert.equal(harness.state.modal, null);
+  assert.match(harness.controller.page(), /&lt;script&gt;alert\(1\)&lt;\/script&gt;/);
+});
+
+test('cancelling or opening an ordinary intake clears the source and cannot save a cancelled form', () => {
+  const harness = intakeHarness();
+  harness.controller.startDraft(intakeSource());
+  harness.state.modal = null;
+  harness.controller.refreshIfStale();
+  assert.equal(harness.writes, 0);
+  harness.controller.submit('form-svc-newcase', intakeCommand());
+  assert.equal(harness.writes, 0);
+  harness.controller.action('svcNewCase');
+  assert.equal(harness.state.modal.prefill, undefined);
+  assert.doesNotMatch(harness.controller.modal('newcase'), /data-svc-source-summary|value="1234,56"/);
+  harness.controller.submit('form-svc-newcase', intakeCommand({ sourceSnapshot: intakeSource() }));
+  assert.equal(harness.writes, 1);
+  assert.equal(Object.hasOwn(harness.saved().cases.at(-1), 'sourceSnapshot'), false);
+  harness.controller.startDraft(intakeSource());
+  harness.controller.action('svcNewCase');
+  assert.equal(harness.state.modal.prefill, undefined);
+});
+
+test('draft creation and submission retain role, plan and storage-failure gates', () => {
+  for (const role of ['lawyer', 'resident', 'auditor', 'field']) {
+    const harness = intakeHarness(role);
+    assert.equal(harness.controller.startDraft(intakeSource()), false);
+    assert.equal(harness.state.modal, null);
+    assert.equal(harness.controller.modal('newcase'), '');
+    assert.equal(harness.writes, 0);
+  }
+  for (const planCode of ['TEMEL', 'UNKNOWN']) {
+    const harness = intakeHarness('admin', planCode);
+    assert.equal(harness.controller.startDraft(intakeSource()), false);
+    assert.equal(harness.state.modal, null);
+    assert.equal(harness.writes, 0);
+  }
+  const harness = intakeHarness('advisor');
+  assert.equal(harness.controller.startDraft(intakeSource({ sourceVersion: 0 })), false);
+  assert.equal(harness.state.modal, null);
+  harness.controller.startDraft(intakeSource());
+  harness.plan.planCode = 'TEMEL';
+  harness.controller.submit('form-svc-newcase', intakeCommand());
+  assert.equal(harness.writes, 0);
+  assert.equal(harness.state.modal.type, 'svc:newcase');
+  harness.plan.planCode = 'PLUS';
+  harness.state.role = 'lawyer';
+  harness.controller.submit('form-svc-newcase', intakeCommand());
+  assert.equal(harness.writes, 0);
+  harness.state.role = 'advisor';
+  harness.storage.fail = true;
+  harness.controller.submit('form-svc-newcase', intakeCommand());
+  assert.equal(harness.writes, 0);
+  assert.equal(harness.state.modal.prefill.sourceId, 'arrears:demo-b21');
+  harness.storage.fail = false;
+  harness.controller.submit('form-svc-newcase', intakeCommand());
+  assert.equal(harness.writes, 1);
+  assert.equal(harness.saved().cases.at(-1).sourceSnapshot.sourceId, 'arrears:demo-b21');
+});
+
+test('rule handoff preselects management, leaves principal empty and retains its source snapshot', () => {
+  const harness = intakeHarness('advisor');
+  const source = intakeSource({ topic: 'management', title: 'Kural bildirimi: ortak alan', unit: 'B-08', amountCents: undefined, sourceId: 'building-rule-incident:demo-1', sourceKind: 'building_rule', sourceVersion: 1 });
+  assert.equal(harness.controller.startDraft(source), true);
+  const html = harness.controller.modal('newcase');
+  assert.match(html, /value="management" selected/);
+  assert.match(html, /name="amount" value=""/);
+  assert.equal(harness.writes, 0);
+  harness.controller.submit('form-svc-newcase', { topic: 'management', title: source.title, unit: source.unit, amount: '' });
+  const saved = harness.saved().cases.at(-1);
+  assert.equal(saved.principalCents, 0);
+  assert.equal(saved.sourceSnapshot.sourceId, source.sourceId);
+  assert.equal(saved.legalScopeApproved, false);
+});

@@ -23,7 +23,23 @@
     }
     function modal(kind,id){
       if(!store||!roles.includes(host.state().role))return '';
-      try{return ui.modal(kind,store,context(),id);}catch(problem){host.toast(problem.message);return '';}
+      try{
+        var active=host.state().modal;
+        var prepared=kind==='newcase'&&active&&active.type==='svc:newcase'?active.prefill:undefined;
+        return ui.modal(kind,store,context(),id,prepared);
+      }catch(problem){host.toast(problem.message);return '';}
+    }
+    function startDraft(source){
+      if(!['admin','advisor'].includes(host.state().role)){host.toast('Dosya taslağını yalnız yönetici veya danışman açabilir.');return false;}
+      if(stale&&!host.state().modal)store=read();
+      if(!store||error){host.toast('Önce danışmanlık kayıt deposunu kontrol edin.');return false;}
+      try{
+        var ctx=context();
+        if(!root.YonetirPlans.hasFeature(ctx.planCode,'advisory.case_management',ctx.planVersion)){host.toast('Bu işlem için Premium danışmanlık kapsamı gerekir. Önceki dosyalar incelemeye açıktır.');return false;}
+        var prepared=Object.freeze(domain.prepareDraft(source));
+        host.openModal('svc:newcase',{prefill:prepared});
+        return true;
+      }catch(problem){host.toast(problem.message);return false;}
     }
     function action(name,id){
       if(!roles.includes(host.state().role))return;
@@ -57,6 +73,13 @@
         if(stale||raw!==loadedRaw){stale=true;throw new Error('Dosya kayıtları değişti. Formu kapatıp yeniden açın.');}
         if(raw!==null)domain.validateStore(JSON.parse(raw));
         var command=Object.assign({},values,{type:type});
+        if(type==='case.create'){
+          var active=host.state().modal;
+          if(!active||active.type!=='svc:newcase')throw new Error('Dosya oluşturma formunu yeniden açın.');
+          // Source metadata comes from the active modal, not editable or forged form fields.
+          delete command.sourceSnapshot;
+          if(active.prefill!==undefined)command.sourceSnapshot=domain.prepareDraft(active.prefill);
+        }
         if(type==='case.legal_request')command.approveLegalScope=values.approveLegalScope==='true';
         if(type==='case.note'&&typeof command.nextAction==='string'&&!command.nextAction.trim())delete command.nextAction;
         var next=domain.apply(store,context(),command);
@@ -90,7 +113,7 @@
       if(host.state().modal?.type.startsWith('svc:')){stale=true;return;}
       store=read();if(host.state().page==='advisory')host.render();
     });
-    return {page:page,modal:modal,action:action,submit:submit,refreshIfStale:refreshIfStale,search:search};
+    return {page:page,modal:modal,action:action,submit:submit,refreshIfStale:refreshIfStale,search:search,startDraft:startDraft};
   }
   root.YonetirAdvisoryController={create:create};
 })(window);

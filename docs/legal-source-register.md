@@ -73,3 +73,21 @@ Ortak sonuç: `{status, code, message, dueOn, requiresReview, canExecute, ruleId
 `node --test tests/legal-rules.test.mjs`
 
 Testler: kesin yürürlük günü, tarih taşması ve artık yıl, ay sonu, sessizlikten kesinleşmeme, onay delili, YDO kaynak/yıl/kuruş sınırı, 4/5–2/3 ayrımı, önerinin aktif olmaması, UETS hafta sonu/okunma ayrımı, 6 ay/1 yıl başlangıç farkı ve UMD/CommonJS eşliği. Testlerin çalışması canlı hukuki entegrasyon veya belge geçerliliği kanıtı değildir.
+
+
+## 24 Aralık 2026 — aidat gecikmesi ve bina kuralları kontrolü
+
+Bu ek, yeni `arrears-workflows.js` ve `building-rules.js` dilimini kapsar; eski bütün hukuk politikalarının yeniden onaylandığı anlamına gelmez.
+
+| Kaynak | Kontrol edilen hüküm | Ürün karşılığı |
+|---|---|---|
+| [KMK 634](https://www.mevzuat.gov.tr/MevzuatMetin/1.5.634.htm) | m.20, m.18/19/28/35/36; güncel m.37 ve m.70 ayrımı | Aylık %5 gecikme tazminatı; bina dayanağı ve sürüm kaydı; tek oy eşiği uygulanmaz. |
+| [5711 RG 28.11.2007 / 26714](https://www.resmigazete.gov.tr/eskiler/2007/11/20071128-1.htm) | m.9, m.25 | %5 kaynak politikasının destek başlangıcı 28.11.2007. |
+| [TBK 6098](https://www.mevzuat.gov.tr/MevzuatMetin/1.5.6098.pdf) | m.100–102, m.117, m.121 | Kısmi ödemenin anaparaya ayrılan kısmı açık; başlangıç ve ihtar şekli otomatik varsayılmaz. |
+| [3095](https://www.mevzuat.gov.tr/MevzuatMetin/1.5.3095.pdf) | 7589/10 sonrası m.1; m.3 | 31.07.2026 sonrası eski sabit %24 kullanılmaz. Genel kanuni faiz ayrı, bu dilimde hesaplanmıyor. |
+| [7201](https://www.mevzuat.gov.tr/MevzuatMetin/1.3.7201.pdf) | m.1, m.7/a | Uygulama görünürlüğü resmî tebligat olarak kaydedilmez. |
+| [KVKK 2026/348, RG 31.03.2026 / 33210](https://www.resmigazete.gov.tr/eskiler/2026/03/20260331-7.pdf) | PDF son iki sayfa, borç listelerinin ortak alanda ifşası | Yalnız ilgili kullanıcıların eriştiği borç/bildirim kanalları. |
+
+KMK m.20 günlük hesap için açık `/30` böleni içermez. `simple_daily_30`, başlangıç dahil/kesim hariç aralık ve tek son yuvarlama, **açık önizleme varsayımlarıdır**. Hesap çıktısı inceleme gerektirir; gerçek borç kaydı oluşturmaz. Başlangıç için resmî UYAP indeksindeki 26.02.2018 ve 28.05.2012 karar özetleri incelenmiş; doğrudan tam karar sayfası okunamadığından otomatik içtihat kuralı oluşturulmamıştır.
+
+Ayrıntılar: [Aidat gecikmesi, ihtar ve kurallar teknik teslimi](aidat-gecikme-ihtar-kurallar-2026-12-24.md).

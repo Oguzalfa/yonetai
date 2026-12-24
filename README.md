@@ -14,6 +14,8 @@ PIST Yönetir; yönetici, danışman, avukat, denetçi, site sakini ve saha ekib
 
 **Pro evrak ve defter asistanı:** `2026-12-10.2` kapsam sürümü, fiyatı değiştirmeden Premium/Kurumsal paketlere rehberli evrak hazırlığını ekler. Toplantı, yönetici seçimi ve kullanım kuralları için A4 çağrı/gündem, teslim çizelgesi, hazirun ve ayrı karar/karşıoy-imza alanları hazırlanır. Mevcut toplantıdan başlanabilir. Gerçek toplantı sonucu, imzalı nüsha referansı ve karar defteri referansı ayrı manuel adımlardır. Bu dilimde kontrollü şablonlar çalışır; canlı AI, yönetim planı OCR ve imzalı dosya yükleme henüz bağlı değildir. [Ürün akışı ve sonraki Codex görevleri](docs/pro-evrak-asistani.md) · [Mevzuat ve defter kuralları](docs/evrak-defter-hukuk-notlari.md)
 
+**Aidat gecikmesi, ihtar ve apartman kuralları:** Ödenmemiş aidattan kaynaklı hesap taslağı, aylık %5 KMK gecikme tazminatı önizlemesi, kısmi ödeme ayrıştırması, danışman/avukat hesap incelemesi ve imza alanlı A4 çıktı eklendi. Kural taslağı ve yönetici yayını; ilgili daireye özel olay/uyarı, sakinin açıklaması ve danışmanlık dosyasına kaydedilmemiş aktarım çalışır. Muhasebe tahakkuku veya resmî gönderim yapmaz. [Uygulanan akışlar, güncel kaynaklar ve üretim için Codex işleri](docs/aidat-gecikme-ihtar-kurallar-2026-12-24.md)
+
 ## Canlı uygulama
 
 [https://yonetai.vercel.app](https://yonetai.vercel.app) — GitHub `Oguzalfa/yonetai` üzerinden Vercel production.
@@ -83,6 +85,8 @@ python tests/smoke.py
 node --test tests/*.test.mjs
 python tests/governance-smoke.py
 python tests/advisory-smoke.py
+python tests/arrears-ui_smoke.py
+python tests/building-rules_smoke.py
 python tests/storage-smoke.py
 python tests/premium-smoke.py
 python tests/document-smoke.py
@@ -107,9 +111,13 @@ Oylama testleri öneri ve oy sürümünü, gerçek toplantı ile uygulama görü
 
 [24 Aralık ikinci tasarım geçişi: yeni yerleşim, tipografi ve mimari görsel](docs/arayuz-yeniden-tasarim-2026-12-24.md)
 
+Aidat gecikmesi ve apartman kuralları diliminde 76 hedef domain/denetleyici testi geçti. Yeni iki tarayıcı akışında hesap hassasiyeti, kısmi ödeme, inceleme sürümü, danışmanlık taslağı, kural yayını, özel daire açıklaması, kota/sekme çakışması ve baskı yan etkisizliği doğrulandı. Mevcut ana smoke ve danışmanlık smoke testleri de geçti. Yeni ekranlar 320/390/1440 px ölçülerde kontrol edildi.
+
 ## Örnek veri alanları
 
 Eski `ya-v14-*` kayıtları ve `ya-v16-demo-session` korunur. Yeni veri alanları `yonetir-governance-v1` ve `yonetir-advisory-v1` anahtarlarıdır. Bu veriler üretim veritabanına taşınmaz. Bozuk kayıtlar sessizce sıfırlanmaz; saklama başarısızsa form korunur ve başarı gösterilmez. Bir tarayıcı profili bütün demo hesaplarının ortak örnek kayıtlarını tutar.
+
+Yeni gecikme hesapları `yonetir-arrears-v1`, bina kuralları ve özel bildirimler `yonetir-building-rules-v1` anahtarındadır. İkisi de ilk açılışta boştur; hesap kaydetmek kaynak aidat/banka verisini değiştirmez.
 
 Evrak deposu `yonetir-document-workflows-v1` anahtarındadır. İlk açılışta boştur; gerçekleşmiş toplantı veya imzalı karar örneği uydurulmaz. Kaydedilmemiş evrak ve referans formları ekranın yeniden çizilmesinde korunur; sayfa yenileme veya oturum kapatmada geçici form belleği temizlenir. Kaydedilen dosyalar kalır.
 

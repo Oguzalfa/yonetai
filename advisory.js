@@ -81,6 +81,38 @@
   function key(value) { return value.trim().normalize('NFKC').toLocaleLowerCase('tr-TR'); }
   function referenceKey(record, reference) { return JSON.stringify([record.tenantId, record.buildingId, key(reference)]); }
 
+  // A detached intake snapshot is context for review, never an authority or legal approval.
+  function prepareDraft(source) {
+    if (!object(source)) fail('Aktarım kaynağı geçersiz.');
+    var fields = ['topic', 'title', 'unit', 'amountCents', 'sourceSummary', 'sourceId', 'sourceVersion', 'sourceKind'];
+    if (Object.keys(source).some(function (field) { return fields.indexOf(field) < 0; })) fail('Aktarım kaynağı desteklenmeyen alan içeriyor.');
+    if (['debt', 'management'].indexOf(source.topic) < 0) fail('Aktarım konusu debt veya management olmalı.');
+    [['title', 200], ['unit', 60], ['sourceSummary', 6000], ['sourceId', 180], ['sourceKind', 60], ['sourceVersion', 60]].forEach(function (entry) {
+      if (typeof source[entry[0]] === 'string' && source[entry[0]].length > entry[1]) fail('Aktarım kaynağı alanı çok uzun: ' + entry[0] + '.');
+    });
+    var sourceId = text(source.sourceId, 'Kaynak kimliği', 180);
+    if (sourceId !== source.sourceId || !/^[A-Za-z0-9][A-Za-z0-9._:/-]*$/.test(sourceId)) fail('Kaynak kimliği geçersiz.');
+    var sourceVersion = source.sourceVersion;
+    if (typeof sourceVersion === 'number') {
+      if (!Number.isSafeInteger(sourceVersion) || sourceVersion < 1) fail('Kaynak sürümü geçersiz.');
+    } else if (typeof sourceVersion !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._:/-]{0,59}$/.test(sourceVersion)) fail('Kaynak sürümü geçersiz.');
+    var result = {
+      topic: source.topic, title: text(source.title, 'Kaynak dosya başlığı', 200),
+      unit: text(source.unit, 'Kaynak daire', 60, source.topic === 'management'),
+      sourceSummary: text(source.sourceSummary, 'Kaynak özeti', 6000),
+      sourceId: sourceId, sourceVersion: sourceVersion,
+    };
+    if (source.amountCents !== undefined) {
+      result.amountCents = integer(source.amountCents, 'Kaynak anapara', true);
+      if (source.topic === 'management' && result.amountCents !== 0) fail('Yönetim danışmanlığı kaynağına borç tutarı eklenemez.');
+    }
+    if (source.sourceKind !== undefined) {
+      if (typeof source.sourceKind !== 'string' || !/^[A-Za-z][A-Za-z0-9._-]{0,59}$/.test(source.sourceKind)) fail('Kaynak türü geçersiz.');
+      result.sourceKind = source.sourceKind;
+    }
+    return result;
+  }
+
   function validateStore(store) {
     if (!object(store) || store.version !== 1 || !Number.isSafeInteger(store.revision) || store.revision < 0 || !Array.isArray(store.cases) || !Array.isArray(store.events)) fail('Danışmanlık kayıt yapısı veya sürümü geçersiz.');
     var ids = new Set();
@@ -109,6 +141,7 @@
       text(record.createdBy, 'Kaydı oluşturan kişi', 120);
       text(record.updatedBy, 'Kaydı güncelleyen kişi', 120);
       text(record.title, 'Dosya başlığı', 200);
+      if (record.sourceSnapshot !== undefined) prepareDraft(record.sourceSnapshot);
       if (typeof record.unit !== 'string' || (record.topic === 'debt' && !record.unit.trim())) fail('Borç dosyası için daire gerekli.');
       if (['debt', 'management'].indexOf(record.topic) < 0 || STAGES.indexOf(record.stage) < 0) fail('Dosya konusu veya aşaması geçersiz.');
       integer(record.principalCents, 'Anapara', record.topic === 'management');
@@ -312,6 +345,7 @@
       var amount = command.topic === 'debt' ? parseAmount(command.amount, false) : command.amount === undefined || command.amount === '' ? 0 : parseAmount(command.amount, true);
       if (command.topic === 'management' && amount !== 0) fail('Yönetim danışmanlığı dosyasına borç tutarı eklenemez.');
       record = baseCase(id('advisory-case'), ctx, now, { title: text(command.title, 'Dosya başlığı', 200), unit: text(command.unit, 'Daire', 60, command.topic === 'management'), topic: command.topic, principalCents: amount });
+      if (command.sourceSnapshot !== undefined) record.sourceSnapshot = prepareDraft(command.sourceSnapshot);
       next.cases.push(record);
       message = 'Danışmanlık dosyası açıldı; dış işlem yapılmadı.';
     } else {
@@ -485,5 +519,5 @@
     return store;
   }
 
-  return Object.freeze({ createSeed: createSeed, select: select, summary: summary, apply: apply, validateStore: validateStore });
+  return Object.freeze({ createSeed: createSeed, select: select, summary: summary, apply: apply, validateStore: validateStore, prepareDraft: prepareDraft });
 });

@@ -91,6 +91,9 @@
     function section(title,description,body,extraClass) {
       return '<section class="svc-panel ' + (extraClass || '') + '"><div class="svc-section-heading"><h3>' + h(title) + '</h3>' + (description ? '<p>' + h(description) + '</p>' : '') + '</div>' + body + '</section>';
     }
+    function sourceSummary(source) {
+      return '<div class="svc-form-source" role="note" aria-label="Aktarım anındaki kaynak özeti"><span>Kaynak kaydı · Sürüm ' + h(String(source.sourceVersion)) + '</span><strong>' + h(source.sourceId) + '</strong><p data-svc-source-summary>' + source.sourceSummary.split(/\r\n?|\n/).map(function (line) {return h(line);}).join('<br>') + '</p></div>';
+    }
     function budget(item) {
       var cost = item.costProposal;
       if (!cost) return section('Kapsam ve masraf onayı','Hukuki inceleme öncesinde kapsam ve bütçe ayrı değerlendirilir.','<p class="svc-empty-copy">Henüz masraf önerisi hazırlanmadı. Avukatlık, noter, tebligat ve yargılama giderleri hizmet bedeline kendiliğinden eklenmez.</p>');
@@ -130,6 +133,7 @@
       if (controls.length) html += '<div class="svc-case-actions" aria-label="Dosya işlemleri">' + controls.map(function (control,index) {return button(control[0],control[1],item.id,index === 0,control[2]);}).join('') + '</div>';
       if (item.topic === 'debt') html += '<div class="svc-balance"><div><span>Başlangıç borcu</span><strong>' + money(item.principalCents) + '</strong></div><div><span>Kaydedilen tahsilat</span><strong>' + money(item.paidCents) + '</strong></div><div><span>Kalan dosya borcu</span><strong data-svc-balance data-cents="' + item.balanceCents + '">' + money(item.balanceCents) + '</strong></div></div>';
       html += section('Dosya sorumluları ve dayanaklar','Her işlem, kendi yetkili kişisinin kaydıyla ilerler.','<dl class="svc-facts"><div><dt>Danışman</dt><dd>' + h(item.advisorName || 'Atama bekliyor') + '</dd></div><div><dt>Avukat</dt><dd>' + h(item.lawyerName || 'Hukuki kapsam açılmadı') + '</dd></div><div><dt>Yönetim yetkisi</dt><dd>' + h(item.authorityReference || 'Kontrol bekleniyor') + '</dd></div>' + (item.topic === 'debt' ? '<div><dt>Hesap dayanağı</dt><dd>' + h(item.ledgerReference || 'Hesap ekstresi bekleniyor') + '</dd></div>' : '') + '<div><dt>Kayıt kontrolü</dt><dd>' + (item.reviewedAt ? h(item.reviewedBy || item.advisorName) + ' · ' + time(item.reviewedAt) : 'Henüz tamamlanmadı') + '</dd></div></dl>');
+      if (item.sourceSnapshot) html += section('Aktarılan kaynak','Dosya açılırken eklenen özet; kaynak kaydın sonraki değişiklikleri bu özeti değiştirmez.',sourceSummary(item.sourceSnapshot));
       html += reminder(item) + budget(item) + legalRecords(item) + paymentRecords(item) + notesAndHistory(item,events);
       return html + '</article>';
     }
@@ -147,15 +151,18 @@
     function input(label,name,value,attrs) {return '<label class="field">' + h(label) + '<input name="' + name + '" value="' + h(value == null ? '' : value) + '" ' + (attrs || '') + '></label>';}
     function textarea(label,name,value,attrs) {return '<label class="field">' + h(label) + '<textarea name="' + name + '" ' + (attrs || '') + '>' + h(value || '') + '</textarea></label>';}
     function select(label,name,options,value) {return '<label class="field">' + h(label) + '<select name="' + name + '">' + options.map(function (option) {return '<option value="' + option[0] + '"' + (value === option[0] ? ' selected' : '') + '>' + h(option[1]) + '</option>';}).join('') + '</select></label>';}
-    function modal(kind,store,ctx,id) {
+    function modal(kind,store,ctx,id,prepared) {
       var data = domain.select(store,ctx), item = data.cases.find(function (record) {return record.id === id;});
       if (kind !== 'newcase' && !item) return '';
+      if (kind === 'newcase' && (!included(ctx) || !['admin','advisor'].includes(ctx.role))) return '';
       var heading = '', submit = 'Kaydet', body = '', formId = 'form-svc-' + kind;
       var source = item ? '<div class="svc-form-source"><span>' + h(item.unit) + '</span><strong>' + h(item.title) + '</strong>' + (item.topic === 'debt' ? '<small>Kalan dosya borcu: ' + money(item.balanceCents) + '</small>' : '') + '</div><input type="hidden" name="caseId" value="' + h(item.id) + '">' : '';
       var amountAttrs = 'inputmode="decimal" maxlength="24" placeholder="0,00"';
       if (kind === 'newcase') {
+        var draft = prepared === undefined ? null : domain.prepareDraft(prepared);
         heading = 'Danışmanlık dosyası oluştur'; submit = 'Dosyayı oluştur';
-        body = select('Dosya konusu','topic',[['debt','Ödeme ve borç takibi'],['management','Yönetim danışmanlığı']],'debt') + input('Dosya başlığı','title','','required maxlength="200" placeholder="Örn. Aralık aidat ödeme kontrolü"') + input('Daire / ortak alan','unit','','required maxlength="60" placeholder="Örn. B-21 veya Ortak alan"') + input('Başlangıç borcu (TL, ödeme takibi için)','amount','',amountAttrs) + '<p class="svc-form-note">Yönetim danışmanlığı dosyasında borç tutarını boş bırakın. Bu kayıt tahakkuk veya tahsilat oluşturmaz.</p>';
+        source = draft ? sourceSummary(draft) : '';
+        body = select('Dosya konusu','topic',[['debt','Ödeme ve borç takibi'],['management','Yönetim danışmanlığı']],draft ? draft.topic : 'debt') + input('Dosya başlığı','title',draft ? draft.title : '','required maxlength="200" placeholder="Örn. Aralık aidat ödeme kontrolü"') + input('Daire / ortak alan','unit',draft ? draft.unit : '','required maxlength="60" placeholder="Örn. B-21 veya Ortak alan"') + input(draft && draft.topic === 'debt' ? 'Kalan anapara (TL)' : 'Başlangıç borcu (TL, ödeme takibi için)','amount',draft && draft.topic === 'debt' && draft.amountCents !== undefined ? decimal(draft.amountCents) : '',amountAttrs) + (draft && draft.topic === 'debt' ? '<p class="svc-form-note">Aktarılan tutar yalnız kalan anaparadır. Gecikme tazminatı ve diğer kalemler kaynak özetinde ayrıca incelenir.</p>' : '') + '<p class="svc-form-note">Dosya bilgilerini kontrol edip düzenleyebilirsiniz. Yönetim danışmanlığı dosyasında borç tutarını boş bırakın. Dosya, oluştur düğmesine bastığınızda kaydedilir.</p>';
       } else if (kind === 'review') {
         heading = 'Dayanak ve kayıt kontrolü'; submit = 'Kontrolü kaydet';
         body = input('Yönetim yetkisi / karar referansı','authorityReference',item.authorityReference,(item.topic === 'debt' ? 'required ' : '') + 'maxlength="300" placeholder="Örn. Karar defteri 2026 / 12"') + (item.topic === 'debt' ? input('Hesap ekstresi / borç dayanağı','ledgerReference',item.ledgerReference,'required maxlength="300" placeholder="Örn. B-21 Aralık hesap ekstresi"') : '') + input('Atanmış danışman','advisorName',item.advisorName || 'Deniz Acar','maxlength="120"') + textarea('Kontrol notu','note','','maxlength="700" rows="4" placeholder="İncelenen kayıtlar, eksikler ve gereken açıklama"');
