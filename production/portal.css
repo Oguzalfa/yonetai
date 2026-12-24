@@ -2,9 +2,7 @@ body{background:#f4f6fa;color:#102954;margin:0}
 .p-shell,.p-entry,dialog,.p-loading{font:14px/1.55 Manrope,system-ui,sans-serif;color:#112d57;overflow-wrap:anywhere}
 .p-shell *,.p-entry *{box-sizing:border-box;min-width:0}
 .p-loading{text-align:center;padding:20vh 0}
-.p-logo{display:flex;align-items:center;gap:10px;color:white;font-size:24px;font-weight:800;letter-spacing:-.8px;line-height:1.2}
-.p-logo img,.h-brand i img{width:41px;height:41px;display:block;border-radius:12px}
-.p-logo img{border:1px solid #ffffff50}
+.p-logo{width:178px;height:auto;filter:brightness(0) invert(1);display:block}
 .p-entry{display:grid;place-items:center;min-height:100dvh;padding:28px 14px;background:linear-gradient(150deg,#e7eef7,#fafbfe)}
 .p-entry section{background:white;overflow:hidden;box-shadow:0 22px 75px #17365e19;border-radius:26px;width:min(100%,870px);display:grid;grid-template-columns:44% 1fr}
 .p-photo,.p-welcome{background:linear-gradient(180deg,#0b264ba8,#10295222 50%,#091e44ed),url(/assets/yonetir-residence.webp) center/cover;color:white;display:flex;flex-direction:column;justify-content:space-between;padding:30px}

@@ -11,7 +11,7 @@ async function api(action,body={}){
 const input=(name,text,type='text',value='',extra='')=>`<label>${text}<input name="${name}" type="${type}" required value="${h(value)}" ${extra}></label>`;
 const tel=input('phone','Cep telefonu','tel','','placeholder="05XX XXX XX XX" autocomplete="username" maxlength="24"');
 const submit=t=>`<button type="submit" class="p-btn primary">${t}</button>`;
-const logo='<span class="p-logo"><img src="/yonetir-p192.png" alt="">Yönetir</span>';
+const logo='<img class="p-logo" src="/logo-lockup.svg" alt="PIST Yönetir">';
 const invitation=new URLSearchParams(location.hash.slice(1)).get('davet');
 if(invitation)history.replaceState(null,'',location.pathname);
 function login(activate=false,message=''){
@@ -269,7 +269,7 @@ function render(){
   const main=content();
   const active=dock.some(d=>d[0]===state.page);
   app.innerHTML=`<div class="p-shell app-role-${user.role}"><aside class="p-side">${logo}${links()}</aside>
-    <div class="p-body"><header class="p-head"><button data-go="home" class="h-brand"><i>${state.page==="home"?'<img src="/yonetir-p192.png" alt="">':icon("arrow",20)}</i><span>${h(user.site)}<small>${state.page==='home'?'Yönetir':h(pages[state.page][0])}</small></span></button>
+    <div class="p-body"><header class="p-head"><button data-go="home" class="h-brand"><i>${icon(state.page==='home'?'building':'arrow',20)}</i><span>${h(user.site)}<small>${state.page==='home'?'Yönetir':h(pages[state.page][0])}</small></span></button>
     <div><button class="desktop-search" data-search-menu aria-label="İşlem ara">${icon('search',18)} İşlem ara <kbd>${/Mac/.test(navigator.platform)?'⌘ K':'Ctrl K'}</kbd></button><button class="h-bell" data-go="alerts" aria-label="Bildirimler">${icon('bell',21)}</button><button class="h-person" data-go="account" aria-label="Hesabım">${h(initials)}</button></div></header>
     <main class="page page-${state.page}">${main}</main></div><nav class="p-foot" aria-label="Ana menü">${dock.map(d=>compact(...d)).join('')}<button class="${active?'':'chosen'}" data-open-menu>${icon('grid',20)}<span>Menü</span></button></nav>${modalHTML()}</div>`;
 
