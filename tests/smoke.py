@@ -21,6 +21,8 @@ ADMIN_VIEWS = (
 TICKET_TITLE = "Saha akışı arıza kaydı"
 COMPLETION_NOTE = "Bağlantı düzeltildi ve kontrol edildi."
 ASSETS = {
+    "/scan.js": ("scan.js", "text/javascript"),
+    "/scan.css": ("scan.css", "text/css"),
     "/": ("index.html", "text/html; charset=utf-8"),
     "/style.css": ("style.css", "text/css; charset=utf-8"),
     "/workspace-theme.css": ("workspace-theme.css", "text/css; charset=utf-8"),

@@ -201,6 +201,11 @@ function governanceAction(action,id) {
   }
   if (action === 'govExport') {var report = governanceUI.report(governanceStore,governanceContext());csvDownload(report.filename,report.columns,report.rows);return;}
   if (action === 'govPrint') {window.print();return;}
+  if(action==='govScan' && state.role==='admin'){
+    governanceAction('govExpense');
+    document.querySelector('[data-scan]')?.setAttribute('open','');
+    return;
+  }
   var kinds = {govMeeting:'meeting',govExpense:'expense',govReference:'reference',govEvidence:'evidence',govFinding:'finding',govRespond:'respond',govResolve:'resolve',govDetail:'detail'};
   var kind = kinds[action];
   if (!kind) return;
@@ -209,7 +214,7 @@ function governanceAction(action,id) {
   if (kind==='expense' && state.page!=='governance') go('expenses');
   openModal('gov:' + kind,{id:id});
 }
-function submitGovernanceForm(formId,values) {
+async function submitGovernanceForm(formId,values) {
   if (!['admin','auditor'].includes(state.role) || !governanceStore || governanceStorageError) return;
   var commands = {'form-gov-meeting':'meeting.create','form-gov-expense':'expense.create','form-gov-reference':'meeting.reference','form-gov-evidence':'expense.evidence','form-gov-finding':'finding.create','form-gov-respond':'finding.respond','form-gov-resolve':'finding.resolve'};
   var type = commands[formId];
@@ -219,9 +224,31 @@ function submitGovernanceForm(formId,values) {
     if (governanceStale || raw !== governanceLoadedRaw) {governanceStale = true;throw new Error('Kayıtlar başka bir sekmede değişti. Formu kapatıp yeniden açın.');}
     if (raw !== null) governanceDomain.validateStore(JSON.parse(raw));
     var next = governanceDomain.apply(governanceStore,governanceContext(),Object.assign({},values,{type:type}));
+    const form=document.getElementById(formId);
+    if(form?.dataset.busy)return;
+    const attachment=form?.querySelector('[data-scan]')?.scanFile;
+    if(type==='expense.create' && values.scanRef?.trim()){
+      next=governanceDomain.apply(next,governanceContext(),{type:'expense.evidence',expenseId:next.expenses.at(-1).id,reference:values.scanRef,title:values.title,amount:values.amount,body:values.note||values.title});
+    }
+    if(attachment){
+      const item=type==='expense.create'?next.expenses.at(-1):next.expenses.find(x=>x.id===values.expenseId);
+      const key=crypto.randomUUID();
+      const previous=item.scanId;
+      form.dataset.busy='1';
+      try{
+        await YonetirScan.store(key,attachment);
+        if(!form.isConnected||state.role!=='admin'||raw!==localStorage.getItem(GOVERNANCE_STORAGE_KEY)||JSON.stringify(values)!==JSON.stringify(Object.fromEntries(new FormData(form)) )||attachment!==form.querySelector('[data-scan]').scanFile){
+          throw new Error('Form veya kayıt değişti. Kontrol edip yeniden kaydedin.');
+        }
+        item.scanId=key;
+        localStorage.setItem(GOVERNANCE_STORAGE_KEY,JSON.stringify(next));
+        if(previous)YonetirScan.remove(previous).catch(()=>{});
+      }catch(err){YonetirScan.remove(key).catch(()=>{});throw err;}
+      finally{delete form.dataset.busy;}
+    }
     // Commit to durable browser storage before updating the visible model.
     var serialized = JSON.stringify(next);
-    localStorage.setItem(GOVERNANCE_STORAGE_KEY,serialized);
+    if(!attachment)localStorage.setItem(GOVERNANCE_STORAGE_KEY,serialized);
     governanceLoadedRaw = serialized;
     governanceStore = next;
     state.modal = null;

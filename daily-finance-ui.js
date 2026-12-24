@@ -64,7 +64,7 @@
       try {
         var data = domain.select(store, ctx), summary = domain.summary(store, ctx);
         var filter = filters.some(function (option) {return option[0] === options.filter;}) ? options.filter : 'all';
-        var actions = ctx.role === 'admin' ? action('Masraf ekle', 'govExpense', null, true, 'plus') : action('Dönem CSV indir', 'govExport', null, false, 'download');
+        var actions = ctx.role === 'admin' ? action('Fiş / fatura oku','govScan',null,false,'file') + action('Masraf ekle', 'govExpense', null, true, 'plus') : action('Dönem CSV indir', 'govExport', null, false, 'download');
         var html = '<div class="daily-finance">' + helpers.title('MALİ TAKİP', 'Masraf takibi', 'Binanın masraflarını, tedarikçilerini ve belge durumunu takip edin.', actions);
         html += '<div class="df-context"><div class="df-building"><span class="df-context-icon">' + icon('building', 20) + '</span><div><strong>Çınar Park Sitesi</strong><small>Örnek masraf kayıtları</small></div></div><label class="df-period" for="governance-period"><span>Dönem</span><input id="governance-period" type="month" value="' + h(ctx.period) + '" min="2000-01" max="2100-12"></label></div>';
         html += '<div class="df-metrics">' + metric('Kayıtlı masraf', money(summary.totalExpenseCents), periodLabel(ctx.period) + ' toplamı', 'wallet', true, ' class="gov-total-expenses" data-cents="' + summary.totalExpenseCents + '"') + metric('Masraf adedi', String(summary.expenseCount), 'Seçili dönemdeki kayıtlar', 'file') + metric('Belge özeti eksik', String(summary.missingEvidence), 'Referans ve özet bekleyen', 'clock') + metric('Tutar farkı', money(summary.differenceCents), summary.mismatchCount + ' kaydın belge tutarı farklı', 'alert') + '</div>';

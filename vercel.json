@@ -5,5 +5,7 @@
       "work/yonetir-governance-20261210": false,
       "work/yonetir-premium250-20261210": false
     }
-  }
+  },
+  "buildCommand": "npm run build",
+  "outputDirectory": "dist"
 }

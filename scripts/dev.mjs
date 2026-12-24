@@ -7,6 +7,7 @@ const port = Number(process.env.PORT || 8789);
 const staticFiles = new Map([
   ['/', 'index.html'],
   ['/index.html', 'index.html'],
+  ['/scan.js','scan.js'], ['/scan.css','scan.css'],
   ['/app.js', 'app.js'],
   ['/arrears-workflows.js', 'arrears-workflows.js'],
   ['/arrears-ui.js', 'arrears-ui.js'],
@@ -60,6 +61,7 @@ const staticFiles = new Map([
 ]);
 const types = {
   html: 'text/html; charset=utf-8',
+  mjs:'text/javascript',
   js: 'text/javascript; charset=utf-8',
   css: 'text/css; charset=utf-8',
   svg: 'image/svg+xml',
@@ -80,7 +82,7 @@ const server = createServer(async (request, response) => {
       response.end(request.method === 'HEAD' ? undefined : await result.text());
       return;
     }
-    const file = staticFiles.get(url.pathname);
+    const file = /^\/reader\/[a-zA-Z0-9.-]+$/.test(url.pathname) && !url.pathname.includes('..') ? 'dist'+url.pathname : staticFiles.get(url.pathname);
     if (!file) {
       response.writeHead(404).end();
       return;
