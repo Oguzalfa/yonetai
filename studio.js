@@ -361,5 +361,5 @@ window.createYStudio=function(host){
       }
     }catch(err){fail(err);}
   });
-  return {page,link,reset(){step=0;question='';tab='score';snapshot=null;raw=null;}};
+  return {page,link,score(){try{return state.role==='admin'?scores(data()).total:'—';}catch{return '—';}},reset(){step=0;question='';tab='score';snapshot=null;raw=null;}};
 };

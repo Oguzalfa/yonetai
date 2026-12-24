@@ -111,18 +111,87 @@ const text=(n,t)=>`<label>${t}<textarea required name="${n}" maxlength="1800"></
 const op=(a,id,t)=>`<button type="button" class="p-btn" data-op="${a}" data-id="${h(id)}">${h(t)}</button>`;
 const day=d=>dateTR(d.slice(0,10));
 const money=c=>dailyFinanceUI.money(Number(c));
+const groups=[
+  ['Günlük işlemler',['home','members','tickets','news','annual']],
+  ['Finans',['dues','expenses','arrears','audit']],
+  ['Apartman yönetimi',['studio','decisions','rules','owners','governance','paperwork','advisory']],
+  ['Kişisel',['account']]
+];
+const compact=(k,title,sign)=>`<button type="button" data-go="${k}" class="${state.page===k?'chosen':''}">${icon(sign||pages[k][1],21)}<span>${title}</span></button>`;
+const links=()=>groups.map(([group,keys])=>{
+  const visible=keys.filter(k=>Object.hasOwn(pages,k));
+  return visible.length?`<section><small>${group}</small>${visible.map(nav).join('')}</section>`:'';
+}).join('');
+const shortName=user.name.trim().split(/\s+/)[0];
+const initials=user.name.trim().split(/\s+/).slice(0,2).map(w=>w[0]).join('').toLocaleUpperCase('tr');
+const dock=admin?[['home','Özet','home'],['dues','Aidatlar'],['members','Sakinler'],['tickets','Talepler','message']]:[['home','Evim','home'],['dues','Aidatım'],['tickets','Talepler','message'],['news','Duyurular']];
+const quick=(to,t,sign,extra='')=>`<button data-go="${to}" data-fast="${extra}"><i>${icon(sign,23)}</i><span>${t}</span></button>`;
 function home(){
-  const due=data.charges.filter(c=>!c.paid),balance=due.reduce((s,c)=>s+Number(c.cents),0);
-  return `<div class="p-welcome"><small>${admin?'YÖNETİCİ':'DAİRE '+h(user.unit)} · ARSLAN APARTMANI</small><h1>Merhaba, ${h(user.name)}</h1>
-    <div class="p-tools">${nav('dues') }${nav(admin?'members':'tickets')}${nav(admin?'expenses':'annual')}</div></div>
-    <div class="p-stats"><button data-go="dues"><small>${admin?'Tahsil edilecek':'Kalan aidat'}</small><b>${money(balance)}</b></button><button data-go="tickets"><small>Açık talepler</small><b>${data.requests.filter(r=>r.status!=='Tamamlandı').length}</b></button></div>
-    ${YStudio.link()}${card('Son duyurular',noticeList(data.notices.slice(0,3)))}
-    <div class="p-tools">${Object.keys(pages).slice(1).map(nav).join('')}</div>`;
+  const month=new Date(period+'-15').toLocaleDateString('tr-TR',{month:'long',year:'numeric'});
+  const monthly=data.charges.filter(c=>c.period===period);
+  const sum=rows=>rows.reduce((s,c)=>s+Number(c.cents),0);
+  const paid=sum(monthly.filter(c=>c.paid)),expected=sum(monthly);
+  const balance=sum(data.charges.filter(c=>!c.paid));
+  const open=data.requests.filter(r=>r.status!=='Tamamlandı');
+  const residents=data.members?.filter(m=>m.active)||[];
+  const enrolled=residents.filter(m=>m.enrolled).length;
+  const overdue=data.charges.filter(c=>!c.paid&&c.due<todayISO());
+  const expenses=admin&&governanceStore?governanceDomain.summary(governanceStore,{...governanceContext(),period}):null;
+  const section=(title,to,body)=>`<section class="h-block"><div class="h-title"><h2>${title}</h2>${to?`<button data-go="${to}">Tümü ${icon('chevron',14)}</button>`:''}</div>${body}</section>`;
+  const row=(to,sign,title,detail,count='')=>`<button class="h-row" data-go="${to}"><i>${icon(sign,19)}</i><span><b>${h(title)}</b><small>${h(detail)}</small></span>${count?`<em>${h(count)}</em>`:''}${icon('chevron',16)}</button>`;
+  const actions=admin?
+    quick('expenses','Masraf ekle','file','govExpense')+quick('members','Sakin davet et','users','invite')+quick('news','Duyuru yaz','bell','notice')+quick('expenses','Fiş oku','credit','govScan'):
+    quick('tickets','Talep aç','plus','request')+quick('annual','İş planı','calendar')+quick('decisions','Oylama','users')+quick('studio','Giderler','chart');
+  const score=admin?YStudio.score():'—';
+  const tasks=[];
+  const nextDue=data.charges.filter(c=>!c.paid&&c.due>=todayISO()).sort((a,b)=>a.due.localeCompare(b.due))[0];
+  if(nextDue&&!admin)tasks.push(row('dues','calendar','Sıradaki aidat',day(nextDue.due)+' · '+money(nextDue.cents)));
+  if(admin&&!residents.length)tasks.push(row('members','users','İlk sakini davet edin','Daire ve telefon bilgileriyle başlayın'));
+  if(admin&&residents.length>enrolled)tasks.push(row('members','clock','Davetler','Etkinleştirme bekleyen hesaplar',residents.length-enrolled));
+  if(admin&&residents.length&&!monthly.length)tasks.push(row('dues','wallet','Aidat tanımlayın',month+' dönemi'));
+  if(overdue.length)tasks.push(row('dues','clock','Geciken aidatlar',money(sum(overdue)),overdue.length));
+  if(open.length)tasks.push(row('tickets','message','Açık talepler',open[0].body.slice(0,70),open.length));
+  if(expenses?.missingEvidence)tasks.push(row('expenses','file','Eksik belge özetleri',month,expenses.missingEvidence));
+  if(!admin&&data.ballots.some(x=>x.status==='open'&&!x.choice))tasks.push(row('decisions','users','Açık oylama','Görüşünüzü paylaşın'));
+  if(!admin&&data.works.length)tasks.push(row('annual','calendar','İş planı',data.works.length+' iş yayımlandı'));
+  const news=data.notices.length?list(data.notices.slice(0,2),r=>`<small>${day(r.created)}</small><p>${h(r.body.slice(0,150))}${r.body.length>150?'…':''}</p>`):
+    row('news','bell',admin?'İlk duyuruyu yazın':'Yeni duyuru yok',admin?'Tüm sakinlerle paylaşın':'Yönetim duyuruları burada görünecek');
+  const ratio=expected?Math.round(100*paid/expected):0;
+  return `<div class="h-home">
+    <div class="h-intro"><div><small>${admin?'Yönetici':'Daire '+h(user.unit)} · ${month}</small><h1>Merhaba, ${h(shortName)}</h1></div><button data-op="reload" aria-label="Verileri yenile"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/></svg></button></div>
+    <div class="h-layout"><div><button class="h-summary" data-go="dues"><span class="h-total"><small>${admin?'Bu ay tahsil edilen':'Toplam aidat borcum'} ${icon('arrow',15)}</small><strong>${money(admin?paid:balance)}</strong>
+      ${admin&&expected?`<progress max="100" value="${ratio}"></progress><span>%${ratio} tahsil edildi</span>`:`<span>${monthly.length?'Bu ay ödenen '+money(paid):'Bu ay aidat tanımlanmadı'}</span>`}</span>
+      <span class="h-sub"><span>${admin?'Bu ayın tahakkuku':'Bu ayın aidatı'}<b>${money(expected)}</b></span><span>${admin?'Toplam alacak':'Geciken tutar'}<b>${money(admin?balance:sum(overdue))}</b></span></span></button>
+    <section class="h-short"><h2>Hızlı işlemler</h2><div>${actions}</div></section>
+    ${admin?`<button class="h-studio" data-go="studio"><i style="--rate:${Number(score)||0}%"><b>${h(score)}</b></i><span><strong>Yönetim Merkezi</strong><small>${score==='—'?'Bina puanı için kayıt bekleniyor':'Bina sağlık puanı · '+score+'/100'}<br>Teklifler, arşiv ve nakit akışı</small></span>${icon('chevron',17)}</button>`:''}</div>
+    <div>${section('Takip listesi','',tasks.join('')||row('tickets','check','Bekleyen işlem yok','Talepleri görüntüle'))}
+    ${section('Duyurular','news',news)}
+    ${admin?section('Bu ayın giderleri','expenses',row('expenses','chart',expenses?money(expenses.totalExpenseCents):'Giderler alınamadı',expenses?expenses.expenseCount+' masraf kaydı':'Masrafları inceleyin')):''}</div></div></div>`;
 }
+function menu(){
+  const sheet=document.createElement('dialog');
+  sheet.className='h-sheet';
+  sheet.setAttribute('aria-label','Tüm işlemler');
+  sheet.innerHTML=`<div><div class="h-title"><h2>Menü</h2><button aria-label="Kapat" data-dismiss>${icon('close',22)}</button></div>
+    <label>${icon('search',18)}<input type="search" placeholder="İşlem ara" aria-label="İşlem ara"></label></div>
+    <div class="h-links">${links()}<p hidden>Eşleşen işlem bulunamadı.</p>${op('logout','','Oturumu kapat')}</div>`;
+  document.body.append(sheet);
+  sheet.addEventListener('close',()=>sheet.remove());
+  sheet.onclick=e=>{if(e.target.closest('[data-dismiss],[data-go]')||e.target===sheet)sheet.close()};
+  sheet.querySelector('input').oninput=e=>{
+    const norm=s=>s.toLocaleLowerCase('tr').normalize('NFD').replace(/\p{M}/gu,'').replace(/ı/g,'i');
+    const needle=norm(e.target.value.trim());
+    for(const b of sheet.querySelectorAll('[data-go]'))b.hidden=!norm(b.textContent).includes(needle);
+    for(const group of sheet.querySelectorAll('section'))group.hidden=!group.querySelector('button:not([hidden])');
+    sheet.querySelector('p').hidden=!!sheet.querySelector('section:not([hidden])');
+  };
+  sheet.showModal();
+}
+
 const noticeList=rows=>list(rows,r=>`<small>${day(r.created)}</small><p>${h(r.body)}</p>`);
 function members(){
   return card('Sakin davet et',form('invite',input('name','Ad soyad')+tel+input('unit','Daire numarası veya kodu','text','','maxlength="32"'),'Davet oluştur'))+
-    card('Daireler ve sakinler',list(data.members,r=>`<strong>Daire ${h(r.unit)} · ${h(r.name)}</strong><p>0${h(r.phone)} · ${r.active?r.enrolled?'Etkin':new Date(r.deadline)<new Date()?'Davet süresi doldu':'Davet bekliyor':'Pasif'}</p><small>Oylama üyelik kodu · ${h(r.id)}</small>
+    card('Daireler ve sakinler',list(data.members,r=>`<strong>Daire ${h(r.unit)} · ${h(r.name)}</strong><p>0${h(r.phone)} · ${r.active?r.enrolled?'Etkin':new Date(r.deadline)<new Date()?'Davet süresi doldu':'Davet bekliyor':'Pasif'}</p>
       ${op('renew',r.id,'Yeni davet / şifre sıfırla')}${r.active?op('disable',r.id,'Erişimi kapat'):''}`));
 }
 function dues(){
@@ -136,8 +205,8 @@ function tickets(){
       ${admin?form('reply',text('reply','Yönetimin yanıtı')+'<select name="status"><option>İşlemde</option><option>Tamamlandı</option></select>','Yanıtı kaydet',r.id):''}`));
 }
 function content(){
-  if(state.page==='account')return card('Şifre değiştir',form('password',input('old','Mevcut şifre','password')+input('password','Yeni şifre · En az 10 karakter','password','','minlength="10" maxlength="128"'),'Değiştir ve diğer oturumları kapat'))+card(user.name,`<p>${admin?'Yönetici':'Daire '+h(user.unit)} · ${h(user.site)}</p>${op('logout','','Oturumu kapat')}`);
-  if(state.page==='home')return home();
+  if(state.page==='account')return card(user.name,`<p>${admin?'Yönetici':'Daire '+h(user.unit)} · ${h(user.site)}</p>${op('logout','','Oturumu kapat')}`)+card('Şifre değiştir',form('password',input('old','Mevcut şifre','password')+input('password','Yeni şifre · En az 10 karakter','password','','minlength="10" maxlength="128"'),'Değiştir ve diğer oturumları kapat'));
+  if(state.page==='home'){state.governancePeriod=period;state.units=currentUnits();return home();}
   if(state.page==='tickets')return tickets();
   if(state.page==='dues')return dues();
   if(state.page==='studio')return YStudio.page();
@@ -155,9 +224,13 @@ function content(){
 function render(){
   state.units=currentUnits();
   const main=content();
-  app.innerHTML=`<div class="p-shell app-role-${user.role}"><aside class="p-side">${logo}<b>Arslan Apartmanı</b>${Object.keys(pages).map(nav).join('')}</aside>
-    <div class="p-body"><header class="p-head"><button data-go="home">${icon('building',19)} Arslan Apartmanı</button><div>${op('reload','','Yenile')}${op('logout','','Çıkış')}</div></header>
-    <main class="page page-${state.page}">${main}</main></div><nav class="p-foot">${['home','dues',admin?'members':'news','tickets','studio'].map(nav).join('')}</nav>${modalHTML()}</div>`;
+  const active=dock.some(d=>d[0]===state.page);
+  app.innerHTML=`<div class="p-shell app-role-${user.role}"><aside class="p-side">${logo}${links()}</aside>
+    <div class="p-body"><header class="p-head"><button data-go="home" class="h-brand"><i>${icon(state.page==='home'?'building':'arrow',20)}</i><span>${h(user.site)}<small>${state.page==='home'?'Yönetir':h(pages[state.page][0])}</small></span></button>
+    <div><button class="h-bell" data-go="news" aria-label="Duyurular">${icon('bell',21)}</button><button class="h-person" data-go="account" aria-label="Hesabım">${h(initials)}</button></div></header>
+    <main class="page page-${state.page}">${main}</main></div><nav class="p-foot" aria-label="Ana menü">${dock.map(d=>compact(...d)).join('')}<button class="${active?'':'chosen'}" data-open-menu>${icon('grid',20)}<span>Menü</span></button></nav>${modalHTML()}</div>`;
+
+
 }
 function go(k){
   if(!Object.hasOwn(pages,k)){toast('Bu hesaba açık bir işlem değil.');return;}
@@ -197,10 +270,17 @@ document.addEventListener('submit',async e=>{
   handlers[f.id.split('-')[1]]?.submit(f.id,v);
 });
 document.addEventListener('click',async e=>{
+  if(e.target.closest('[data-open-menu]'))return menu();
   const b=e.target.closest('[data-go],[data-action],[data-op]');
   if(!b)return;
   const {go:to,action:a,id,op:cmd}=b.dataset;
-  if(to)return go(to);
+  if(to){
+    go(to);
+    const fast=b.dataset.fast;
+    if(admin&&['govExpense','govScan'].includes(fast))governanceAction(fast);
+    if(['request','notice','invite'].includes(fast))document.querySelector('.p-form input,.p-form textarea')?.focus();
+    return;
+  }
   if(cmd){
     if(cmd==='reload'){await queue;location.reload();return;}
     const prompts={disable:'Sakin erişimi ve tüm oturumları kapatılsın mı?',renew:'Eski şifreyi ve açık oturumları iptal edip yeni davet oluşturulsun mu?',paid:'Bu aidatı tahsil ettiğinizi onaylıyor musunuz?'};
