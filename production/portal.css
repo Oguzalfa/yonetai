@@ -309,3 +309,47 @@ body:has(.h-sheet[open]){overflow:hidden}
 .p-entry .p-form .p-btn.primary{background:var(--entry-ink);color:white}
 .p-entry .p-btn:hover{filter:none;text-decoration:underline;text-underline-offset:3px}
 .p-entry .p-form ::selection{background:var(--entry-ink);color:white}
+
+/* Two-colour panels. Use outlines and patterns for contrast on white. */
+.p-shell,dialog{--line:#12306b;--brand:#12306b;--brand-light:white;--brand-tint:white;--soft:#12306b}
+.p-shell :is(.p-head,.p-foot){border-color:#12306b}
+.p-shell .p-side button:not(.chosen):hover{color:white;background:transparent;text-decoration:underline}
+.p-shell .p-side .chosen,.p-shell .p-side .chosen:hover{background:white;color:#12306b}
+.p-shell :is(.p-card,.n-card,.h-studio,.desktop-search,.ys-card,.p-form input,.p-form select,.p-form textarea,.n-tabs,.n-push .p-btn),
+.h-sheet label,.p-body :is(input,textarea,select):not([type=checkbox],[type=radio],[type=hidden]){border:1px solid #12306b}
+.p-shell :is(.p-btn,.btn):not(.primary),.p-shell .h-intro button,.n-center .h-title button{box-shadow:inset 0 0 0 1px currentColor}
+.p-shell .n-tabs button[aria-pressed=true],.p-shell .h-row em,.p-shell .p-foot .chosen{background:#12306b;color:white}
+.p-foot .chosen:before{display:none}
+.p-shell .p-foot button{border-radius:12px}
+.p-shell .n-card.fresh{border-inline-start:5px solid #12306b}
+.p-shell :is(.h-brand,.h-row) i{background:#12306b;color:white}
+.p-shell .h-home .h-summary{background:#12306b;color:white;position:relative}
+.p-shell .h-total{position:relative;z-index:1}
+.p-shell .h-sub{background:#12306b;border-color:white;backdrop-filter:none}
+.p-shell .h-sub>span+span{border-color:white}
+.p-shell .h-total progress{background:#12306b;border:1px solid white;height:8px}
+.h-total progress::-webkit-progress-bar{background:#12306b}
+.p-shell .ys progress{border:1px solid #12306b}
+.p-shell .ys-ring{background:conic-gradient(white var(--p),#12306b 0);outline:1px solid white}
+.p-shell .h-studio i{outline:1px solid #12306b}
+.p-shell .vote-workspace :is(.vote-dot.abstain,.vote-bar-track .abstain){background:white;box-shadow:inset 0 0 0 1px #12306b}
+.p-shell .vote-bar-track{outline:1px solid #12306b}
+.p-shell :is(button:disabled,input:disabled,select:disabled){opacity:1;border-style:dashed;cursor:not-allowed}
+.p-shell :is(button,a):hover{filter:none;text-decoration:underline;text-underline-offset:3px}
+.p-shell :focus-visible,dialog :focus-visible{outline:2px solid #12306b;box-shadow:0 0 0 2px white}
+.p-shell .p-side :focus-visible{outline-color:white;box-shadow:0 0 0 2px #12306b}
+.p-shell input:autofill{box-shadow:inset 0 0 0 100px white;-webkit-text-fill-color:#12306b}
+.p-shell ::selection,dialog ::selection{background:#12306b;color:white}
+.h-tower{position:absolute;right:4%;top:5%;width:22%;height:56%;color:white;pointer-events:none}
+.p-shell .h-total strong{font-variant-numeric:tabular-nums}
+.p-shell .p-item+.p-item{border-top:1px solid #12306b}
+.p-shell :is(.p-card,.h-block,.h-studio,.h-summary,.p-head,.p-foot,.h-short i,.annual-stat,.ys-card,.n-card){box-shadow:none}
+.p-shell :is(.gov-tabs,.n-tabs) button[aria-pressed=true]{background:#12306b;color:white}
+.p-shell .gov-tabs button[aria-pressed=true] span{color:#12306b;background:white}
+.p-shell .p-side section small{color:white}
+.p-shell .h-short button:hover i{color:#12306b;background:white;outline:1px solid #12306b}
+.p-shell button:disabled{border:1px dashed currentColor}
+.p-shell .h-links button.chosen,.h-sheet .h-links button.chosen{color:white;background:#12306b;border-radius:10px;padding-inline:10px}
+.h-sheet .h-links button.chosen:after{color:white}
+.p-shell .arr-policy a:any-link{color:white}
+.p-shell .arr-policy a:focus-visible{outline-color:white}

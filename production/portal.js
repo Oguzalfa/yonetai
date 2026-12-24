@@ -164,7 +164,10 @@ function home(){
   const ratio=expected?Math.round(100*paid/expected):0;
   return `<div class="h-home">
     <div class="h-intro"><div><small>${admin?'Yönetici':'Daire '+h(user.unit)} · ${month}</small><h1>Merhaba, ${h(shortName)}</h1></div><button data-op="reload" aria-label="Verileri yenile"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/></svg></button></div>
-    <div class="h-layout"><div>${finance?`<button class="h-summary" data-go="dues"><span class="h-total"><small>${admin?'Bu ay tahsil edilen':'Toplam aidat borcum'} ${icon('arrow',15)}</small><strong>${money(admin?paid:balance)}</strong>
+    <div class="h-layout"><div>${finance?`<button class="h-summary" data-go="dues"><svg class="h-tower" aria-hidden="true" viewBox="0 0 100 108" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linejoin="round">
+      <path d="M4 104h92M12 104V29L54 9l24 13v82M54 9v95M78 49l12 7v48M27 104V85l13-3v22"/>
+      ${[0,1,2,3].map(n=>`<path d="M19 ${35+14*n}l27 ${-12+2*n}v7l-27 ${11-2*n}zM61 ${23+15*n}l10 5v7l-10-5z"/>`).join('')}
+    </svg><span class="h-total"><small>${admin?'Bu ay tahsil edilen':'Toplam aidat borcum'} ${icon('arrow',15)}</small><strong>${money(admin?paid:balance)}</strong>
       ${admin&&expected?`<progress max="100" value="${ratio}"></progress><span>%${ratio} tahsil edildi</span>`:`<span>${monthly.length?'Bu ay ödenen '+money(paid):'Bu ay aidat tanımlanmadı'}</span>`}</span>
       <span class="h-sub"><span>${admin?'Bu ayın tahakkuku':'Bu ayın aidatı'}<b>${money(expected)}</b></span><span>${admin?'Toplam alacak':'Geciken tutar'}<b>${money(admin?balance:sum(overdue))}</b></span></span></button>`:`<button class="h-summary" data-go="alerts"><span class="h-total"><small>${h(labels[user.kind])}</small><strong>Bildirimler</strong><span>${unread()} okunmamış</span></span></button>`}
     <section class="h-short"><h2>Hızlı işlemler</h2><div>${actions}</div></section>
