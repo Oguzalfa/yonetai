@@ -56,7 +56,7 @@
     });
   }
   function onlineRows(record) {
-    return record.roster.filter(function(row){return row.capacity==='owner'&&!row.excluded&&row.legalVotes===1&&row.memberId&&record.roster.filter(function(other){return other.ownerId===row.ownerId;}).length===1&&record.roster.filter(function(other){return other.memberId===row.memberId;}).length===1;});
+    return record.roster.filter(function(row){return (row.capacity==='owner'||(row.capacity==='proxy'&&row.representativeId&&row.representativeName&&row.authorityReference))&&!row.excluded&&row.legalVotes===1&&row.memberId&&record.roster.filter(function(other){return other.ownerId===row.ownerId;}).length===1&&record.roster.filter(function(other){return other.memberId===row.memberId;}).length===1;});
   }
   function normalizeMeeting(value,record) {
     keys(value,['meetingOn','round','firstMeetingOn','venue','reference','procedureReviewed','actualMeetingConfirmed','rows'],'Toplantı');
@@ -294,5 +294,5 @@
     if(raw!==null){var current=JSON.parse(raw);validateStore(current);if(!same(current,snapshot.store))fail('SNAPSHOT_MISMATCH','Oylama kayıt görüntüsü depoyla uyuşmuyor.');}else if(!same(snapshot.store,createEmpty()))fail('SNAPSHOT_MISMATCH','Başlangıç oylama deposu boş olmalı.');
     var next=apply(snapshot.store,input,command,options),serialized=JSON.stringify(next);storage.setItem(KEY,serialized);return freeze({store:next,raw:serialized});
   }
-  return freeze({VERSION:VERSION,STORAGE_KEY:KEY,DECISION_TYPES:DECISION_TYPES,REGIMES:REGIMES,STATUSES:STATUSES,CHOICES:CHOICES,createEmpty:createEmpty,validateStore:validateStore,normalizeFields:normalizeFields,normalizeRoster:normalizeRoster,apply:apply,read:read,save:save,select:select,summarize:summarize,getRuleMetadata:function(){return freeze(clone(SOURCE));}});
+  return freeze({VERSION:VERSION,STORAGE_KEY:KEY,DECISION_TYPES:DECISION_TYPES,REGIMES:REGIMES,STATUSES:STATUSES,CHOICES:CHOICES,eligibleRows:onlineRows,createEmpty:createEmpty,validateStore:validateStore,normalizeFields:normalizeFields,normalizeRoster:normalizeRoster,apply:apply,read:read,save:save,select:select,summarize:summarize,getRuleMetadata:function(){return freeze(clone(SOURCE));}});
 });

@@ -155,3 +155,28 @@ body:has(.h-sheet[open]){overflow:hidden}
 .h-studio small{display:block;color:#4a617f;margin-top:3px;font-size:12px}
 .h-studio>svg{margin-left:auto}
 @media(max-width:360px){.h-studio i{height:46px;width:46px}.h-studio i b{height:38px;width:38px}.h-home .h-studio{gap:10px;padding:14px}.h-sub{font-size:11px}}
+.p-head .h-bell{position:relative}
+.h-bell b{position:absolute;right:0;top:0;min-width:19px;padding:1px 4px;border-radius:12px;background:#bf3535;color:#fff;font-size:11px;border:1px solid white}
+.n-center{max-width:780px;margin:auto}
+.n-center h1{font-size:24px;letter-spacing:-.7px}
+.n-center .h-title button{background:white;border:1px solid #e3eaf5;min-height:42px;padding:8px 14px;border-radius:16px}
+.n-push{display:flex;align-items:center;justify-content:space-between;gap:12px;background:linear-gradient(120deg,#102954,#1c4881);border-radius:19px;padding:18px;color:white;margin-bottom:18px;flex-wrap:wrap}
+.n-push small{display:block;color:#d8e8ff;font-size:13px;margin-top:5px}
+.n-push .p-btn{flex:none}
+.n-tabs{display:flex;padding:4px;background:#e4ebf6;border-radius:14px;margin-bottom:18px}
+.n-tabs button{flex:1;font:inherit;font-size:13px;font-weight:700;background:none;border:none;color:#526786;min-height:44px;border-radius:11px;cursor:pointer}
+.n-tabs button[aria-pressed=true]{background:white;color:#12306b;box-shadow:0 2px 6px #14376912}
+.n-card{background:white;border:1px solid #dfe6f0;border-radius:17px;padding:16px;margin:12px 0;overflow-wrap:anywhere}
+.n-card summary{cursor:pointer;display:block;position:relative;padding-right:20px}
+.n-card summary::after{content:'+';position:absolute;right:0;top:0;font-size:20px}
+.n-card[open] summary::after{content:'−'}
+.n-card summary b,.n-card small,.n-person span{display:block;margin:4px 0}
+.n-card small{font-size:12px;color:#62708a}
+.n-card summary b{font-size:16px}
+.n-card p{white-space:pre-wrap}
+.n-card.fresh{border-left:4px solid #245baf}
+.n-card.fresh small span{color:#154fa6;font-weight:800}
+.n-person{border-top:1px solid #e0e6ef;padding:12px 0}
+.n-person span{font-size:13px;color:#235382}
+.p-form .n-unit[hidden]{display:none}
+.p-item summary{cursor:pointer;padding:10px 0;color:#204e87;font-weight:650}
