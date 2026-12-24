@@ -105,7 +105,8 @@ function residentUnit(){return currentUnits().find(r=>r.unit===user.unit)}
 state.units=currentUnits();
 /*SHARED*/
 const finance=admin||['owner','tenant'].includes(user.kind);
-const pages={alerts:['Bildirimler','bell'],home:['Özet','grid'],dues:['Aidatlar','wallet'],...(admin?{members:['Sakinler','users'],expenses:['Masraf takibi','file']}:{}),tickets:['Talepler','tool'],news:['Duyurular','bell'],annual:['Yıllık iş planı','calendar'],studio:[admin?'Yönetim Merkezi':'Aidatım nereye gidiyor?','activity'],decisions:['Oylamalar','users'],rules:['Apartman kuralları','shield'],owners:['Kat malikleri','building'],...(admin?{governance:['Kararlar ve defter','file'],paperwork:['Evrak asistanı','file'],arrears:['Aidat ve gecikme','clock'],audit:['Denetim','shield'],advisory:['Danışmanlık dosyaları','users']}:{}),account:['Hesabım','users']};
+/*BANK*/
+const pages={alerts:['Bildirimler','bell'],home:['Özet','grid'],dues:['Aidatlar','wallet'],...(admin?{bank:['Banka hareketleri','credit'],members:['Sakinler','users'],expenses:['Masraf takibi','file']}:{}),tickets:['Talepler','tool'],news:['Duyurular','bell'],annual:['Yıllık iş planı','calendar'],studio:[admin?'Yönetim Merkezi':'Aidatım nereye gidiyor?','activity'],decisions:['Oylamalar','users'],rules:['Apartman kuralları','shield'],owners:['Kat malikleri','building'],...(admin?{governance:['Kararlar ve defter','file'],paperwork:['Evrak asistanı','file'],arrears:['Aidat ve gecikme','clock'],audit:['Denetim','shield'],advisory:['Danışmanlık dosyaları','users']}:{}),account:['Hesabım','users']};
 const nav=(k)=>`<button type="button" class="${state.page===k?'chosen':''}" data-go="${k}">${icon(pages[k][1],18)}${pages[k][0]}</button>`;
 const card=(t,body)=>`<section class="p-card"><h2>${h(t)}</h2>${body}</section>`;
 const form=(a,fields,t,id='')=>`<form class="p-form" data-api="${a}" data-id="${h(id)}">${fields}${submit(t)}<div role="alert"></div></form>`;
@@ -116,7 +117,7 @@ const day=d=>dateTR(d.slice(0,10));
 const money=c=>dailyFinanceUI.money(Number(c));
 const groups=[
   ['Günlük işlemler',['home','alerts','members','tickets','news','annual']],
-  ['Finans',['dues','expenses','arrears','audit']],
+  ['Finans',['dues','bank','expenses','arrears','audit']],
   ['Apartman yönetimi',['studio','decisions','rules','owners','governance','paperwork','advisory']],
   ['Kişisel',['account']]
 ];
@@ -147,6 +148,7 @@ function home(){
     quick('tickets','Talep aç','plus','request')+quick('annual','İş planı','calendar')+quick('decisions','Oylama','users')+quick('studio','Giderler','chart');
   const score=admin?YStudio.score():'—';
   const tasks=[];
+  if(admin)tasks.push(row('bank','credit','Banka hareketleri','Excel veya CSV ekstresi yükleyin'));
   if(unread())tasks.push(row('alerts','bell','Yeni bildirimler','Gelen kutusunu açın',unread()));
   if(needsInstall||supportsPush&&data.pushKey&&Notification.permission!=='granted')tasks.push(row('alerts','bell','Telefon bildirimlerini açın','Kararlar ve oylamalar için izin verin'));
   const nextDue=data.charges.filter(c=>!c.paid&&c.due>=todayISO()).sort((a,b)=>a.due.localeCompare(b.due))[0];
@@ -203,11 +205,18 @@ function members(){
     card('Daireler ve sakinler',list(data.members,r=>`<strong>Daire ${h(r.unit)} · ${h(r.name)} · ${labels[r.kind]}</strong><p>0${h(r.phone)} · ${r.active?r.enrolled?'Etkin':new Date(r.deadline)<new Date()?'Davet süresi doldu':'Davet bekliyor':'Pasif'}</p>
       <details><summary>Hesap türünü düzenle</summary>${form('kind',kindsSelect(r.kind),'Kaydet',r.id)}</details>${op('renew',r.id,'Yeni davet / şifre sıfırla')}${r.active?op('disable',r.id,'Erişimi kapat'):''}`));
 }
+function cardPayment(r){
+  if(r.paid)return '';
+  if(admin)return `<details class="bank-pay"><summary>${r.cardurl?'Kart bağlantısını yönet':'Kartla ödeme ekle'}</summary>
+  <p>Bu aidat için iyzico panelinde ayrı bir ödeme bağlantısı oluşturun. Alıcı ve tutarı kontrol edin. Ödemeyi panelden doğrulayıp bağlantıyı iyzico’da kapatın, ardından tahsilatı kaydedin.</p>
+  ${r.cardurl?h(r.cardurl)+op('unlinkCard',r.id,'Bağlantıyı kaldır'):form('cardLink',input('url','iyzico ödeme bağlantısı','url','','placeholder="https://iyzi.link/…"'),'Bağlantıyı yayınla',r.id)}</details>`;
+  return r.cardurl?`<div class="bank-pay"><a class="p-btn primary" href="${h(r.cardurl)}" target="_blank" rel="noopener noreferrer">Kartla öde · ${money(r.cents)}</a><p>iyzico’da alıcıyı ve tutarı kontrol edin. Ödediyseniz tekrar ödemeyin. Borç yönetici onayından sonra kapanır.</p></div>`:'';
+}
 function dues(){
   if(!finance)return card('Aidatlar','<p>Aidat bilgilerini dairenin maliki ve kiracısı görüntüleyebilir.</p>');
   const units=[...new Set((data.members||[]).filter(m=>m.active).map(m=>m.unit))];
   const create=admin?card('Aidat tanımla',units.length?form('charge',`<label>Daire<select name="unit"><option value="">Tüm aktif daireler</option>${units.map(u=>`<option>${h(u)}</option>`).join('')}</select></label>`+input('due','Son ödeme tarihi · Aidat dönemi bu tarihin ayıdır','date',period+'-28')+input('amount','Daire başına tutar (TL)','text','','inputmode="decimal"'),'Aidat oluştur'):nav('members')):'';
-  return create+card('Aidat kayıtları',list(data.charges,r=>`<strong>${h(r.unit)} · ${h(r.period)} · ${money(r.cents)}</strong><p>${r.paid?'Tahsil edildi · '+day(r.paid):'Son ödeme · '+day(r.due)+(r.due<todayISO()?' · Gecikti':'')}</p>${admin&&!r.paid?op('paid',r.id,'Tahsilatı kaydet'):''}`));
+  return create+card('Aidat kayıtları',list(data.charges,r=>`<strong>${h(r.unit)} · ${h(r.period)} · ${money(r.cents)}</strong><p>${r.paid?'Tahsil edildi · '+day(r.paid):'Son ödeme · '+day(r.due)+(r.due<todayISO()?' · Gecikti':'')}</p>${admin&&!r.paid?op('paid',r.id,'Tahsilatı kaydet'):''}${cardPayment(r)}`));
 }
 function tickets(){
   return (!admin?card('Yönetime talep ilet',form('request',text('body','Konu ve açıklama'),'Talebi gönder')):'')+
@@ -215,6 +224,7 @@ function tickets(){
       ${admin?form('reply',text('reply','Yönetimin yanıtı')+'<select name="status"><option>İşlemde</option><option>Tamamlandı</option></select>','Yanıtı kaydet',r.id):''}`));
 }
 function content(){
+  if(admin&&state.page==='bank')return bankPage();
   if(state.page==='alerts')return notificationPage();
   if(state.page==='account')return card(user.name,`<p>${admin?'Yönetici':labels[user.kind]+' · Daire '+h(user.unit)} · ${h(user.site)}</p>${op('logout','','Oturumu kapat')}`)+card('Şifre değiştir',form('password',input('old','Mevcut şifre','password')+input('password','Yeni şifre · En az 10 karakter','password','','minlength="10" maxlength="128"'),'Değiştir ve diğer oturumları kapat'));
   if(state.page==='home'){state.governancePeriod=period;state.units=currentUnits();return home();}
@@ -347,7 +357,7 @@ document.addEventListener('click',async e=>{
   }
   if(cmd){
     if(cmd==='reload'){await queue;location.reload();return;}
-    const prompts={remind:'Uygun kişilere telefon hatırlatması gönderilsin mi?',disable:'Sakin erişimi ve tüm oturumları kapatılsın mı?',renew:'Eski şifreyi ve açık oturumları iptal edip yeni davet oluşturulsun mu?',paid:'Bu aidatı tahsil ettiğinizi onaylıyor musunuz?'};
+    const prompts={unlinkCard:'Bu işlem bağlantıyı sadece Yönetir’den kaldırır. iyzico’da da kapattınız mı?',remind:'Uygun kişilere telefon hatırlatması gönderilsin mi?',disable:'Sakin erişimi ve tüm oturumları kapatılsın mı?',renew:'Eski şifreyi ve açık oturumları iptal edip yeni davet oluşturulsun mu?',paid:'Bu aidatı tahsil ettiğinizi onaylıyor musunuz?'};
     if(prompts[cmd]&&!confirm(prompts[cmd]))return;
     try{b.disabled=true;await action(cmd,{id})}catch(err){toast(err.message);b.disabled=false;}
     return;
@@ -363,6 +373,7 @@ const targetVote=new URLSearchParams(location.search).get('oy');
 if(initialAlert||targetVote)history.replaceState(null,'',location.pathname+location.hash);
 go(location.hash.slice(1) in pages&&Object.hasOwn(pages,location.hash.slice(1))?location.hash.slice(1):'home');
 connectDevice();
+if(admin&&sessionStorage.getItem('bank-result')){toast(sessionStorage.getItem('bank-result'));sessionStorage.removeItem('bank-result')}
 if(initialAlert){
   const detail=[...document.querySelectorAll('[data-receipt]')].find(d=>d.dataset.receipt===initialAlert);
   if(detail){detail.open=true;detail.scrollIntoView({block:'center'});}

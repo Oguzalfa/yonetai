@@ -353,3 +353,25 @@ body:has(.h-sheet[open]){overflow:hidden}
 .h-sheet .h-links button.chosen:after{color:white}
 .p-shell .arr-policy a:any-link{color:white}
 .p-shell .arr-policy a:focus-visible{outline-color:white}
+.bank{max-width:1150px;margin:auto}
+.bank h1{font-size:clamp(24px,3vw,34px);letter-spacing:-1px;margin:0 0 20px}
+.bank-top,.bank-grid,.bank-row{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.bank-file{cursor:pointer;padding:16px;border:1px dashed currentColor;border-radius:16px}
+.bank-file input[type=file]{padding:6px;border:0;background:white;font-size:14px}
+.bank-file input::file-selector-button{border:0;border-radius:9px;padding:12px;background:#12306b;color:white}
+.bank-history{max-height:300px;overflow:auto}
+.bank-row{grid-template-columns:1.3fr 1fr auto;align-items:center;border-top:1px solid currentColor;padding:16px 0}
+.bank-row strong,.bank-row small{display:block}
+.bank-row strong{font-size:20px}
+.bank-row p{margin:6px 0}
+.bank-check{display:flex;align-items:center;gap:10px;cursor:pointer;min-height:44px}
+.bank-check input{width:22px;height:22px}
+.bank-totals{background:#12306b;color:white;border-radius:13px;padding:14px;margin:12px 0;font-weight:700}
+#bank-preview{scroll-margin-top:90px}
+.bank [role=alert]:not(:empty){margin-bottom:16px}
+@media(max-width:900px){.bank-top,.bank-row,.bank-grid{grid-template-columns:minmax(0,1fr);gap:10px}.bank .p-btn{width:100%}.bank-top{gap:0}.bank-file{padding:10px}}
+
+.bank-pay{margin-top:12px;overflow-wrap:anywhere;color:#12306b}
+.bank-pay summary{font-weight:700;cursor:pointer;padding:12px 0}
+.bank-pay .p-btn{margin:8px 0;max-width:100%;white-space:normal;text-decoration:none}
+.bank-pay .p-form{margin-top:10px}

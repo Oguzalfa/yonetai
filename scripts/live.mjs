@@ -2,12 +2,13 @@ import {brandCSS,brandPrint} from "./brand.mjs";
 import {readFile,writeFile,cp,readdir,rm} from 'node:fs/promises';
 await import('./build.mjs');
 const read=p=>readFile(p,'utf8');
-const html=(await read('index.html')).replace(/<meta property="og:description".*?>/,'').replace('type="image/svg+xml" href="/favicon.svg"','type="image/png" href="/pist-navy-192.png"').replace('</head>','<link rel="manifest" href="/app.webmanifest"><link rel="apple-touch-icon" href="/app192.png"><link rel="stylesheet" href="/portal.css"></head>').replace(/<script src="\/(building-setup|premium).js" defer><\/script>/g,'').replace('<div id="app"></div>','<div id="app"><p class="p-loading">Arslan Apartmanı · Bağlanıyor…</p></div>');
+const html=(await read('index.html')).replace(/<meta property="og:description".*?>/,'').replace('type="image/svg+xml" href="/favicon.svg"','type="image/png" href="/pist-navy-192.png"').replace('</head>','<script defer src="/reader/papa.js"></script><script defer src="/reader/excel.js"></script>' + '<link rel="manifest" href="/app.webmanifest"><link rel="apple-touch-icon" href="/app192.png"><link rel="stylesheet" href="/portal.css"></head>').replace(/<script src="\/(building-setup|premium).js" defer><\/script>/g,'').replace('<div id="app"></div>','<div id="app"><p class="p-loading">Arslan Apartmanı · Bağlanıyor…</p></div>');
 await writeFile('dist/index.html',html);
 await cp('production/portal.css','dist/portal.css');
 const controllers=await read('production/controllers.js');
 const alerts=await read("production/alerts.js");
-const app=(await read('production/portal.js')).replace('/*SHARED*/',()=>controllers).replace('/*ALERTS*/',()=>alerts);
+const bankUI=await read('production/bank.js');
+const app=(await read('production/portal.js')).replace('/*BANK*/',()=>bankUI).replace('/*SHARED*/',()=>controllers).replace('/*ALERTS*/',()=>alerts);
 function adapt(src){
   return src.replaceAll('demo-yonetir','arslan').replaceAll('cinar-park','arslan').replaceAll('Çınar Park Sitesi','Arslan Apartmanı')
     .replaceAll('ÇINAR PARK SİTESİ · DEMO','ARSLAN APARTMANI')
@@ -56,3 +57,7 @@ for(const size of [192,512]){
   await writeFile('dist/app'+size+'.png',Buffer.from(png.trim(),'base64'));
 }
 await writeFile('dist/pist-navy-192.png',Buffer.from((await read('production/tab-icon.txt')).trim(),'base64'));
+
+await cp('node_modules/papaparse/papaparse.min.js','dist/reader/papa.js');
+await cp('node_modules/read-excel-file/bundle/read-excel-file.min.js','dist/reader/excel.js');
+for(const pkg of ['papaparse','read-excel-file'])await cp('node_modules/'+pkg+'/LICENSE','dist/reader/'+pkg+'-license.txt');
