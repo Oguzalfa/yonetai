@@ -48,6 +48,8 @@ var NAV={admin:[['overview','Genel Bakış','grid'],['units','Bağımsız Bölü
 NAV.auditor=[['audit','Denetim Merkezi','shield'],['governance','Kararlar & Giderler','file'],['settings','Yardım ve Ayarlar','settings']];
 NAV.advisor=[['advisory','Yönetim Danışmanlığı','users'],['settings','Yardım ve Ayarlar','settings']];
 NAV.lawyer=[['advisory','Hukuki Süreç Takibi','file'],['settings','Yardım ve Ayarlar','settings']];
+NAV.admin.push(['studio','Yönetim Merkezi','activity']);
+NAV.resident.push(['studio','Aidatım Nereye Gidiyor?','chart']);
 NAV.admin.splice(7,0,['premium','Paket ve Kontroller','shield']);
 ['advisor','lawyer','auditor'].forEach(function(role){NAV[role].splice(1,0,['premium','Paket ve Kontroller','shield']);});
 ['admin','advisor','lawyer','auditor'].forEach(function(role){NAV[role].splice(1,0,['paperwork','Evrak ve Defter Asistanı','file']);});
@@ -124,6 +126,8 @@ function decisionVotingAction(name,id){
   if(decisionVotingController.startDraft(source))go('decisions');
 }
 
+const YStudio=window.createYStudio({state,esc,icon,go,render,toast,dailyFinanceUI,governanceContext,governanceDomain,residentUnit,dateTR,decisionVotingController,
+  records:()=>({governanceStore,governanceStorageError,governanceStale})});
 function governanceContext() {
   return {tenantId:'demo-yonetir',buildingId:'cinar-park',period:state.governancePeriod,role:state.role,actorName:DEMO_ACCOUNTS[state.role]?.name || 'Demo kullanıcı'};
 }
@@ -329,6 +333,7 @@ function startDemoSession(role) {
 }
 
 function endDemoSession() {
+  YStudio.reset();
   documentController.resetSession();
   decisionVotingController.resetSession();
   arrearsController.resetSession();
@@ -413,8 +418,8 @@ function navLink(item){return '<button type="button" class="nav-link '+(state.pa
 function navSections(){
   if(state.role==='advisor'||state.role==='lawyer')return [['ÇALIŞMA ALANI',['advisory','arrears','rules','owners','decisions','paperwork']],['HİZMET VE DESTEK',['premium','settings']]];
   if(state.role==='auditor')return [['DENETİM',['audit','expenses','arrears','rules','owners','decisions','governance','paperwork']],['HİZMET VE DESTEK',['premium','settings']]];
-  if(state.role==='admin')return [['GÜNLÜK YÖNETİM',['overview','dues','expenses','annual','tickets','owners','decisions']],['BİNAMIZ',['rules','news','units','documents']],['YÖNETİR PRO',['arrears','advisory','paperwork','governance','audit','premium'],true],['DİĞER MODÜLLER',['bank','finance','meters','visitors','moves','bookings','polls','services'],true],['DESTEK',['settings']]];
-  if(state.role==='resident')return [['EVİM',['resident','dues','tickets','annual','rules','owners','decisions','news','documents']],['DİĞER İŞLEMLER',['meters','visitors','bookings','moves','polls','services'],true],['DESTEK',['settings']]];
+  if(state.role==='admin')return [['GÜNLÜK YÖNETİM',['overview','dues','expenses','annual','tickets','studio','owners','decisions']],['BİNAMIZ',['rules','news','units','documents']],['YÖNETİR PRO',['arrears','advisory','paperwork','governance','audit','premium'],true],['DİĞER MODÜLLER',['bank','finance','meters','visitors','moves','bookings','polls','services'],true],['DESTEK',['settings']]];
+  if(state.role==='resident')return [['EVİM',['resident','dues','tickets','annual','studio','rules','owners','decisions','news','documents']],['DİĞER İŞLEMLER',['meters','visitors','bookings','moves','polls','services'],true],['DESTEK',['settings']]];
   return [['GÜNLÜK İŞLER',['field','tickets','annual','rules','owners','news']],['DİĞER İŞLEMLER',['meters','moves'],true],['DESTEK',['settings']]];
 }
 function renderNavSection(group,nav){
@@ -480,7 +485,7 @@ function dashboard(){
   var pro=annualPlanPreview('admin');
   var work='<section class="work-panel work-open-orders"><div class="work-panel-head"><div><h2>Açık işler</h2><p>'+openTickets.length+' iş · '+urgent.length+' acil kayıt</p></div><button type="button" class="work-text-action" data-go="tickets">Tüm işler '+icon('arrow',14)+'</button></div><div class="work-orders">'+(openTickets.length?openTickets.slice().sort(function(a,b){return (a.priority==='Acil'?0:1)-(b.priority==='Acil'?0:1);}).slice(0,4).map(function(ticket){return '<button type="button" class="work-order" data-go="tickets"><span class="work-order-mark '+(ticket.priority==='Acil'?'urgent':'')+'">'+icon('tool',17)+'</span><span><strong>'+esc(ticket.title)+'</strong><small>'+esc(ticket.unit)+' · '+esc(ticket.owner)+'</small></span>'+badge(ticket.status)+icon('chevron',15)+'</button>';}).join(''):'<div class="work-empty">Açık iş bulunmuyor.</div>')+'</div></section>';
   var controls=expensePreview();
-  return '<div class="work-dashboard work-signature">'+header+scope+metrics+'<div class="work-main-grid"><div>'+financial+work+'</div><aside>'+attention+pro+controls+'</aside></div></div>';
+  return '<div class="work-dashboard work-signature">'+header+scope+YStudio.link()+metrics+'<div class="work-main-grid"><div>'+financial+work+'</div><aside>'+attention+pro+controls+'</aside></div></div>';
 }
 function residentUnitCode(){return DEMO_ACCOUNTS.resident.unit;}
 function residentUnit(){
@@ -952,7 +957,7 @@ function residentPage(){
   var requests='<section class="resident-panel resident-requests"><div class="resident-heading"><h2>Taleplerim</h2><span class="resident-count">'+activeTickets.length+' açık talep</span></div>'+
     (activeTickets.length?activeTickets.slice(0,3).map(function(ticket){return '<button type="button" class="resident-request-row" data-go="tickets"><span class="resident-request-icon">'+icon('tool',18)+'</span><span><strong>'+esc(ticket.title)+'</strong><small>'+esc(ticket.owner==='Atanmadı'?'Sorumlu atanması bekleniyor':ticket.owner)+'</small></span>'+badge(ticketStatus(ticket))+'</button>';}).join(''):'<p class="resident-empty">Açık talebiniz bulunmuyor. Bir ihtiyaç olduğunda yeni talep oluşturabilirsiniz.</p>')+
     '<button type="button" class="resident-link" data-go="tickets">Tüm taleplerimi görüntüle '+icon('arrow',14)+'</button></section>';
-  return '<div class="resident-workspace resident-first-release">'+head+'<div class="resident-home-top">'+account+daily+'</div>'+announcement+'<div class="resident-home-bottom">'+requests+'<div class="resident-records">'+annualPlanPreview('resident')+'</div></div></div>';
+  return '<div class="resident-workspace resident-first-release">'+head+'<div class="resident-home-top">'+account+daily+'</div>'+YStudio.link()+announcement+'<div class="resident-home-bottom">'+requests+'<div class="resident-records">'+annualPlanPreview('resident')+'</div></div></div>';
 }
 function fieldPage() {
   var tickets = visibleTickets();
@@ -1049,7 +1054,7 @@ else if(kind==='notifications'){heading='Bildirim Merkezi';var messages=['adviso
 else if(kind==='search'){heading='Arama Sonuçları';body='<form id="form-search"><label class="field">Arama<input name="q" minlength="1" maxlength="90" required placeholder="Daire, talep veya duyuru ara" value="'+esc(m.query||'')+'"></label></form>'+globalResults(m.query);}
 else if(kind==='info'){heading=m.title||'Detaylar';body='<div class="notice">'+icon('file',17)+' '+esc(m.body||'Bu ekran örnek verilerle çalışmaktadır.')+'</div>';}
 var canSubmit=['newTicket','serviceRequest','assignTicket','completeTicket','newNews','newVisitor','newDues','newBooking','newMove','newDocument','newPoll','search'].includes(kind);return '<div class="modal-scrim" data-action="modalBackdrop"><section class="modal" role="dialog" aria-modal="true" aria-label="'+esc(heading)+'"><div class="modal-head"><h3>'+esc(heading)+'</h3><button class="close-icon" data-action="closeModal" aria-label="Kapat">'+icon('close',17)+'</button></div><div class="modal-body">'+body+'</div><div class="modal-actions">'+button('Vazgeç','closeModal','','close')+(canSubmit?'<button type="submit" form="'+(kind==='newNews'?'form-news':kind==='newVisitor'?'form-visitor':kind==='newDues'?'form-dues':kind==='newBooking'?'form-booking':kind==='newMove'?'form-move':kind==='newDocument'?'form-document':kind==='newPoll'?'form-poll':kind==='search'?'form-search':kind==='assignTicket'?'form-ticket-assign':kind==='completeTicket'?'form-ticket-complete':'form-ticket')+'" class="btn primary">'+esc(({newBooking:'Başvuruyu Kaydet',newMove:'Bildirim Oluştur',newDocument:'Özeti Kaydet',newPoll:'Anketi Kaydet',newNews:'Duyuruyu Kaydet',newDues:'Tahakkuku Kaydet',search:'Ara',newTicket:'Talebi Kaydet',serviceRequest:'Talebi Kaydet',assignTicket:'Atamayı Kaydet',completeTicket:'Tamamlandı Olarak Kaydet'})[kind]||'Kaydet')+' '+icon('arrow',13)+'</button>':kind==='pay'?button('Simülasyonu Onayla','simulatePay','primary','check'):'')+'</div></section></div>';}
-function screen(){switch(state.page){case 'arrears':return arrearsController.page();case 'rules':return buildingRulesController.page();case 'decisions':return decisionVotingController.page();case 'owners':return ownersPage();case 'annual':return annualController.page();case 'expenses':return expensesPage();case 'paperwork':return documentController.page();case 'premium':return premiumController.page();case 'advisory':return advisoryController.page();case 'governance':case 'audit':return governancePage();case 'overview':return dashboard();case 'resident':return residentPage();case 'field':return fieldPage();case 'dues':return duesPage();case 'units':return unitsPage();case 'meters':return meterPage();case 'tickets':return ticketPage();case 'news':return newsPage();case 'visitors':return visitorPage();case 'services':return servicesPage();case 'finance':return financePage();case 'bookings':return bookingsPage();case 'documents':return documentsPage();case 'bank':return bankPage();case 'moves':return movesPage();case 'polls':return pollsPage();case 'settings':return settingsPage();default:return state.role==='resident'?residentPage():dashboard();}}
+function screen(){switch(state.page){case 'studio':return YStudio.page();case 'arrears':return arrearsController.page();case 'rules':return buildingRulesController.page();case 'decisions':return decisionVotingController.page();case 'owners':return ownersPage();case 'annual':return annualController.page();case 'expenses':return expensesPage();case 'paperwork':return documentController.page();case 'premium':return premiumController.page();case 'advisory':return advisoryController.page();case 'governance':case 'audit':return governancePage();case 'overview':return dashboard();case 'resident':return residentPage();case 'field':return fieldPage();case 'dues':return duesPage();case 'units':return unitsPage();case 'meters':return meterPage();case 'tickets':return ticketPage();case 'news':return newsPage();case 'visitors':return visitorPage();case 'services':return servicesPage();case 'finance':return financePage();case 'bookings':return bookingsPage();case 'documents':return documentsPage();case 'bank':return bankPage();case 'moves':return movesPage();case 'polls':return pollsPage();case 'settings':return settingsPage();default:return state.role==='resident'?residentPage():dashboard();}}
 function render() {
   const app = document.getElementById('app');
   if (!state.role) {

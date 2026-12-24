@@ -1,0 +1,78 @@
+.ys,.ys-launch{--ink:#112d60;--muted:#526780;--edge:#dfe7f0;color:var(--ink);font-size:14px;line-height:1.55;overflow-wrap:anywhere;text-align:left}
+.ys *,.ys-launch{box-sizing:border-box;min-width:0}
+.ys-launch{display:flex;width:100%;gap:16px;align-items:center;cursor:pointer;background:linear-gradient(108deg,#102952,#173f82);color:white;padding:17px 22px;border-radius:19px;border:0;margin:0 0 18px;font-family:inherit;box-shadow:0 6px 15px #18365a0e}
+.ys-launch>svg{margin-left:auto}
+.ys-launch strong{font-size:17px}
+.ys-launch small,.ys-hero small{display:block;color:#c3d9ff}
+.ys-badge{display:flex;align-items:baseline;padding:10px 13px;border-radius:13px;background:#ffffff17;font-weight:800;font-size:23px}
+.ys-badge small{font-size:12px}
+.ys-title,.ys-line,.ys-hero{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.ys-title h1,.ys h2,.ys h3{letter-spacing:-.035em;line-height:1.25;margin:0 0 9px;font-weight:750}
+.ys-title h1{font-size:clamp(25px,3vw,34px)}
+.ys-title>div>small,.ys-hero>div>small{letter-spacing:.12em;font-size:11px;font-weight:800}
+.ys h2{font-size:21px}
+.ys h3{font-size:17px}
+.ys nav{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;padding:5px;border:1px solid var(--edge);background:#fff;border-radius:18px;margin:16px 0 22px}
+.ys nav button,.ys-btn,.ys-stat{background:none;color:var(--ink);font:inherit;font-weight:700;border:0;cursor:pointer;transition:background .16s}
+.ys nav button{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:6px;padding:12px 2px;border-radius:13px;font-size:13px}
+.ys nav button:hover,.ys-btn:hover,.ys-stat:hover{background:#eaf2ff}
+.ys nav [aria-pressed=true],.ys .solid{background:#12306b;color:white}
+.ys-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;align-items:start}
+.ys-card,.ys-hero{border:1px solid var(--edge);background:white;padding:clamp(18px,2vw,28px);border-radius:22px;box-shadow:0 6px 22px #0e305408;margin-bottom:18px}
+.ys p,.ys small{color:var(--muted);white-space:pre-line;font-size:13px;font-weight:500}
+.ys small{display:block}
+.ys p{margin:7px 0 15px;font-size:14px}
+.ys-hero{background:linear-gradient(130deg,#112950,#174789);color:white;justify-content:flex-start;gap:24px}
+.ys-hero h2{color:white;margin-top:9px}
+.ys-hero p,.ys-hero small{color:#dbebff;margin-bottom:0}
+.ys-ring{display:grid;place-content:center;position:relative;flex:none;width:122px;height:122px;text-align:center;border-radius:50%;background:conic-gradient(#7ee6d5 var(--p),#ffffff25 0)}
+.ys-ring:before{content:'';position:absolute;inset:9px;border-radius:50%;background:#123567}
+.ys-ring>*{position:relative}
+.ys-ring strong,.ys-big{font-size:36px;font-weight:800;letter-spacing:-.05em;line-height:1.2}
+.ys-big{margin:20px 0}
+.ys-btn{display:inline-flex;align-items:center;gap:8px;justify-content:center;text-align:left;min-height:45px;margin:9px 7px 0 0;max-width:100%;background:#eef4fd;border-radius:12px;padding:11px 15px}
+.ys-btn:disabled{opacity:.55}
+.ys-stat{display:block;width:100%;text-align:left;padding:10px 4px;border-radius:12px}
+.ys-line{padding:9px 0;flex-wrap:wrap;gap:5px}
+.ys-line strong{font-size:15px}
+.ys-line small{font-weight:500}
+.ys article{border-top:1px solid var(--edge);margin-top:16px;padding:14px 0;break-inside:avoid}
+.ys progress{appearance:none;width:100%;height:7px;border:0;border-radius:6px;overflow:hidden;accent-color:#2465a9;background:#edf2fa;margin-bottom:6px}
+.ys progress::-webkit-progress-bar{background:#edf2fa}
+.ys progress::-webkit-progress-value{background:#2167a8;border-radius:6px}
+.ys form{display:grid;gap:14px;margin-top:16px}
+.ys label{font-size:13px;font-weight:700;display:grid;gap:6px}
+.ys input,.ys textarea,.ys select{display:block;color:#162d4c;background:#f9fbfe;border:1px solid #ced9e8;border-radius:11px;font:inherit;font-weight:500;font-size:16px;padding:10px;width:100%;min-height:46px;max-width:100%}
+.ys textarea{min-height:94px;resize:vertical}
+.ys .ys-check{display:flex;align-items:center;gap:12px;font-size:15px;cursor:pointer;padding:10px 0;border-bottom:1px solid var(--edge)}
+.ys .ys-check input{width:21px;height:21px;min-height:0;accent-color:#12306b}
+.ys .ys-notice,.ys [role=alert]{padding:15px;background:#e4f7f3;border-radius:12px;font-weight:700}
+.ys .ys-negative,.ys [role=alert]{color:#9c322b}
+.ys [role=alert]{background:#fff2ee;margin-bottom:16px}
+.ys [hidden]{display:none!important}
+.ys table{font-size:12px;width:100%;border-collapse:collapse}
+.ys th,.ys td{border:1px solid #ccd8e8;padding:8px;text-align:left}
+.ys-sign{line-height:3}
+.ys-report,.ys-content{scroll-margin-top:100px}
+@media(max-width:1000px){.ys nav{grid-template-columns:repeat(4,minmax(0,1fr))}.ys-grid{grid-template-columns:1fr;gap:0}.ys form .ys-grid{gap:14px}}
+@media(max-width:620px){
+.ys-title{flex-wrap:wrap;gap:6px}.ys-title label{display:flex;align-items:center;justify-content:space-between;width:100%}.ys-title input{width:58%}
+.ys nav{grid-template-columns:repeat(3,minmax(0,1fr));gap:2px;margin:12px 0}.ys nav button{font-size:12px;padding:9px 1px}.ys nav button:last-child{grid-column:span 3;flex-direction:row;min-height:44px}
+.ys-launch{padding:14px;gap:10px}.ys-launch strong{font-size:15px}.ys-launch small{font-size:12px}.ys-launch svg{flex:none}.ys-badge{font-size:19px;padding:8px}
+.ys-hero{gap:12px;flex-wrap:wrap}.ys-hero>div:last-child{flex:1 1 130px}.ys-ring{width:90px;height:90px}.ys-ring strong{font-size:28px}
+.ys-card,.ys-hero{border-radius:17px;padding:16px;margin-bottom:12px}.ys h2{font-size:19px}
+.ys-btn{margin-right:0;width:100%}.ys-line b{font-size:14px}.ys td,.ys th{padding:6px 3px}
+}
+@media print{
+body:has(.ys) :is(.sidebar,.mobile-nav,.topbar,.ys nav,.ys-btn,.ys-no-print,.ys-title label,.ys-grid:has(.ys-report)>div:not(.ys-report)){display:none!important}
+body:has(.ys) :is(.app,.main-wrap,.page,.ys-grid,.ys,.ys-card){display:block!important;overflow:visible!important;width:100%!important;height:auto!important;max-height:none!important;margin:0!important;box-shadow:none!important;border:none!important;padding:0!important}
+.ys td{height:39px}.ys tr{break-inside:avoid}
+}
+.ys nav button[aria-pressed=true],.ys .ys-btn.solid:hover{background:#12306b;color:white}
+.ys button:focus-visible,.ys-launch:focus-visible{outline:3px solid #478ad7;outline-offset:2px}
+.ys input[type=file]{font-size:14px}
+@media print{
+ body:has(.ys) :is(header,.top-bar,.mobile-header,.mobile-bottom,.account-menu,.ys-launch){display:none!important}
+ .ys .ys-title{margin-bottom:18px}
+ .ys article{break-inside:avoid}
+}

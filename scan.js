@@ -59,7 +59,7 @@
       };
     });
   }
-  window.YonetirScan={panel,store:(key,file)=>dbAction('put',key,file),remove:key=>dbAction('delete',key)};
+  window.YonetirScan={panel,parse,extract,store:(key,file)=>dbAction('put',key,file),remove:key=>dbAction('delete',key)};
   const root=location.origin+'/reader/';
   let loading;
   async function ocr(canvas,job){
@@ -122,6 +122,14 @@
       text+='\n'+(scanned?await ocr(canvas,job):line);
     }
     return text;
+  }
+  async function extract(file,status){
+    if(file.size>10000000||!['image/jpeg','image/png','image/webp','application/pdf'].includes(file.type))throw Error('10 MB altında PDF, JPG, PNG veya WebP seçin.');
+    const job={status,preview:()=>{}};
+    const timeout=new Promise((_,reject)=>{job.fail=()=>reject(Error('Belge okunamadı. Elle girin.'));});
+    const timer=setTimeout(job.fail,90000);
+    try{return await Promise.race([read(file,job),timeout]);}
+    finally{clearTimeout(timer); job.cancelled=true; job.worker?.terminate(); job.pdf?.destroy();}
   }
   function undo(panel){
     for(const [field,original,applied] of panel.changes||[]){

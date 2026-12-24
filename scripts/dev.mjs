@@ -7,6 +7,7 @@ const port = Number(process.env.PORT || 8789);
 const staticFiles = new Map([
   ['/', 'index.html'],
   ['/index.html', 'index.html'],
+  ['/studio.js','studio.js'], ['/studio.css','studio.css'],
   ['/scan.js','scan.js'], ['/scan.css','scan.css'],
   ['/app.js', 'app.js'],
   ['/arrears-workflows.js', 'arrears-workflows.js'],
