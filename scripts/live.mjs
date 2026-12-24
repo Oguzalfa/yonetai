@@ -7,8 +7,9 @@ await writeFile('dist/index.html',html);
 await cp('production/portal.css','dist/portal.css');
 const controllers=await read('production/controllers.js');
 const alerts=await read("production/alerts.js");
+const checkoutUI=await read('production/checkout.js');
 const bankUI=await read('production/bank.js');
-const app=(await read('production/portal.js')).replace('/*BANK*/',()=>bankUI).replace('/*SHARED*/',()=>controllers).replace('/*ALERTS*/',()=>alerts);
+const app=(await read('production/portal.js')).replace('/*CHECKOUT*/',()=>checkoutUI).replace('/*BANK*/',()=>bankUI).replace('/*SHARED*/',()=>controllers).replace('/*ALERTS*/',()=>alerts);
 function adapt(src){
   return src.replaceAll('demo-yonetir','arslan').replaceAll('cinar-park','arslan').replaceAll('Çınar Park Sitesi','Arslan Apartmanı')
     .replaceAll('ÇINAR PARK SİTESİ · DEMO','ARSLAN APARTMANI')

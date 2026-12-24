@@ -375,3 +375,10 @@ body:has(.h-sheet[open]){overflow:hidden}
 .bank-pay summary{font-weight:700;cursor:pointer;padding:12px 0}
 .bank-pay .p-btn{margin:8px 0;max-width:100%;white-space:normal;text-decoration:none}
 .bank-pay .p-form{margin-top:10px}
+.payment-receipt{box-sizing:border-box;width:min(430px,94vw);margin:auto;padding:clamp(16px,5vw,30px);color:#12306b;background:white;border:1px solid #12306b30;border-radius:20px;overflow-wrap:anywhere;max-height:92dvh;overflow:auto}
+.payment-receipt::backdrop{background:#12306b85}
+.payment-receipt dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;padding:18px 0;border-block:1px solid #12306b35}
+.payment-receipt dd{text-align:right;font-weight:bold;margin:0}
+.payment-receipt button{margin-top:8px;width:100%}
+.bank-pay input{font-size:16px;min-width:0;max-width:100%}
+@media print{body:has(.payment-receipt)>:not(.payment-receipt),.payment-receipt button{display:none!important}.payment-receipt::backdrop{background:none}.payment-receipt{position:static!important;max-height:none;overflow:visible;width:100%;border:none}}
