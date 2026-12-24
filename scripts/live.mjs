@@ -1,3 +1,4 @@
+import {brandCSS,brandPrint} from "./brand.mjs";
 import {readFile,writeFile,cp,readdir,rm} from 'node:fs/promises';
 await import('./build.mjs');
 const read=p=>readFile(p,'utf8');
@@ -39,10 +40,13 @@ function adapt(src){
     .replaceAll('-demo.csv','.csv');
 }
 for(const f of await readdir('dist')){
+  if(f.endsWith('.css')){await writeFile('dist/'+f,brandCSS(await read('dist/'+f)));continue;}
   if(!f.endsWith('.js'))continue;
   if(!html.includes('"/'+f+'"')){await rm('dist/'+f);continue;}
   const source=f==='app.js'?app:await read(f);
-  await writeFile('dist/'+f,adapt(source));
+  const output=adapt(source);
+  const printFiles=['decision-voting-print.js','building-rules-ui.js','arrears-ui.js'];
+  await writeFile('dist/'+f,printFiles.includes(f)?brandPrint(output):output);
 }
 
 await cp('production/sw.js','dist/sw.js');

@@ -281,3 +281,18 @@ body:has(.h-sheet[open]){overflow:hidden}
 @media (prefers-reduced-motion:reduce){
   .p-shell *,.p-entry *,.h-sheet *{animation:none!important;transition:none!important;scroll-behavior:auto!important}
 }
+
+/* Keep controls and status feedback legible without relying on hue. */
+:root{accent-color:#12306b;caret-color:#12306b}
+::selection{background:#cbd9ee;color:#12306b}
+:is(.p-shell,.p-entry,dialog) :any-link{color:#204584}
+:is(.p-shell,.p-entry,dialog) :is(input,textarea)::placeholder{color:#506587;opacity:1}
+:is(.p-shell,.p-entry,dialog) [role=alert]:not(:empty),.ys .ys-negative{
+  color:#12306b;background:#e8eef8;border-inline-start:4px solid #12306b;padding:10px 12px;font-weight:700
+}
+:is(.p-shell,.p-entry,dialog) :is(input,textarea,select)[aria-invalid=true]{border:2px dashed #12306b}
+.p-shell .vote-workspace{--vote-yes:#12306b;--vote-no:#204584;--vote-abstain:#506587}
+.vote-workspace :is(.vote-dot.yes,.vote-bar-track .yes){background:#12306b}
+.vote-workspace :is(.vote-dot.no,.vote-bar-track .no){background:repeating-linear-gradient(135deg,#204584 0 3px,#cbd9ee 3px 5px)}
+.vote-workspace :is(.vote-dot.abstain,.vote-bar-track .abstain){background:#b7d1f5;box-shadow:inset 0 0 0 1px #506587}
+.vote-workspace .vote-choice:has(input:checked){outline:2px solid #12306b;outline-offset:1px}
