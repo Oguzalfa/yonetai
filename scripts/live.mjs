@@ -1,7 +1,7 @@
 import {readFile,writeFile,cp,readdir,rm} from 'node:fs/promises';
 await import('./build.mjs');
 const read=p=>readFile(p,'utf8');
-const html=(await read('index.html')).replace(/<meta property="og:description".*?>/,'').replace('</head>','<link rel="manifest" href="/app.webmanifest"><link rel="apple-touch-icon" href="/app192.png"><link rel="stylesheet" href="/portal.css"></head>').replace(/<script src="\/(building-setup|premium).js" defer><\/script>/g,'').replace('<div id="app"></div>','<div id="app"><p class="p-loading">Arslan Apartmanı · Bağlanıyor…</p></div>');
+const html=(await read('index.html')).replace(/<meta property="og:description".*?>/,'').replace('type="image/svg+xml" href="/favicon.svg"','type="image/png" href="/yonetir-p192.png"').replace('</head>','<link rel="manifest" href="/app.webmanifest"><link rel="apple-touch-icon" href="/yonetir-p192.png"><link rel="stylesheet" href="/portal.css"></head>').replace(/<script src="\/(building-setup|premium).js" defer><\/script>/g,'').replace('<div id="app"></div>','<div id="app"><p class="p-loading">Arslan Apartmanı · Bağlanıyor…</p></div>');
 await writeFile('dist/index.html',html);
 await cp('production/portal.css','dist/portal.css');
 const controllers=await read('production/controllers.js');
@@ -49,5 +49,5 @@ await cp('production/sw.js','dist/sw.js');
 await cp('production/app.webmanifest','dist/app.webmanifest');
 for(const size of [192,512]){
   const png=await read('production/icon'+size+'.txt');
-  await writeFile('dist/app'+size+'.png',Buffer.from(png.trim(),'base64'));
+  await writeFile('dist/yonetir-p'+size+'.png',Buffer.from(png.trim(),'base64'));
 }
