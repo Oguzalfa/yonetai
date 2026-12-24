@@ -105,6 +105,38 @@ async def check_expenses(page, artifacts):
     await expect(row).to_have_count(1)
     await page.locator("#governance-expense-filter").select_option("all")
 
+    await page.locator('[data-action="govReview"]').click()
+    await expect(page.locator('[data-gov-expense]')).to_have_count(3)
+    await expect(page.locator('.df-table .matched')).to_have_count(0)
+    await page.locator('[data-action="govReview"]').click()
+    await expect(page.locator('[data-gov-expense]')).to_have_count(4)
+    await expect(page.locator('.df-insights summary')).to_contain_text("masraf kaydı yok")
+    await page.locator('[data-action="govExpense"]').first.click()
+    await submit(page, "form-gov-expense", {
+        "title": "İkinci alım", "date": "2026-12-18",
+        "supplier": "QA Sentetik Temizlik Tedarikçisi.", "amount": "1234,56",
+    })
+    await expect(total).to_have_attribute("data-cents", str(initial + 123456))
+    await page.locator('[data-confirm-expense]').check()
+    await page.locator('button[form="form-gov-expense"]').click()
+    await expect(total).to_have_attribute("data-cents", str(initial + 246912))
+    async def period(value):
+        await page.locator('#governance-period').evaluate(
+            "(el,v)=>{el.value=v;el.dispatchEvent(new Event('change',{bubbles:true}))}",value)
+    await period("2027-01")
+    await page.locator('[data-action="govExpense"]').first.click()
+    await submit(page, "form-gov-expense", {
+        "title": "Ocak alımı", "date": "2027-01-18",
+        "supplier": "QA Sentetik Temizlik Tedarikçisi", "amount": "1234,56",
+    })
+    await expect(page.locator('.df-insights summary')).to_contain_text("azalış")
+    await page.locator('.df-insights summary').click()
+    await expect(page.locator('.df-rank').filter(has_text="QA Sentetik")).to_contain_text("2.469,12")
+    await page.set_viewport_size({"width":320,"height":700})
+    assert await page.evaluate("document.body.scrollWidth<=innerWidth")
+    await at_desktop(page)
+    await period("2026-12")
+
     await base.go(page, "finance")
     await expect(page.locator(".page-finance .chart-wrap")).to_have_count(0)
     await no_meters(page, "admin finance")

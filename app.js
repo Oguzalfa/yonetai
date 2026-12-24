@@ -195,6 +195,12 @@ function governanceAction(action,id) {
     state.governanceTab = id;
     go('governance');return;
   }
+  if (action === 'govReview' && state.page==='expenses') {
+    state.governanceFilter=state.governanceFilter==='review'?'all':'review';
+    render();
+    document.querySelector('#governance-expense-filter')?.focus();
+    return;
+  }
   if (action === 'govFilter') {
     if (!['all','missing','mismatch','matched'].includes(id)) return;
     state.governanceFilter = id;state.governanceTab = 'expenses';go(state.page==='expenses'?'expenses':'governance');return;
@@ -229,6 +235,27 @@ async function submitGovernanceForm(formId,values) {
     const attachment=form?.querySelector('[data-scan]')?.scanFile;
     if(type==='expense.create' && values.scanRef?.trim()){
       next=governanceDomain.apply(next,governanceContext(),{type:'expense.evidence',expenseId:next.expenses.at(-1).id,reference:values.scanRef,title:values.title,amount:values.amount,body:values.note||values.title});
+    }
+    if(type==='expense.create'){
+      const candidate=next.expenses.at(-1);
+      const existing=dailyFinanceUI.similar(governanceDomain.select(governanceStore,governanceContext()).expenses,candidate);
+      if(existing){
+        const signature=JSON.stringify([existing.id,candidate.supplier,candidate.date,candidate.amountCents,values.scanRef]);
+        const confirmation=form.querySelector('[data-confirm-expense]');
+        if(!confirmation?.checked || confirmation.dataset.confirmExpense!==signature){
+          const warning=form.querySelector('[data-gov-error]');
+          warning.hidden=false;
+          warning.textContent='Aynı gün, aynı tedarikçi ve aynı tutarla bir kayıt var. '+existing.title+' · '+existing.supplier+' · '+dailyFinanceUI.money(existing.amountCents);
+          const label=document.createElement('label');
+          const check=document.createElement('input');
+          check.type='checkbox';
+          check.dataset.confirmExpense=signature;
+          label.append(check,' Ayrı bir harcama olduğunu kontrol ettim. Yeniden kaydet.');
+          warning.append(label);
+          check.focus();
+          return;
+        }
+      }
     }
     if(attachment){
       const item=type==='expense.create'?next.expenses.at(-1):next.expenses.find(x=>x.id===values.expenseId);
