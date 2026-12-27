@@ -130,6 +130,15 @@ const shortName=user.name.trim().split(/\s+/)[0];
 const initials=user.name.trim().split(/\s+/).slice(0,2).map(w=>w[0]).join('').toLocaleUpperCase('tr');
 const dock=admin?[['home','Özet','home'],['dues','Aidatlar'],['members','Sakinler'],['tickets','Talepler','message']]:[['home','Evim','home'],['dues','Aidatım'],['tickets','Talepler','message'],['news','Duyurular']];
 const quick=(to,t,sign,extra='')=>`<button data-go="${to}" data-fast="${extra}"><i>${icon(sign,23)}</i><span>${t}</span></button>`;
+function homeMenu(){
+  const order=['dues','bank','expenses','tickets','members','news','annual','decisions','rules','studio','owners','governance','paperwork','arrears','audit','advisory','alerts','account'];
+  const signs={news:'mail',decisions:'check',account:'settings',paperwork:'spark',advisory:'message',audit:'chart',governance:'copy'};
+  const keys=[...new Set([...order,...Object.keys(pages)])].filter(k=>k!=='home'&&Object.hasOwn(pages,k));
+  return `<nav class="home-menu" aria-label="Ana sayfa işlemleri">
+    <div class="home-menu-title"><h2>Menü</h2><button type="button" data-search-menu>${icon('search',16)} İşlem ara</button></div>
+    <div class="home-menu-items">${keys.map(k=>`<button type="button" data-go="${k}">${icon(signs[k]||pages[k][1],23)}<span>${h(pages[k][0])}</span></button>`).join('')}</div>
+  </nav>`;
+}
 function home(){
   const month=new Date(period+'-15').toLocaleDateString('tr-TR',{month:'long',year:'numeric'});
   const monthly=data.charges.filter(c=>c.period===period);
@@ -173,8 +182,8 @@ function home(){
       ${admin&&expected?`<progress max="100" value="${ratio}"></progress><span>%${ratio} tahsil edildi</span>`:`<span>${monthly.length?'Bu ay ödenen '+money(paid):'Bu ay aidat tanımlanmadı'}</span>`}</span>
       <span class="h-sub"><span>${admin?'Bu ayın tahakkuku':'Bu ayın aidatı'}<b>${money(expected)}</b></span><span>${admin?'Toplam alacak':'Geciken tutar'}<b>${money(admin?balance:sum(overdue))}</b></span></span></button>`:`<button class="h-summary" data-go="alerts"><span class="h-total"><small>${h(labels[user.kind])}</small><strong>Bildirimler</strong><span>${unread()} okunmamış</span></span></button>`}
     <section class="h-short"><h2>Hızlı işlemler</h2><div>${actions}</div></section>
-    ${admin?`<button class="h-studio" data-go="studio"><i style="--rate:${Number(score)||0}%"><b>${h(score)}</b></i><span><strong>Yönetim Merkezi</strong><small>${score==='—'?'Bina puanı için kayıt bekleniyor':'Bina sağlık puanı · '+score+'/100'}<br>Teklifler, arşiv ve nakit akışı</small></span>${icon('chevron',17)}</button>`:''}</div>
-    <div>${section('Takip listesi','',tasks.join('')||row('tickets','check','Bekleyen işlem yok','Talepleri görüntüle'))}
+    ${admin?`<button class="h-studio" data-go="studio"><i style="--rate:${Number(score)||0}%"><b>${h(score)}</b></i><span><strong>Yönetim Merkezi</strong><small>${score==='—'?'Bina puanı için kayıt bekleniyor':'Bina sağlık puanı · '+score+'/100'}<br>Teklifler, arşiv ve nakit akışı</small></span>${icon('chevron',17)}</button>`:''}${section('Takip listesi','',tasks.join('')||row('tickets','check','Bekleyen işlem yok','Talepleri görüntüle'))}</div>
+    <div>${homeMenu()}
     ${section('Duyurular','news',news)}
     ${admin?section('Bu ayın giderleri','expenses',row('expenses','chart',expenses?money(expenses.totalExpenseCents):'Giderler alınamadı',expenses?expenses.expenseCount+' masraf kaydı':'Masrafları inceleyin')):''}</div></div></div>`;
 }
