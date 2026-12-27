@@ -62,3 +62,6 @@ await writeFile('dist/pist-navy-192.png',Buffer.from((await read('production/tab
 await cp('node_modules/papaparse/papaparse.min.js','dist/reader/papa.js');
 await cp('node_modules/read-excel-file/bundle/read-excel-file.min.js','dist/reader/excel.js');
 for(const pkg of ['papaparse','read-excel-file'])await cp('node_modules/'+pkg+'/LICENSE','dist/reader/'+pkg+'-license.txt');
+
+import {startup} from './startup.mjs';
+await startup(html);

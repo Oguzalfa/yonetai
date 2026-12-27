@@ -7,12 +7,12 @@ function dateTR(s){if(!s)return '—';var d=new Date(s+'T12:00:00');return Numbe
 function button(text,act,style,ic,extra){return '<button type="button" class="btn '+(style||'')+'" data-action="'+act+'" '+(extra||'')+'>'+(ic?icon(ic,14):'')+esc(text)+'</button>';}
 function title(over,head,sub,actions){return '<div class="page-title"><div><div class="eyebrow">'+over+'</div><h1>'+head+'</h1><p class="subtitle">'+sub+'</p></div><div class="header-actions">'+(actions||'')+'</div></div>';}
 function csvDownload(filename,cols,rows){var csv='\uFEFF'+[cols].concat(rows).map(function(row){return row.map(function(v){return '"'+String(v==null?'':v).replace(/"/g,'""')+'"';}).join(';');}).join('\r\n');var url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));var a=document.createElement('a');a.href=url;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(url);},1000);toast('CSV dosyası oluşturuldu.');}
-var advisoryController=window.YonetirAdvisoryController.create({state:function(){return state;},plan:function(){return premiumController.current();},actor:function(){return accounts[state.role]?.name||'Demo kullanıcı';},helpers:{esc:esc,icon:icon,dateTR:dateTR,title:title,button:button},render:render,go:go,openModal:openModal,toast:toast});
+var advisoryController=deferredController(()=>window.YonetirAdvisoryController.create({state:function(){return state;},plan:function(){return premiumController.current();},actor:function(){return accounts[state.role]?.name||'Demo kullanıcı';},helpers:{esc:esc,icon:icon,dateTR:dateTR,title:title,button:button},render:render,go:go,openModal:openModal,toast:toast}));
 var governanceDomain = window.YonetirGovernance;
-var governanceUI = window.YonetirGovernanceUI.create({esc:esc,icon:icon,dateTR:dateTR,title:title,button:button});
+var governanceUI = deferredController(()=>window.YonetirGovernanceUI.create({esc:esc,icon:icon,dateTR:dateTR,title:title,button:button}));
 var dailyFinanceUI = window.YonetirDailyFinanceUI.create({esc:esc,icon:icon,dateTR:dateTR,title:title,domain:governanceDomain});
-var ownersGuideUI=window.YonetirOwnersGuideUI.create({esc:esc,icon:icon,title:title,dateTR:dateTR});
-var annualController = window.YonetirAnnualPlanController.create({state:function(){return state;},actor:function(){return accounts[state.role]?.name||'Demo kullanıcı';},helpers:{esc:esc,icon:icon,dateTR:dateTR,title:title},render:render,go:go,openModal:openModal,toast:toast,today:todayISO});
+var ownersGuideUI=deferredController(()=>window.YonetirOwnersGuideUI.create({esc:esc,icon:icon,title:title,dateTR:dateTR}));
+var annualController = deferredController(()=>window.YonetirAnnualPlanController.create({state:function(){return state;},actor:function(){return accounts[state.role]?.name||'Demo kullanıcı';},helpers:{esc:esc,icon:icon,dateTR:dateTR,title:title},render:render,go:go,openModal:openModal,toast:toast,today:todayISO}));
 var GOVERNANCE_STORAGE_KEY = 'yonetir-governance-v1';
 var governanceStorageError = '';
 var governanceStale = false;
@@ -21,12 +21,12 @@ state.governancePeriod = period;
 state.governanceTab = 'expenses';
 state.governanceFilter = 'all';
 var governanceStore = readGovernanceStore();
-var documentController=window.YonetirDocumentController.create({state:function(){return state;},plan:function(){return premiumController.current();},actor:function(){return accounts[state.role]?.name||'Demo kullanıcı';},helpers:{esc:esc,icon:icon,dateTR:dateTR,title:title},render:render,go:go,toast:toast,meeting:function(id){if(!governanceStore||governanceStorageError||!['admin','auditor'].includes(state.role))return null;return governanceDomain.select(governanceStore,governanceContext()).meetings.find(function(m){return m.id===id;})||null;}});
-var decisionVotingController=window.YonetirDecisionVotingController.create({state:function(){return state;},context:decisionVotingContext,helpers:{esc:esc,icon:icon,dateTR:dateTR,title:title},render:render,go:go,toast:toast});
+var documentController=deferredController(()=>window.YonetirDocumentController.create({state:function(){return state;},plan:function(){return premiumController.current();},actor:function(){return accounts[state.role]?.name||'Demo kullanıcı';},helpers:{esc:esc,icon:icon,dateTR:dateTR,title:title},render:render,go:go,toast:toast,meeting:function(id){if(!governanceStore||governanceStorageError||!['admin','auditor'].includes(state.role))return null;return governanceDomain.select(governanceStore,governanceContext()).meetings.find(function(m){return m.id===id;})||null;}}));
+var decisionVotingController=deferredController(()=>window.YonetirDecisionVotingController.create({state:function(){return state;},context:decisionVotingContext,helpers:{esc:esc,icon:icon,dateTR:dateTR,title:title},render:render,go:go,toast:toast}));
 
 
-var arrearsController=window.YonetirArrearsUI.create({state:function(){return state;},context:workflowContext,helpers:{esc:esc,icon:icon,dateTR:dateTR,title:title},render:render,go:go,openModal:openModal,toast:toast,today:todayISO,debtSource:arrearsDebtSource,handoff:workflowHandoff});
-var buildingRulesController=window.YonetirBuildingRulesUI.create({state:function(){return state;},context:workflowContext,helpers:{esc:esc,icon:icon,dateTR:dateTR,title:title},units:function(){return state.units.map(function(u){return {unit:u.unit,name:u.name};});},render:render,go:go,openModal:openModal,toast:toast,handoff:workflowHandoff});
+var arrearsController=deferredController(()=>window.YonetirArrearsUI.create({state:function(){return state;},context:workflowContext,helpers:{esc:esc,icon:icon,dateTR:dateTR,title:title},render:render,go:go,openModal:openModal,toast:toast,today:todayISO,debtSource:arrearsDebtSource,handoff:workflowHandoff}));
+var buildingRulesController=deferredController(()=>window.YonetirBuildingRulesUI.create({state:function(){return state;},context:workflowContext,helpers:{esc:esc,icon:icon,dateTR:dateTR,title:title},units:function(){return state.units.map(function(u){return {unit:u.unit,name:u.name};});},render:render,go:go,openModal:openModal,toast:toast,handoff:workflowHandoff}));
 function workflowContext(){
   var context=decisionVotingContext();
   context.unit=state.role==='resident'?residentUnitCode():null;

@@ -1,45 +1,6 @@
-(async function(){
+window.openYonetir=async function(host){
 'use strict';
-const app=document.querySelector('#app');
-const h=x=>String(x??'').replace(/[&<>"']/g,k=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[k]));
-async function api(action,body={}){
-  const r=await fetch('/api/portal',{method:'POST',headers:{'Content-Type':'application/json','X-Yonetir':'1'},body:JSON.stringify({...body,action}),cache:'no-store'});
-  const json=await r.json().catch(()=>({error:'Bağlantıyı kontrol edin.'}));
-  if(!r.ok)throw Object.assign(Error(json.error||'İşlem başarısız.'),{status:r.status});
-  return json;
-}
-const input=(name,text,type='text',value='',extra='')=>`<label>${text}<input name="${name}" type="${type}" required value="${h(value)}" ${extra}></label>`;
-const tel=input('phone','Cep telefonu','tel','','placeholder="05XX XXX XX XX" autocomplete="username" maxlength="24"');
-const submit=t=>`<button type="submit" class="p-btn primary">${t}</button>`;
-const logo='<img class="p-logo" src="/logo-lockup.svg" alt="PIST Yönetir">';
-const invitation=new URLSearchParams(location.hash.slice(1)).get('davet');
-if(invitation)history.replaceState(null,'',location.pathname);
-function login(activate=false,message=''){
-  app.innerHTML=`<main class="p-entry"><section><div class="p-photo">${logo}<strong>Arslan Apartmanı</strong></div><form class="p-form">
-    <small>YÖNETİCİ VE SAKİN GİRİŞİ</small><h1>${activate?'Hesabınızı etkinleştirin':'Hoş geldiniz'}</h1>
-    ${tel}${activate?input('code','Tek kullanımlık davet kodu','text',invitation||'','autocomplete="off" autocapitalize="none"'):''}
-    ${input('password',activate?'Yeni şifre · En az 10 karakter':'Şifre','password','',activate?'minlength="10" maxlength="128" autocomplete="new-password"':'autocomplete="current-password"')}
-    ${activate?input('repeat','Yeni şifreyi tekrar girin','password','','autocomplete="new-password"'):''}
-    <div role="alert">${h(message)}</div>${submit(activate?'Şifremi oluştur':'Giriş yap')}
-    <button type="button" class="p-btn">${activate?'Girişe dön':'Davet kodum var'}</button>
-    <small>Yetkiniz hesabınıza göre belirlenir. Davet veya şifre yenileme için yöneticinize başvurun.</small>
-    </form></section></main>`;
-  const f=app.querySelector('form');
-  f.querySelector('[type=button]').onclick=()=>login(!activate);
-  f.onsubmit=async e=>{
-    e.preventDefault();const v=Object.fromEntries(new FormData(f));
-    const btn=f.querySelector('[type=submit]');btn.disabled=true;
-    try{
-      if(activate&&v.password!==v.repeat)throw Error('Şifreler eşleşmiyor.');
-      delete v.repeat;
-      await api(activate?'activate':'login',v);
-      if(location.search.includes('bildirim='))location.reload();else location.replace('/');
-    }catch(err){f.querySelector('[role=alert]').textContent=err.message;btn.disabled=false;}
-  };
-}
-window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
-let data;
-try{data=await api('load')}catch(e){login(!!invitation,e.status===401?'':e.message);return;}
+const {app,h,api,input,tel,submit,logo,data,asset}=host;
 const {user,modules}=data,admin=user.role==='admin',accounts={[user.role]:user};
 const period=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Istanbul'}).format(new Date()).slice(0,7);
 /*ALERTS*/
@@ -103,6 +64,11 @@ function currentUnits(){
 }
 function residentUnit(){return currentUnits().find(r=>r.unit===user.unit)}
 state.units=currentUnits();
+// Keep controller state for the lifetime of the signed-in panel.
+function deferredController(create){
+  let value;
+  return new Proxy({}, {get(_,key){value??=create();return value[key]}});
+}
 /*SHARED*/
 const finance=admin||['owner','tenant'].includes(user.kind);
 /*BANK*/
@@ -296,7 +262,24 @@ function render(){
   const meeting=document.querySelector('#form-gov-meeting');
   if(meeting)meeting.insertAdjacentHTML('afterbegin','<p>Başlık ve gündem kaydedildiğinde malik ve yetkili vekillere bildirilir. Özel bilgi eklemeyin.</p>');
 }
-function go(k){
+let navigation=0;
+const ready=new Set();
+async function go(k){
+  const turn=++navigation;
+  const feature=k==='bank'?'bank':admin?(['governance','audit','expenses','owners','studio','annual','paperwork','decisions','rules','advisory','arrears'].includes(k)?'workspace':null):(['owners','decisions'].includes(k)?k:null);
+  if(feature&&!ready.has(feature)){
+    app.setAttribute('aria-busy','true');
+    try{
+      await asset(feature);ready.add(feature);
+      if(turn!==navigation)return false;
+    }catch{
+      if(turn===navigation){
+        if(!app.querySelector('.p-shell'))go('home');
+        toast('Bölüm yüklenemedi. Tekrar deneyin.');
+      }
+      return false;
+    }finally{app.removeAttribute('aria-busy')}
+  }
   if(!Object.hasOwn(pages,k)){toast('Bu hesaba açık bir işlem değil.');return;}
   state.modal=null;state.page=k;history.replaceState(null,'','#'+k);render();window.scrollTo(0,0);
 }
@@ -308,6 +291,19 @@ async function action(a,body={}){
   const r=await api(a,body);
   if(a==='decision'||a==='remind'){
     feedTab='sent';await refreshFeed(true);toast(a==='decision'?r.count+' kişinin bildirim kutusuna eklendi.':'Hatırlatma sıraya alındı.');return;
+  }
+  if(['paid','charge','request','reply','notice'].includes(a)){
+    // Re-read authoritative rows without replacing the page or outstanding module edits.
+    try{
+      const fresh=await api('load');
+      if(fresh.user.id!==user.id||fresh.user.kind!==user.kind||fresh.user.unit!==user.unit)return location.reload();
+      data.requests=state.tickets=fresh.requests;
+      data.charges=fresh.charges;
+      data.notices=fresh.notices;
+      feed=fresh.feed;
+      render();toast('Kaydedildi.');
+    }catch{location.reload()}
+    return;
   }
   if(r.code){
     const url=location.origin+'/#davet='+r.code;
@@ -349,8 +345,8 @@ document.addEventListener('click',async e=>{
   if(!b)return;
   const {go:to,action:a,id,op:cmd}=b.dataset;
   if(to){
-    if(to==='alerts')await refreshFeed();
-    go(to);
+    if(to==='alerts'){await go(to);refreshFeed(true);return;}
+    if(await go(to)===false)return;
     const fast=b.dataset.fast;
     if(admin&&['govExpense','govScan'].includes(fast))governanceAction(fast);
     if(['request','notice','invite'].includes(fast)){
@@ -375,7 +371,7 @@ document.addEventListener('click',async e=>{
 });
 const targetVote=new URLSearchParams(location.search).get('oy');
 if(initialAlert||targetVote)history.replaceState(null,'',location.pathname+location.hash);
-go(location.hash.slice(1) in pages&&Object.hasOwn(pages,location.hash.slice(1))?location.hash.slice(1):'home');
+await go(location.hash.slice(1) in pages&&Object.hasOwn(pages,location.hash.slice(1))?location.hash.slice(1):'home');
 connectDevice();
 paymentReturn();
 if(admin&&sessionStorage.getItem('bank-result')){toast(sessionStorage.getItem('bank-result'));sessionStorage.removeItem('bank-result')}
@@ -387,4 +383,4 @@ if(targetVote){
   const target=[...document.querySelectorAll('[data-ballot-id]')].find(el=>el.dataset.ballotId===targetVote);
   target?.scrollIntoView({block:'center'});
 }
-})();
+};
