@@ -31,11 +31,19 @@ export async function startup(html){
    bank:await emit('statements',await combine(scripts.filter(s=>s.startsWith('reader/')))),
    css:await emit('panel',stylesText,'css')
  };
- const entry=await emit('entry',(await readFile('production/entry.js','utf8')).replace('/*FILES*/',JSON.stringify(files)));
+ // Only this exact, build-checked bootstrap may run inline. No user data in HTML.
+ const entry=await readFile('production/entry.js','utf8');
+ const hash=createHash('sha256').update(entry).digest('base64');
+ const policy=JSON.parse(await readFile('vercel.json','utf8')).headers
+   .flatMap(rule=>rule.headers).find(h=>h.key==='Content-Security-Policy').value;
+ if(!policy.includes(`'sha256-${hash}'`))throw Error(`Update bootstrap digest in vercel.json to sha256-${hash}`);
+ if(entry.toLowerCase().includes('</script'))throw Error('Invalid bootstrap');
+ const tags=`<script data-files='${JSON.stringify(files)}'>${entry}</script>`;
  const fonts=(await read('style.css')).match(/@font-face\s*\{[^}]*\}/g)||[];
- const minimal=await emit('entry',fonts.join('\n')+'\n*{box-sizing:border-box}button,input{font:inherit}button{cursor:pointer}p{margin:0}\n'+await read('portal.css'),'css');
+ const minimal=fonts.join('\n')+'\n*{box-sizing:border-box}button,input{font:inherit}button{cursor:pointer}p{margin:0}\n'+await read('portal.css');
  const shell=html.replace(/<link rel="stylesheet" href="\/[^"]+">/g,'').replace(/<script [^>]*src="\/[^"]+"[^>]*><\/script>/g,'')
-  .replace('</head>',`<link rel="stylesheet" href="${minimal}"><script defer src="${entry}"></script></head>`)
+  .replace('</head>',`<style>${minimal}</style></head>`)
+  .replace('</body>',()=>tags+'</body>')
   .replace(/<p class="p-loading">[^<]+<\/p>/,'<section class="p-wait" role="status"><strong>PIST | Yönetir</strong><span>Arslan Apartmanı</span><progress aria-label="Yükleniyor"></progress><a href="">Yeniden dene</a></section>');
  // Let routing choose the shell before filesystem index resolution.
  await rm('dist/index.html',{force:true});

@@ -37,6 +37,8 @@ function login(activate=false,message=''){
       if(activate&&v.password!==v.repeat)throw Error('Şifreler eşleşmiyor.');
       delete v.repeat;
       await api(activate?'activate':'login',v);
+      // Fetch immutable workspace code while the server validates the new session.
+      void Promise.allSettled([asset('css'),asset('core')]);
       f.reset();
       app.innerHTML='<section class="p-wait" role="status"><strong>PIST | Yönetir</strong><span>Arslan Apartmanı</span><progress aria-label="Yükleniyor"></progress></section>';
       await start();
@@ -44,7 +46,7 @@ function login(activate=false,message=''){
   };
 }
 window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
-const files=/*FILES*/;
+const files=JSON.parse(document.currentScript.dataset.files);
 const loads=new Map();
 function asset(key){
  if(loads.has(key))return loads.get(key);
