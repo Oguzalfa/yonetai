@@ -9,7 +9,7 @@ test('a manager can complete an empty phone and invite the listed resident witho
   const pg=new PGlite();
   t.after(()=>pg.close());
   await pg.exec("create role yonetir_app");
-  for(const f of ['schema','notifications','bank','checkout'])await pg.exec(await readFile('production/'+f+'.sql','utf8'));
+  for(const f of ['schema','notifications','bank','checkout','billing'])await pg.exec(await readFile('production/'+f+'.sql','utf8'));
   const admin=randomUUID(),secretCode=randomUUID(),id=randomUUID(),name='Test Sakini',phone='5000000001';
   const hash=value=>createHash('sha256').update(value).digest('hex');
   await pg.query(`insert into people (id,building,role,unit,kind,name,phone,invite,deadline)

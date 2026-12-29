@@ -3,9 +3,10 @@ const bankAliases={date:/^(islem tarihi|tarih|islem tarih saat|tarih saat|date|t
 const bankNorm=v=>String(v??'').toLocaleLowerCase('tr').normalize('NFD').replace(/\p{M}/gu,'').replace(/ı/g,'i').replace(/[^a-z0-9]+/g,' ').trim();
 const bankMap=row=>Object.fromEntries(Object.entries(bankAliases).map(([k,rx])=>[k,row.findIndex(v=>rx.test(bankNorm(v).replace(/ (tl|try)$/,'')))]));
 const bankState={sheets:[],sheet:0,head:0,account:'',history:null};
+const bankDebtLabel=c=>(c.charge_type==='central'?'Merkezi sistem':'Aidat')+' · Daire '+c.unit+' · '+c.period;
 function bankPage(){
  const b=bankState;
- const history=b.history===null?'<button class="p-btn" data-bank="history">Aktarım geçmişini göster</button>':list(b.history,x=>`<strong>${h(x.unit?'Daire '+x.unit+' · '+x.period:x.category)}</strong><p>${h(x.account)} · ${day(x.date)} · ${money(x.cents)}</p>`);
+ const history=b.history===null?'<button class="p-btn" data-bank="history">Aktarım geçmişini göster</button>':list(b.history,x=>`<strong>${h(x.unit?bankDebtLabel(x):x.category)}</strong><p>${h(x.account)} · ${day(x.date)} · ${money(x.cents)}</p>`);
  const picker=`<div class="p-form"><label>Hesap adı<input id="bank-account" maxlength="64" value="${h(b.account)}" placeholder="Örn. Apartman TL hesabı"></label>
  <label class="bank-file">${icon('file',24)}Excel veya CSV seç<input id="bank-file" type="file" accept=".xlsx,.csv,.txt,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"></label>
  <small>TL hesap ekstresi · XLSX veya CSV · En fazla 5 MB ve 500 hareket. Eski XLS dosyalarını XLSX olarak kaydedin.</small>
@@ -118,11 +119,11 @@ function bankPreview(){
  const fmt=x=>money(Math.abs(x));
  const items=b.rows.map((r,i)=>{
    const s=suggestions[i],debit=r.cents<0;
-   const opts=debit?categories.map(x=>[x,x]):charges.filter(c=>Number(c.cents)===r.cents).map(c=>[c.id,'Daire '+c.unit+' · '+c.period]);
+   const opts=debit?categories.map(x=>[x,x]):charges.filter(c=>!c.waived_at&&Number(c.cents)===r.cents).map(c=>[c.id,bankDebtLabel(c)]);
    const disabled=s.duplicate||!opts.length;
    return `<article class="bank-row" data-row="${i}"><div><small>${day(r.date)} · ${debit?'Çıkış':'Giriş'}</small><strong>${debit?'−':'+'}${fmt(r.cents)}</strong><p>${h(r.memo)}</p>
      <b>${h(s.duplicate?s.reason:debit?'Gider önerisi · Onay bekliyor':!opts.length?'Aynı tutarda açık borç yok':s.reason)}</b></div>
-     ${disabled?'':`<div class="p-form"><label>${debit?'Gider kategorisi':'Açık aidat'}<select class="bank-choice">${bankOptions([['','Aktarma'],...opts],s.match||s.category||'')}</select></label>
+     ${disabled?'':`<div class="p-form"><label>${debit?'Gider kategorisi':'Açık borç'}<select class="bank-choice">${bankOptions([['','Aktarma'],...opts],s.match||s.category||'')}</select></label>
      ${debit?`<label>Alıcı<input maxlength="160" value="${h(r.supplier)}"></label>`:''}</div>
      <label class="bank-check"><input type="checkbox" ${s.match?'checked':''}>Aktar</label>`}</article>`;
  }).join('');
@@ -134,13 +135,18 @@ function bankPreview(){
  bankNode('preview').scrollIntoView({block:'start'});
 }
 function bankTotal(){
- const b=bankState;let inc=0,out=0,count=0;
+ const b=bankState,centralIds=new Set(b.preview.charges.filter(c=>c.charge_type==='central').map(c=>c.id));
+ let dues=0,central=0,out=0,count=0;
  document.querySelectorAll('.bank-row').forEach(el=>{
    const r=b.rows[+el.dataset.row],checked=el.querySelector('[type=checkbox]')?.checked;
    r.choice=checked?el.querySelector('select').value:'';
-   if(r.choice){count++;if(r.cents>0)inc+=r.cents;else{out-=r.cents;r.supplier=el.querySelector('input:not([type=checkbox])').value}}
+   if(!r.choice)return;
+   count++;
+   if(r.cents<0){out-=r.cents;r.supplier=el.querySelector('input:not([type=checkbox])').value}
+   else if(centralIds.has(r.choice))central+=r.cents;
+   else dues+=r.cents;
  });
- const msg=count+' kayıt · Aidat '+money(inc)+' · Gider '+money(out);
+ const msg=count+' kayıt · Aidat '+money(dues)+' · Merkezi sistem '+money(central)+' · Gider '+money(out);
  document.querySelector('.bank-totals').textContent=msg;
  document.querySelector('[data-bank=commit]').disabled=!count;
  return msg;
@@ -176,7 +182,7 @@ document.addEventListener('click',async e=>{
    await queue;if(failed)throw Error('Önce sayfayı yenileyin.');
    if(btn.dataset.bank==='history'){
      const res=await api('bankHistory');b.history=res.entries;
-     if(btn.isConnected)btn.parentElement.innerHTML=list(b.history,x=>`<strong>${h(x.unit?'Daire '+x.unit+' · '+x.period:x.category)}</strong><p>${h(x.account)} · ${day(x.date)} · ${money(x.cents)}</p>`);
+     if(btn.isConnected)btn.parentElement.innerHTML=list(b.history,x=>`<strong>${h(x.unit?bankDebtLabel(x):x.category)}</strong><p>${h(x.account)} · ${day(x.date)} · ${money(x.cents)}</p>`);
    }else if(btn.dataset.bank==='preview'){
      if(!b.account.trim())throw Error('Üstteki hesap adını doldurun.');
      bankNode('preview').innerHTML='';
@@ -188,7 +194,7 @@ document.addEventListener('click',async e=>{
      const summary=bankTotal();btn.disabled=true;
      if(!confirm(summary+'\nSeçilen hareketler kaydedilsin mi?'))return;
      const res=await api('bankCommit',{account:b.account,rows:b.rows});
-     sessionStorage.setItem('bank-result',res.paid+' aidat ve '+res.expenses+' masraf kaydedildi.');
+     sessionStorage.setItem('bank-result',res.paid+' tahsilat ve '+res.expenses+' masraf kaydedildi.');
      location.reload();
    }
  }catch(err){bankError(err.message);bankNode('error')?.scrollIntoView({block:'center'})}

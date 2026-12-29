@@ -66,6 +66,7 @@ let unreadOnly=false, sentGroup='all';
 function inboxGroup(r){
   return Object.keys(inboxGroups).find(k=>inboxGroups[k].includes(r.topic))||'other';
 }
+const centralNotice=r=>['charge','due'].includes(r.topic)&&r.title.startsWith('Merkezi sistem');
 function inboxSummary(r,track){
   const [kind,sign]=inboxKinds[r.topic]||['Bildirim','bell'];
   let status=r.seen?'Okundu':'Yeni',caption='';
@@ -77,7 +78,7 @@ function inboxSummary(r,track){
   }
   return `<summary>
     <i class="n-sign" data-topic="${h(r.topic)}">${icon(sign,20)}</i>
-    <span class="n-info"><small>${kind}<time>${stamp(r.created)}</time></small>
+    <span class="n-info"><small>${centralNotice(r)?"Merkezi sistem":kind}<time>${stamp(r.created)}</time></small>
       <b>${h(r.title)}</b>${caption?`<span class="n-caption">${caption}</span>`:''}</span>
     <span class="n-state">${status}</span>${icon('chevron',17)}
   </summary>`;
@@ -89,7 +90,7 @@ function inboxDetail(r){
 function inboxItem(r){
   return `<details class="n-card ${r.seen?'':'fresh'}" data-receipt="${h(r.id)}">
     ${inboxSummary(r,false)}${inboxDetail(r)}
-    ${r.route!=='alerts'?`<button class="p-btn" data-target="${h(r.route)}" data-proposal="${h(r.source)}">${r.topic==='vote'&&!r.closed&&!r.voted?'Oylamaya git':'Ayrıntılara git'} ${icon('arrow',16)}</button>`:''}
+    ${r.route!=='alerts'?`<button class="p-btn" data-target="${h(r.route)}" ${centralNotice(r)?"data-central":""} data-proposal="${h(r.source)}">${r.topic==='vote'&&!r.closed&&!r.voted?'Oylamaya git':'Ayrıntılara git'} ${icon('arrow',16)}</button>`:''}
   </details>`;
 }
 function report(r){
@@ -222,6 +223,7 @@ document.addEventListener('click',async e=>{
   if(el.dataset.target){
     const dest=new URL('/',location.origin);
     if(el.dataset.target==='decisions'&&el.dataset.proposal)dest.searchParams.set('oy',el.dataset.proposal);
+    if(el.hasAttribute('data-central'))dest.searchParams.set('odemetur','central');
     dest.searchParams.set('open',String(Date.now()));dest.hash=el.dataset.target;location.assign(dest);return;
   }
   if(el.hasAttribute('data-push')){

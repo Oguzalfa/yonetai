@@ -113,7 +113,7 @@ const groups=[
 const groupFor=key=>groups.find(g=>g.keys.includes(key));
 let lastGroup=groups[0].id;
 const aliases={
-  home:'ana sayfa evim',dues:'tahsilat kartla ödeme makbuz borç hesap aidatım',
+  home:'ana sayfa evim',dues:'tahsilat kartla ödeme makbuz borç hesap aidatım merkezi sistem fatura ısınma',
   expenses:'fiş oku fatura yükle gider masraf ekle',bank:'ekstre yükle excel csv eşleştirme',
   arrears:'ihtar faiz gecikme tazminatı tebligat',tickets:'arıza bildir talep ilet şikayet oluştur',
   news:'ilan duyuru yaz bina panosu paylaş yayımla',alerts:'takip gelen okundu bildirim yönetim kararı paylaş gönder',
@@ -413,11 +413,87 @@ function byBlock(charges,today,month){
     ${lines}</details>`;
 }
 
-// A building may have its first bills scheduled for next month.
-let focusMonth=data.charges.map(c=>c.period).filter(p=>p>=period).sort()[0]||period;
+// A statement can exist even when this resident is exempt or has no invoice.
+const billRows=(type=duesView.type)=>type==='central'?(data.central||[]):data.charges;
+const billMonths=()=>[...new Set([period,...[...data.charges,...(data.central||[]),...(data.billingStatus||[])].map(r=>r.period)])].sort().reverse();
+const exemptionsAt=month=>(data.exemptions||[]).filter(e=>e.from_period<=month&&(!e.to_period||month<=e.to_period));
+const exempt=(unit,month)=>exemptionsAt(month).some(e=>e.unit===unit);
+const byCode=(a,b)=>a.unit.localeCompare(b.unit,'tr',{numeric:true});
+const billDate=iso=>new Date(iso+'T12:00:00Z').toLocaleDateString('tr-TR',{day:'numeric',month:'long',year:'numeric',timeZone:'Europe/Istanbul'});
+function billWindow(month,rows,type){
+  if(!rows.length)return type==='central'?'Kesimden sonra 2 gün':'';
+  if(type==='dues'&&month==='2027-01'&&rows.every(r=>r.due==='2027-01-05'))return '1–5 Ocak 2027';
+  const dates=new Set(rows.map(r=>r.due));
+  return dates.size===1?'Son gün '+billDate(rows[0].due):'Vadelere bak';
+}
+function billStrip(month){
+  function entry(type,title){
+    const rows=billRows(type).filter(r=>r.period===month);
+    const open=rows.filter(r=>!r.paid);
+    const isDue=type==='dues';
+    const waiver=isDue?exemptionsAt(month):[];
+    const waived=!admin&&waiver.some(e=>e.unit===user.unit);
+    const tone=waived?'neutral':!rows.length?'empty':!open.length?'clear':open.some(r=>r.due<todayISO())?'late':'open';
+    const label=waived?'Muaf':!rows.length?(isDue?'Kayıt yok':'Fatura bekleniyor'):admin?open.length+' borçlu'+(waiver.length?' · '+waiver.length+' muaf':''):open.length?'Borçlu':'Borçsuz';
+    const detail=waived?'Huzur hakkı':billWindow(month,rows,type);
+    return `<button type="button" data-go="dues" data-charge-type="${type}" data-month="${h(month)}" data-tone="${tone}">
+      <span>${title}${icon('chevron',15)}</span><b>${label}</b><small>${h(detail)}</small></button>`;
+  }
+  return `<div class="billing-strip">${entry('dues','Aidat')}${entry('central','Merkezi sistem')}</div>`;
+}
+function billInfo(){
+  const month=duesView.month||focusMonth,type=duesView.type;
+  const rows=billRows().filter(r=>r.period===month);
+  const statuses=(data.billingStatus||[]).filter(s=>s.period===month&&s.charge_type===type).sort(byCode);
+  const waiver=type==='dues'?exemptionsAt(month).sort(byCode):[];
+  const note=waiver.length?`<p class="bill-relief">${admin?h(waiver.map(e=>e.unit).join(', '))+' · ':''}${h(waiver[0].reason)} · Aidattan muaf</p>`:'';
+  const guide=type==='central'&&!rows.length?'Fatura bekleniyor · Son ödeme, kesim tarihinden 2 gün sonra.':billWindow(month,rows,type);
+  return `<div class="bill-hint">${!duesView.month?`<strong>${duesMonth(month)}</strong>`:''}${guide?`<span>${h(guide)}</span>`:''}${note}</div>`+
+    (statuses.length?`<details class="bill-status"><summary>${icon('building',17)} Dairelerin borç durumu ${icon('down',16)}</summary>
+      <div>${statuses.map(s=>`<span><b>${h(s.unit)}</b> <em data-debt="${s.debtor}">${s.debtor?'Borçlu':'Borçsuz'}</em></span>`).join('')}</div></details>`:'');
+}
+function invoiceEditor(units){
+  const month=duesView.month||focusMonth;
+  const billed=new Set(billRows('central').filter(x=>x.period===month).map(x=>x.unit));
+  return card('Merkezi sistem faturası',units.length?form('central',`
+    <label>Fatura dönemi<input type="month" name="period" required value="${h(month)}"></label>
+    <label>Fatura kesim tarihi<input type="date" name="invoice_date" max="${todayISO()}" required></label>
+    <div class="bill-deadline" aria-live="polite">Son ödeme, kesimden 2 gün sonra.</div>
+    <small>Daire paylarını TL olarak girin. Boş bıraktığınız dairelere borç yazılmaz. Aidat muafiyeti bu faturayı kapsamaz.</small>
+    <div class="bill-amounts">${units.map(u=>`<label>${h(u)}<input inputmode="decimal" autocomplete="off" data-amount-unit="${h(u)}" ${billed.has(u)?'disabled placeholder="Kayıtlı"':'placeholder="0,00"'}></label>`).join('')}</div>
+    <strong class="bill-total" aria-live="polite">0 daire · ${money(0)}</strong>`,'Faturayı kaydet'):nav('members'));
+}
+function invoicePreview(editor){
+  const {period:month,invoice_date:date}=editor.elements;
+  const billed=new Set(billRows('central').filter(x=>x.period===month.value).map(x=>x.unit));
+  const next=new Date(date.value+'T12:00:00Z');
+  next.setUTCDate(next.getUTCDate()+2);
+  const deadline=Number.isFinite(+next)?billDate(next.toISOString().slice(0,10)):'';
+  editor.querySelector('.bill-deadline').textContent=deadline?'Son ödeme · '+deadline:'Son ödeme, kesimden 2 gün sonra.';
+  const items=[];
+  let total=0,invalid=false;
+  for(const input of editor.querySelectorAll('[data-amount-unit]')){
+    const unit=input.dataset.amountUnit;
+    input.disabled=billed.has(unit);
+    input.placeholder=input.disabled?'Kayıtlı':'0,00';
+    input.setCustomValidity('');
+    if(!input.value.trim()||input.disabled)continue;
+    try{
+      const cents=governanceDomain.parseMoney(input.value.trim());
+      if(!Number.isSafeInteger(cents)||cents<=0)throw new Error();
+      items.push({unit,cents});total+=cents;
+    }catch{invalid=true;input.setCustomValidity('Pozitif bir TL tutarı girin.')}
+  }
+  const summary=items.length+' daire · '+money(total);
+  editor.querySelector('.bill-total').textContent=invalid?'İşaretli tutarı kontrol edin.':summary;
+  return {items,summary,deadline,invalid};
+}
+
+let focusMonth=period==='2026-12'&&(data.billingStatus||[]).some(s=>s.period==='2027-01'&&s.charge_type==='dues')?'2027-01':
+  data.charges.map(c=>c.period).filter(p=>p>=period).sort()[0]||period;
 function home(){
   const today=todayISO();
-  const periods=[...new Set([period,...data.charges.map(r=>r.period)])].sort().reverse();
+  const periods=billMonths();
   if(!periods.includes(focusMonth))focusMonth=period;
   const monthly=data.charges.filter(c=>c.period===focusMonth);
   const sum=rows=>rows.reduce((s,c)=>s+Number(c.cents),0);
@@ -443,8 +519,8 @@ function home(){
   const tasks=[];
   const task=(key,sign,title,detail,count='',extra='')=>tasks.push(`<button type="button" class="board-row" data-go="${key}" ${extra}><i>${icon(sign,20)}</i><span><b>${h(title)}</b><small>${h(detail)}</small></span>${count?`<em>${h(count)}</em>`:''}${icon('chevron',16)}</button>`);
 
-  if(finance&&overdue.length)task('dues','clock',admin?'Geciken aidatlar':'Geciken borcum',amountLabel(sum(overdue))+' · Tüm dönemler',overdue.length,'data-month="" data-status="late"');
-  if(finance&&!admin&&pending.length)task('dues','calendar','Sonraki ödeme',day(pending[0].due)+' · '+amountLabel(pending[0].cents),'','data-month="'+h(pending[0].period)+'"');
+  if(finance&&overdue.length)task('dues','clock',admin?'Geciken aidatlar':'Geciken aidatım',amountLabel(sum(overdue))+' · Tüm dönemler',overdue.length,'data-month="" data-status="late"');
+  if(finance&&!admin&&pending.length)task('dues','calendar','Sonraki aidat',day(pending[0].due)+' · '+amountLabel(pending[0].cents),'','data-month="'+h(pending[0].period)+'"');
   if(open.length)task('tickets','message','Açık talepler',open[0].body.slice(0,84),open.length);
   if(admin){
     if(waiting.length)task('members','addPerson','Etkinleşmemiş hesaplar',missing.length?missing.length+' kişinin telefonu eksik':'Davetleri kontrol et',waiting.length,'data-roster-mode="inactive"');
@@ -463,7 +539,7 @@ function home(){
   const {hello,light}=localLight();
   const progress=monthly.length?`${countPaid} / ${monthly.length} daire ödedi`:'Bu ay için aidat tanımlanmadı';
   const sub=admin?progress:!balance?'Ödenmemiş aidat yok':overdue.length?'Geciken tutar '+amountLabel(sum(overdue)):'Son ödeme '+day(pending[0].due);
-  const context=admin?'Tahsil edilen aidat':balance?'Ödenecek toplam':'Kalan borç';
+  const context=admin?'Tahsil edilen aidat':'Aidat borcum · Tüm dönemler';
   const amount=amountLabel(admin?paid:balance);
   const hero=finance?`<button type="button" class="board-hero" ${goMonth}>
       <span class="board-lead">${context} ${icon('chevron',16)}</span>
@@ -477,7 +553,7 @@ function home(){
     ${admin?`<button data-go="expenses" data-expense-month="${h(focusMonth)}"><span>Giderler</span><b>${expenses?amountLabel(expenses.totalExpenseCents):'—'}</b></button>`:''}</div>`:'';
   const score=admin?YStudio.score():'—';
   const date=new Date().toLocaleDateString('tr-TR',{timeZone:'Europe/Istanbul',weekday:'long',day:'numeric',month:'long'});
-  const monthPicker=admin?`<label class="board-month">${icon('calendar',17)}<span>${month}</span>${icon('down',15)}
+  const monthPicker=finance?`<label class="board-month">${icon('calendar',17)}<span>${month}</span>${icon('down',15)}
     <select data-board-month aria-label="Özet dönemi">${periods.map(p=>`<option value="${h(p)}"${focusMonth===p?' selected':''}>${duesMonth(p)}</option>`).join('')}</select></label>`:'';
   return `<div class="board">
     <div class="board-head">
@@ -487,6 +563,7 @@ function home(){
     <section class="statement" aria-label="${admin?'Aidat ve gider özeti':'Hesabım'}">
       <div class="skyline" data-light="${light}">${streetscape(light)}${hero}</div>
       ${pair}
+      ${finance?billStrip(focusMonth):''}
       ${byBlock(monthly,today,focusMonth)}
     </section>
     <section class="board-actions" aria-label="Hızlı işlemler">
@@ -562,23 +639,32 @@ document.addEventListener('input',filterRoster);
 document.addEventListener('change',filterRoster);
 /*CHECKOUT*/
 // Keep filtering local. Switching months and searching must not erase an unfinished payment form.
-const duesView={month:admin&&data.charges.some(r=>r.period===period)?period:'',status:'all',search:''};
+const billParams=new URLSearchParams(location.search);
+const duesView={type:billParams.get('odemetur')==='central'?'central':'dues',
+  month:billParams.has('open')?'':data.billingStatus?.length?focusMonth:admin&&data.charges.some(r=>r.period===period)?period:'',status:'all',search:''};
 const duesMonth=key=>key?new Date(key+'-15T12:00:00Z').toLocaleDateString('tr-TR',{month:'long',year:'numeric',timeZone:'Europe/Istanbul'}):'Tüm dönemler';
+function replaceBills(fresh){
+  for(const key of ['charges','central','billingStatus','exemptions'])data[key]=fresh[key]||[];
+}
+function canLeaveInvoice(){
+  return ![...document.querySelectorAll('form[data-api="central"] [data-amount-unit],form[data-api="charge"] [name=amount]')].some(x=>x.value.trim())||
+    confirm('Kaydetmediğiniz tutarlar silinecek. Devam edilsin mi?');
+}
 function duesConfirm(id){
-  const r=data.charges.find(x=>x.id===id);
-  return r?'Daire '+r.unit+' · '+duesMonth(r.period)+'\n'+money(r.cents)+' tutarındaki aidatı tahsil ettiğinizi onaylıyor musunuz?':'Bu aidatı tahsil ettiğinizi onaylıyor musunuz?';
+  const r=billRows().find(x=>x.id===id);
+  return r?'Daire '+r.unit+' · '+duesMonth(r.period)+'\n'+money(r.cents)+' tutarındaki '+(r.charge_type==='central'?'merkezi sistem ödemesini':'aidatı')+' tahsil ettiğinizi onaylıyor musunuz?':'Bu ödemeyi aldığınızı onaylıyor musunuz?';
 }
 const duesSearchMatch=query=>(/^[A-ZÇĞİÖŞÜ]+-\d+$/i.test(duesView.search.trim())
     ?query.split(' ')[0]===rosterKey(duesView.search):query.includes(rosterKey(duesView.search)));
 const duesMatches=(month,status,query)=>(!duesView.month||month===duesView.month)&&
-  (duesView.status==='all'||duesView.status===status)&&duesSearchMatch(query);
+  (duesView.status==='all'||duesView.status===status||(duesView.status==='open'&&status!=='paid'))&&duesSearchMatch(query);
 function duesOverview(){
   const search=admin&&duesView.search.trim();
   const selected=new Set();
   if(search){
     for(const m of data.members)if(m.active&&duesSearchMatch(rosterKey(m.unit)+' '+rosterKey(m.name)))selected.add(m.unit);
   }
-  const rows=data.charges.filter(r=>(!duesView.month||r.period===duesView.month)&&
+  const rows=billRows().filter(r=>(!duesView.month||r.period===duesView.month)&&
     (!search||selected.has(r.unit)||duesSearchMatch(rosterKey(r.unit))));
   const units=new Set(rows.map(r=>r.unit));
   const scope=search?(units.size===1?'Daire '+h(rows[0].unit):units.size+' daire'):'';
@@ -591,7 +677,7 @@ function duesOverview(){
   return `<div class="du-top"><span>${admin?(scope?scope+' · Tahsil edilen':'Tahsil edilen'):'Ödenecek tutar'}</span>
     <strong>${money(admin?paid:balance)}</strong><span>${caption}</span></div>
     ${admin&&total?`<progress value="${paid}" max="${total}" aria-label="Tahsilat oranı"></progress>`:''}
-    <div class="du-totals"><span>${admin?'Toplam aidat':'Ödenen'}<b>${money(admin?total:paid)}</b></span>
+    <div class="du-totals"><span>${admin?(duesView.type==='central'?'Fatura toplamı':'Toplam aidat'):'Ödenen'}<b>${money(admin?total:paid)}</b></span>
     <span${!admin&&late?' class="du-late"':''}>${admin?'Kalan':'Geciken'}<b>${money(admin?balance:late)}</b></span></div>`;
 }
 
@@ -600,7 +686,12 @@ function nextDuesDate(units){
   const day=new Date(period+'-05T12:00:00Z');
   if(todayISO().slice(-2)>'05')day.setUTCMonth(day.getUTCMonth()+1);
   const billed=new Set(data.charges.map(r=>r.period+'/'+r.unit));
-  while(units.length&&units.every(u=>billed.has(day.toISOString().slice(0,7)+'/'+u)))day.setUTCMonth(day.getUTCMonth()+1);
+  while(units.length){
+    const month=day.toISOString().slice(0,7);
+    const eligible=units.filter(u=>!exempt(u,month));
+    if(!eligible.length||!eligible.every(u=>billed.has(month+'/'+u)))break;
+    day.setUTCMonth(day.getUTCMonth()+1);
+  }
   return day.toISOString().slice(0,10);
 }
 function dues(){
@@ -613,23 +704,24 @@ function dues(){
     names.set(m.unit,residents);
   }
   const units=[...names.keys()].sort((a,b)=>a.localeCompare(b,'tr',{numeric:true}));
-  const months=[...new Set([period,...data.charges.map(r=>r.period)])].sort().reverse();
+  const months=billMonths();
   const options=(items,chosen)=>items.map(([key,label])=>`<option value="${h(key)}"${chosen===key?' selected':''}>${h(label)}</option>`).join('');
-  const create=admin?card('Aidat tanımla',units.length?form('charge',`<label>Daire<select name="unit"><option value="">Tüm aktif daireler (${units.length})</option>${options(units.map(u=>[u,u]),'')}</select></label>`+
+  const central=duesView.type==='central';
+  const create=admin&&central?invoiceEditor(units):admin?card('Aidat tanımla',units.length?form('charge',`<label>Daire<select name="unit"><option value="">Tüm uygun daireler</option>${options(units.map(u=>[u,u]),'')}</select></label>`+
     input('due','Son ödeme tarihi','date',nextDuesDate(units))+
     input('amount','Daire başına tutar (TL)','text','','inputmode="decimal" placeholder="0,00"')+
-    '<small class="du-preview" aria-live="polite">Son ödeme tarihinin ayı, aidat dönemini belirler.</small>','Aidat oluştur'):nav('members')):'';
+    '<small class="du-preview" aria-live="polite">Muaf ve kayıtlı daireler otomatik atlanır.</small>','Aidat oluştur'):nav('members')):'';
   let count=0;
   // Group management entries by period. Residents see the first bill due first.
   const byUnit=new Intl.Collator('tr',{numeric:true});
-  const ordered=data.charges.slice().sort((a,b)=>{
+  const ordered=billRows().slice().sort((a,b)=>{
     if(admin)return b.period.localeCompare(a.period)||byUnit.compare(a.unit,b.unit);
     if(!!a.paid!==!!b.paid)return a.paid?1:-1;
     return a.paid?b.period.localeCompare(a.period):a.due.localeCompare(b.due);
   });
   const records=ordered.map(r=>{
     const state=r.paid?'paid':r.due<today?'late':'waiting';
-    const status=r.paid?'Ödendi':state==='late'?'Gecikti':'Bekliyor';
+    const status=r.paid?'Borçsuz':state==='late'?'Borçlu · Gecikti':'Borçlu';
     const residents=names.get(r.unit)||[];
     const query=[r.unit,...residents].map(name=>rosterKey(name)).join(' ');
     const visible=duesMatches(r.period,state,query);
@@ -639,7 +731,8 @@ function dues(){
     return `<article class="p-item du-row" aria-label="${h(label)}" data-period="${h(r.period)}" data-payment="${state}" data-match="${h(query)}" ${visible?'':'hidden'}>
       ${admin?`<div class="du-detail"><strong>Daire ${h(r.unit)}</strong>${residents.length?`<span>${h(residents.join(', '))}</span>`:''}</div>`:''}
       <div class="du-when">${admin?`<span>${duesMonth(r.period)}</span>`:`<strong>${duesMonth(r.period)}</strong>`}
-        <small>${r.paid?'Ödeme':'Son ödeme'} · ${h(stamp)}</small></div>
+        ${central&&r.invoice_date?'<small>Kesim · '+h(day(r.invoice_date))+'</small>':''}
+        <small>${r.paid?'Ödendi':'Son ödeme'} · ${h(stamp)}</small></div>
       <div class="du-amount"><strong>${money(r.cents)}</strong><span>${icon(r.paid?'check':state==='late'?'alert':'clock',14)} ${status}</span></div>
       ${r.disputed?'<b class="du-dispute">Kart ödemesini iyzico panelinde inceleyin.</b>':''}
       ${admin&&!r.paid&&!r.card?`<button type="button" class="p-btn du-take" data-op="paid" data-id="${h(r.id)}" aria-label="Tahsilatı kaydet · ${h(label)} · ${money(r.cents)}">Tahsilatı kaydet</button>`:''}
@@ -648,16 +741,22 @@ function dues(){
   }).join('');
   return create+`<section class="p-card du-ledger">
     <div class="du-summary">
-      <div class="du-head"><h1>${admin?'Aidatlar':'Aidatlarım'}</h1>
-        <select aria-label="Aidat dönemi" data-du-month>${options(['',...months].map(k=>[k,duesMonth(k)]),duesView.month)}</select></div>
+      <div class="bill-tabs" role="group" aria-label="Ödeme türü">
+        <button data-bill-tab="dues" aria-pressed="${!central}">Aidat</button>
+        <button data-bill-tab="central" aria-pressed="${central}">Merkezi sistem</button>
+        <button data-bill-refresh aria-label="Ödemeleri yenile" title="Ödemeleri yenile">${icon('refresh',17)}</button>
+      </div>
+      <div class="du-head"><h1>${central?'Merkezi sistem':admin?'Aidatlar':'Aidatlarım'}</h1>
+        <select aria-label="Ödeme dönemi" data-du-month>${options(['',...months].map(k=>[k,duesMonth(k)]),duesView.month)}</select></div>
       <div class="du-figures" aria-live="polite">${duesOverview()}</div>
+      <div data-billing-info>${billInfo()}</div>
     </div>
     <div class="du-list">
-      <div class="du-caption"><h2>${admin?'Aidat kayıtları':'Aidat kayıtlarım'}</h2><span role="status" data-du-count>${count} kayıt</span></div>
+      <div class="du-caption"><h2>${central?(admin?'Fatura kayıtları':'Faturalarım'):admin?'Aidat kayıtları':'Aidat kayıtlarım'}</h2><span role="status" data-du-count>${count} kayıt</span></div>
       <div class="du-filter p-form">
       ${admin?`<label><span class="du-sr">Daire veya sakin</span><input data-du-query type="search" value="${h(duesView.search)}" placeholder="Daire veya isim" autocomplete="off"></label>`:''}
-      <label><span class="du-sr">Ödeme durumu</span><select data-du-status>${options([['all','Tüm durumlar'],['late','Gecikti'],['waiting','Bekliyor'],['paid','Ödendi']],duesView.status)}</select></label></div>
-      <div class="du-empty" ${count?'hidden':''}>${records?'Bu seçimle eşleşen aidat yok.':'Henüz aidat kaydı yok.'}
+      <label><span class="du-sr">Ödeme durumu</span><select data-du-status>${options([['all','Tüm durumlar'],['open','Borçlu'],['paid','Borçsuz'],['late','Gecikti'],['waiting','Vadesi geçmedi']],duesView.status)}</select></label></div>
+      <div class="du-empty" ${count?'hidden':''}>${records?'Bu seçimle eşleşen kayıt yok.':central?'Henüz fatura kaydı yok.':'Henüz aidat kaydı yok.'}
       ${records?'<button type="button" data-du-reset class="p-btn">Tümünü göster</button>':''}</div>
       ${records}
       ${data.cards?'':`<p class="du-note">${icon('credit',18)} ${admin?'Kartla ödeme için iyzico mağaza bağlantısı bekleniyor.':'Kartla ödeme henüz etkin değil.'}</p>`}
@@ -674,6 +773,13 @@ function filterDues(event){
   }
   duesView.month=month.value;duesView.status=status.value;duesView.search=search?.value||'';
   ledger.querySelector('.du-figures').innerHTML=duesOverview();
+  if(el===month||el.closest('[data-du-reset]')){
+    ledger.querySelector('[data-billing-info]').innerHTML=billInfo();
+    const editor=document.querySelector('form[data-api="central"]');
+    if(editor&&![...editor.querySelectorAll('[data-amount-unit]')].some(x=>x.value)){
+      editor.elements.period.value=duesView.month||focusMonth;invoicePreview(editor);
+    }
+  }
   let count=0;
   for(const row of ledger.querySelectorAll('.du-row')){
     row.hidden=!duesMatches(row.dataset.period,row.dataset.payment,row.dataset.match);
@@ -686,15 +792,17 @@ document.addEventListener('change',e=>{if(e.target.matches('[data-du-month],[dat
 document.addEventListener('click',e=>{if(e.target.closest('[data-du-reset]'))filterDues(e)});
 document.addEventListener('input',e=>{
   if(e.target.matches('[data-du-query]'))return filterDues(e);
+  const invoice=e.target.closest('.page-dues form[data-api="central"]');
+  if(invoice)return invoicePreview(invoice);
   const editor=e.target.closest('.page-dues form[data-api="charge"]');
   if(!editor)return;
   const {unit,due,amount}=editor.elements, month=due.value.slice(0,7);
   const billed=new Set(data.charges.filter(r=>r.period===month).map(r=>r.unit));
-  const count=new Set(data.members.filter(m=>m.active&&(!unit.value||m.unit===unit.value)&&!billed.has(m.unit)).map(m=>m.unit)).size;
+  const count=new Set(data.members.filter(m=>m.active&&(!unit.value||m.unit===unit.value)&&!billed.has(m.unit)&&!exempt(m.unit,month)).map(m=>m.unit)).size;
   let cents=0;
   try{cents=governanceDomain.parseMoney(amount.value)}catch{}
   editor.querySelector('.du-preview').textContent=month?duesMonth(month)+' · '+
-    (count?count+' daire'+(cents?' · Toplam '+money(cents*count):''):'Seçilen daireler için aidat zaten var.'):'Son ödeme tarihini seçin.';
+    (count?count+' daire'+(cents?' · Toplam '+money(cents*count):''):'Seçili daireler muaf veya kayıtlı.'):'Son ödeme tarihini seçin.';
 });
 
 function tickets(){
@@ -746,19 +854,20 @@ function adaptWorkspace(scroll){
     for(const row of table.tBodies[0].rows)for(const cell of row.querySelectorAll('td'))cell.dataset.plan=names[cell.cellIndex];
   }
   const page=document.querySelector('main.page');
-  const editor=page.querySelector(':scope > .p-card:first-child > form:is([data-api=invite],[data-api=charge],[data-api=notice],[data-api=request])');
+  const editor=page.querySelector(':scope > .p-card:first-child > form:is([data-api=invite],[data-api=charge],[data-api=central],[data-api=notice],[data-api=request])');
   if(!editor||!page.querySelector(':scope > .p-card:nth-child(2)'))return;
   page.classList.add('has-editor');
   const heading=editor.previousElementSibling;
   const trigger=document.createElement('button');
   trigger.className='editor-toggle';
   trigger.type='button';
-  trigger.setAttribute('aria-expanded',String(!page.querySelector('.p-item')));
+  trigger.setAttribute('aria-expanded',String(editor.dataset.api!=='central'&&!page.querySelector('.p-item')));
   editor.id='record-editor';
   trigger.setAttribute('aria-controls',editor.id);
   trigger.innerHTML=icon('plus',18)+h(heading.textContent);
   trigger.onclick=()=>trigger.setAttribute('aria-expanded',String(trigger.getAttribute('aria-expanded')!=='true'));
   editor.before(trigger);
+  if(editor.dataset.api==='charge')editor.elements.due.dispatchEvent(new Event('input',{bubbles:true}));
 }
 document.addEventListener('keydown',event=>{
   if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='k'&&!document.querySelector('dialog[open],.modal-backdrop')){
@@ -818,14 +927,14 @@ async function action(a,body={}){
   if(a==='decision'||a==='remind'){
     feedTab='sent';await refreshFeed(true);toast(a==='decision'?r.count+' kişinin bildirim kutusuna eklendi.':'Hatırlatma sıraya alındı.');return;
   }
-  if(['paid','charge','request','reply','notice'].includes(a)){
+  if(['paid','charge','central','request','reply','notice'].includes(a)){
     // Re-read authoritative rows without replacing the page or outstanding module edits.
     try{
       const fresh=await api('load');
       if(fresh.user.id!==user.id||fresh.user.kind!==user.kind||fresh.user.unit!==user.unit)return location.reload();
       data.requests=state.tickets=fresh.requests;
-      data.charges=fresh.charges;
-      if(a==='charge'){focusMonth=body.period;Object.assign(duesView,{month:body.period,status:'all',search:''});}
+      replaceBills(fresh);
+      if(a==='charge'||a==='central'){focusMonth=body.period;Object.assign(duesView,{month:body.period,type:a==='charge'?'dues':'central',status:'all',search:''});}
       data.notices=fresh.notices;
       feed=fresh.feed;
       render();toast('Kaydedildi.');
@@ -856,6 +965,12 @@ document.addEventListener('submit',async e=>{
     if(logout){logout.disabled=true;btn.textContent='Şifre değiştiriliyor…';}
     try{
       if(f.dataset.api==='decision'&&!confirm('Karar metnini seçilen alıcılarla paylaşmak istediğinizi onaylıyor musunuz?')){btn.disabled=false;return;}
+      if(f.dataset.api==='central'){
+        const {items,summary,deadline,invalid}=invoicePreview(f);
+        if(invalid||!items.length)throw new Error('En az bir daire için geçerli bir tutar girin.');
+        if(!confirm(duesMonth(v.period)+' · Merkezi sistem\n'+summary+' · Son ödeme '+deadline+'\nGirilen paylar borç olarak kaydedilecek ve ilgili sakinlere bildirilecek. Onaylıyor musunuz?')){btn.disabled=false;return;}
+        v.items=items;
+      }
       if(f.dataset.api==='charge'){v.cents=governanceDomain.parseMoney(v.amount);v.period=v.due.slice(0,7);}
       if(['vote','incident'].includes(f.dataset.api))v.version=Number(v.version);
       await action(f.dataset.api,{...v,id:f.dataset.id});
@@ -874,6 +989,23 @@ document.addEventListener('submit',async e=>{
   handlers[f.id.split('-')[1]]?.submit(f.id,v);
 });
 document.addEventListener('click',async e=>{
+  const tab=e.target.closest('[data-bill-tab]'), refresh=e.target.closest('[data-bill-refresh]');
+  if(tab||refresh){
+    if(tab&&duesView.type===tab.dataset.billTab)return;
+    if(!canLeaveInvoice())return;
+    if(refresh){
+      refresh.disabled=true;
+      try{
+        const fresh=await api('load');
+        if(fresh.user.id!==user.id||fresh.user.kind!==user.kind||fresh.user.unit!==user.unit)return location.reload();
+        replaceBills(fresh);
+        if(state.page!=='dues')return;
+      }catch{refresh.disabled=false;toast('Ödemeler yenilenemedi. Tekrar deneyin.');return;}
+    }else Object.assign(duesView,{type:tab.dataset.billTab,status:'all',search:''});
+    render();
+    document.querySelector('[data-bill-tab][aria-pressed=true]')?.focus({preventScroll:true});
+    return;
+  }
   const summary=e.target.closest('.dir-items summary');
   if(summary){
     e.preventDefault();
@@ -899,7 +1031,9 @@ document.addEventListener('click',async e=>{
       if(await go(to)!==false&&feedTab==='mine')refreshFeed(true);
       return;
     }
+    if(state.page==='dues'&&!canLeaveInvoice())return;
     if(to==='dues'&&b.hasAttribute('data-month')){
+      duesView.type=b.dataset.chargeType||'dues';
       Object.assign(duesView,{month:b.dataset.month,status:b.dataset.status||'all',search:admin?b.dataset.unitSearch||'':''});
     }
     if(admin&&to==='expenses'&&b.dataset.expenseMonth)state.governancePeriod=b.dataset.expenseMonth;

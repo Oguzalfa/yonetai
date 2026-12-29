@@ -23,3 +23,32 @@ test('Resident denied, duplicate references suppressed and ambiguous receipts ne
  assert.equal(s[2].duplicate,true);
  await assert.rejects(bank(q,user,{...b,rows:[{...row,date:'2025-02-30'}]}),{status:400});
 });
+test('Same unit, period and amount require a single explicit type and an active debt',()=>{
+ const dues={...debt,unit:'A-05'},central={...dues,id:'two',charge_type:'central'};
+ const memo='Daire A-05 Şubat merkezi sistem ödemesi',aidat='AİDAT Daire A-05';
+ assert.equal(pick(memo,[dues,central]),central.id);
+ assert.equal(pick(aidat,[dues,central]),dues.id);
+ assert.equal(pick(aidat,[central]),undefined);
+ assert.equal(pick(memo,[dues]),undefined);
+ assert.equal(pick(aidat,[{...dues,waived_at:'2025-01-01'},central]),undefined);
+ for(const change of [{paid:true},{checkout:'card'},{linked:true}])
+   assert.equal(pick(memo,[{...central,...change}]),undefined);
+ for(const unclear of ['Daire A-05 ödeme',aidat+' ve doğalgaz',memo+' ve aidat',memo+' iade',memo+' Mart',memo+' Daire B-05',
+   'Daire A-05 ve B-06 merkezi sistem 02/2025'])
+   assert.equal(pick(unclear,[dues,central]),undefined,unclear);
+});
+test('Bank records use the selected debt type and reject a stale waived choice',async()=>{
+ const user={role:'admin',building:'test'},central={...debt,id:'two',charge_type:'central'};
+ const b={action:'bankCommit',account:'TL',rows:[{...row,memo:'Daire 12 ödeme',choice:central.id}]};
+ let recorded;
+ const q=async (sql,params)=>{
+   if(sql.includes('from charges')){assert.match(sql,/waived_at is null/);return [debt,central]}
+   if(sql.startsWith('update charges')){assert.match(sql,/waived_at is null/);return [central]}
+   if(sql.startsWith('insert into bank_entries'))recorded=params;
+   return [];
+ };
+ assert.deepEqual(await bank(q,user,b),{paid:1,expenses:0});
+ assert.equal(recorded[6],central.id);
+ assert.equal(recorded[8],'Merkezi sistem');
+ await assert.rejects(bank(q,user,{...b,rows:[{...row,choice:'waived'}]}),{status:409});
+});

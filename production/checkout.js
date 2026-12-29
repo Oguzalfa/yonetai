@@ -1,4 +1,15 @@
+function checkoutCharge(id){
+ return (data.charges||[]).find(r=>r.id===id&&!r.waived_at)||(data.central||[]).find(r=>r.id===id&&!r.waived_at);
+}
+function focusCheckoutCharge(charge){
+ if(!charge||state.page!=='dues')return;
+ const type=charge.charge_type==='central'?'central':'dues';
+ if(duesView.type===type&&!duesView.month&&duesView.status==='all'&&!duesView.search)return;
+ Object.assign(duesView,{type,month:'',status:'all',search:''});
+ render();
+}
 function cardPayment(r){
+ if(r.waived_at)return '';
  if(r.receipt)return op('receipt',r.id,'Makbuzu görüntüle');
  if(r.paid||!data.cards)return '';
  if(r.card)return `<div class="bank-pay"><p>Kart işlemi doğrulanıyor. Ödediyseniz tekrar ödemeyin.</p>
@@ -6,6 +17,8 @@ function cardPayment(r){
   ${op('cardCheck',r.id,'Ödemeyi kontrol et')}
   ${r.card.resume?op('cardStart',r.id,'Ödemeye devam et'):''}
   ${admin&&r.card.stale&&r.card.state==='open'?op('cardRelease',r.id,'Süresi dolan işlemi kapat'):''}</div>`;
+ if(r.charge_type==='dues'&&r.period==='2027-01'&&todayISO()<'2027-01-01')
+   return '<small>Kartla ödeme 1 Ocak 2027’de açılacak.</small>';
  if(admin)return '<small>Kartla ödemeye açık</small>';
  const parts=user.name.trim().split(/\s+/),last=parts.length>1?parts.pop():'';
  return `<details class="bank-pay"><summary>Kartla öde · ${money(r.cents)}</summary>
@@ -16,14 +29,15 @@ function cardPayment(r){
  input('city','İl','text','','autocomplete="address-level1"')+input('address','Fatura adresi','text','','autocomplete="street-address" maxlength="240"'),
  'iyzico ile öde · '+money(r.cents),r.id)}</details>`;
 }
-function showReceipt(r){
+function showReceipt(r,type){
  if(!r)return;
+ const central=(r.charge_type??type)==='central';
  const dialog=document.createElement('dialog');
  dialog.className='payment-receipt';
  const date=new Date(r.issued).toLocaleString('tr-TR',{timeZone:'Europe/Istanbul'});
- dialog.innerHTML=`<small>PIST | Yönetir</small><h2>Aidat tahsilat makbuzu</h2>
+ dialog.innerHTML=`<small>PIST | Yönetir</small><h2>${central?'Merkezi sistem':'Aidat'} tahsilat makbuzu</h2>
  <p>${h(r.building)} · Daire ${h(r.unit)}</p><h2>${money(r.cents)}</h2>
- <dl>${[['Makbuz no','YT-'+String(r.number).padStart(8,'0')],['Aidat dönemi',r.period],['Kayıt zamanı',date],['Ödeme yöntemi','Kart · iyzico'],['Ödeme no',r.payment]].map(([k,v])=>`<dt>${k}</dt><dd>${h(v)}</dd>`).join('')}</dl>
+ <dl>${[['Makbuz no','YT-'+String(r.number).padStart(8,'0')],[central?'Fatura dönemi':'Aidat dönemi',r.period],['Kayıt zamanı',date],['Ödeme yöntemi','Kart · iyzico'],['Ödeme no',r.payment]].map(([k,v])=>`<dt>${k}</dt><dd>${h(v)}</dd>`).join('')}</dl>
  <p>Ödeme doğrulandı. Bu belge apartman yönetiminin tahsilat kaydıdır.</p>
  <button class="p-btn primary">Yazdır / PDF kaydet</button> <button class="p-btn">Kapat</button>`;
  dialog.querySelector('button').onclick=()=>window.print();
@@ -32,8 +46,12 @@ function showReceipt(r){
  document.body.append(dialog);dialog.showModal();
 }
 async function cardAction(a,body){
- const charge=data.charges.find(r=>r.id===body.id);
- if(a==='receipt')return showReceipt(charge.receipt);
+ const charge=checkoutCharge(body.id);
+ if(!charge)return toast('Ödeme kaydı bulunamadı. Sayfayı yenileyin.');
+ if(a==='receipt'){
+   if(charge.charge_type==='central')focusCheckoutCharge(charge);
+   return showReceipt(charge.receipt,charge.charge_type);
+ }
  if(a==='cardRelease'&&!confirm('iyzico panelinde işlemin süresinin dolduğunu ve ödeme alınmadığını doğruladınız mı?'))return;
  const r=await api(a,{...body,cents:Number(charge.cents)});
  if(r.url){sessionStorage.setItem('checkout-charge',body.id);location.assign(r.url);return}
@@ -45,8 +63,9 @@ function paymentReturn(){
  const id=sessionStorage.getItem('checkout-charge');
  if(location.search.includes('kart=kontrol'))history.replaceState(null,'','/#dues');
  if(!id||state.page!=='dues')return;
- const c=data.charges.find(x=>x.id===id);
- if(c?.receipt){sessionStorage.removeItem('checkout-charge');showReceipt(c.receipt)}
+ const c=checkoutCharge(id);
+ focusCheckoutCharge(c);
+ if(c?.receipt){sessionStorage.removeItem('checkout-charge');showReceipt(c.receipt,c.charge_type)}
  else if(!c?.card){sessionStorage.removeItem('checkout-charge');toast('Kartla tahsilat kaydı bulunamadı.')}
  else if(data.cards)api('cardCheck',{id}).then(r=>{if(['paid','failed','refresh'].includes(r.state))location.reload()}).catch(()=>toast('Ödeme kontrol edilemedi. Tekrar ödemeyin.'));
 }

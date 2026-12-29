@@ -30,7 +30,7 @@ test('activation, login, role-specific loads and logout with the real schema and
  const pg=new PGlite();
  t.after(()=>pg.close());
  await pg.exec('create role yonetir_app');
- for(const file of ['schema','notifications','bank','checkout'])await pg.exec(await readFile('production/'+file+'.sql','utf8'));
+ for(const file of ['schema','notifications','bank','checkout','billing'])await pg.exec(await readFile('production/'+file+'.sql','utf8'));
  await pg.exec(`insert into charges(building,unit,period,cents,due) values
    ('arslan','1','2026-12',100,'2026-12-01'),('arslan','2','2026-12',200,'2026-12-01');
    insert into attempts values('expired',1,now()-interval '1 day');
