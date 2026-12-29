@@ -21,22 +21,41 @@ const submit=t=>`<button type="submit" class="p-btn primary">${t}</button>`;
 const logo=`<img class="p-logo" width="2038" height="316" src="${h(files.logo)}" alt="PIST Yönetir">`;
 const invitation=new URLSearchParams(location.hash.slice(1)).get('davet');
 if(invitation)history.replaceState(null,'',location.pathname);
-function login(activate=false,message=''){
-  app.innerHTML=`<main class="p-entry"><section><div class="p-photo">${logo}<strong>Arslan Apartmanı</strong></div><form class="p-form">
-    <small>YÖNETİCİ VE SAKİN GİRİŞİ</small><h1>${activate?'Hesabınızı etkinleştirin':'Hoş geldiniz'}</h1>
+function passwordField(name,label,extra){
+  const id='entry-'+name;
+  return `<div class="entry-secret"><label for="${id}">${label}</label>
+    <input id="${id}" type="password" name="${name}" required ${extra}>
+    <button type="button" data-reveal="${id}" aria-controls="${id}" aria-label="${name==='repeat'?'Şifre tekrarını göster':'Şifreyi göster'}" aria-pressed="false">
+      <svg width="21" height="21" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" fill="none" aria-hidden="true"><path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3.2"/><path class="eye-line" d="m4 4 16 16"/></svg>
+    </button></div>`;
+}
+function login(activate=false,message='',phone=''){
+  app.innerHTML=`<main class="p-entry${activate?' activating':''}"><section><div class="p-photo">${logo}<strong>Arslan Apartmanı</strong></div><form class="p-form">
+    <div><small>${activate?'Sakin daveti':'Yönetici ve sakin girişi'}</small><h1>${activate?'Hesabınızı etkinleştirin':'Hoş geldiniz'}</h1></div>
     ${tel}${activate?input('code','Tek kullanımlık davet kodu','text',invitation||'','autocomplete="off" autocapitalize="none"'):''}
-    ${input('password',activate?'Yeni şifre · En az 10 karakter':'Şifre','password','',activate?'minlength="10" maxlength="128" autocomplete="new-password"':'autocomplete="current-password"')}
-    ${activate?input('repeat','Yeni şifreyi tekrar girin','password','','autocomplete="new-password"'):''}
+    ${passwordField('password',activate?'Yeni şifre · En az 10 karakter':'Şifre',activate?'minlength="10" maxlength="128" autocomplete="new-password"':'autocomplete="current-password"')}
+    ${activate?passwordField('repeat','Yeni şifreyi tekrar girin','autocomplete="new-password"'):''}
     <div role="alert">${h(message)}</div>${submit(activate?'Şifremi oluştur':'Giriş yap')}
-    <button type="button" class="p-btn">${activate?'Girişe dön':'Davet kodum var'}</button>
-    <small>Yetkiniz hesabınıza göre belirlenir. Davet veya şifre yenileme için yöneticinize başvurun.</small>
+    <button type="button" class="p-btn" data-mode>${activate?'Girişe dön':'Davet kodum var'}</button>
+    <small>Davet kodu veya yeni şifre için yöneticinize başvurun.</small>
     </form></section></main>`;
   mark(activate?'invite-ready':'login-ready');
   const f=app.querySelector('form');
-  f.querySelector('[type=button]').onclick=()=>login(!activate);
+  if(phone)f.elements.phone.value=phone;
+  const mode=f.querySelector('[data-mode]');
+  mode.onclick=()=>login(!activate,'',f.elements.phone.value);
+  for(const toggle of f.querySelectorAll('[data-reveal]')){
+    const field=document.getElementById(toggle.dataset.reveal);
+    toggle.onclick=()=>{
+      const show=field.type==='password';
+      field.type=show?'text':'password';
+      toggle.setAttribute('aria-pressed',String(show));
+    };
+  }
   f.onsubmit=async e=>{
     e.preventDefault();const v=Object.fromEntries(new FormData(f));
-    const btn=f.querySelector('[type=submit]');btn.disabled=true;
+    const btn=f.querySelector('[type=submit]'),title=btn.textContent;
+    btn.disabled=mode.disabled=true;btn.textContent=activate?'Hesap açılıyor…':'Giriş yapılıyor…';
     try{
       if(activate&&v.password!==v.repeat)throw Error('Şifreler eşleşmiyor.');
       delete v.repeat;
@@ -47,7 +66,7 @@ function login(activate=false,message=''){
       f.reset();
       app.innerHTML='<section class="p-wait" role="status"><strong>PIST | Yönetir</strong><span>Arslan Apartmanı</span><progress aria-label="Yükleniyor"></progress></section>';
       await start();
-    }catch(err){f.querySelector('[role=alert]').textContent=err.message;btn.disabled=false;}
+    }catch(err){f.querySelector('[role=alert]').textContent=err.message;btn.disabled=mode.disabled=false;btn.textContent=title;}
   };
 }
 window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});

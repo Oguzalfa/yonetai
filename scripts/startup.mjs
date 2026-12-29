@@ -19,6 +19,8 @@ export async function startup(html){
  const owners=['owners-guide-data.js','owners-guide-ui.js','legal-rules.js'];
  const admin=scripts.filter(f=>!core.includes(f)&&f!=='app.js'&&!f.startsWith('reader/'));
  let stylesText=(await Promise.all(styles.map(read))).join('\n');
+ // Keep semantic accents scoped to the signed-in UI, after the legacy brand pass.
+ stylesText+='\n'+await readFile('production/interface.css','utf8');
  // Externalize legacy photographs so the browser only fetches visible images.
  for(const [uri,base64] of [...stylesText.matchAll(/data:image\/webp;base64,([a-zA-Z0-9+/=]+)/g)]){
    const image=await emit('photo',Buffer.from(base64,'base64'),'webp');

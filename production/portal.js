@@ -73,7 +73,7 @@ function deferredController(create){
 const finance=admin||['owner','tenant'].includes(user.kind);
 /*BANK*/
 const pages={alerts:['Bildirimler','bell'],home:['Özet','grid'],dues:['Aidatlar','wallet'],...(admin?{bank:['Banka hareketleri','credit'],members:['Sakinler','users'],expenses:['Masraf takibi','file']}:{}),tickets:['Talepler','tool'],news:['Duyurular','bell'],annual:['Yıllık iş planı','calendar'],studio:[admin?'Yönetim Merkezi':'Aidatım nereye gidiyor?','activity'],decisions:['Oylamalar','users'],rules:['Apartman kuralları','shield'],owners:['Kat malikleri','building'],...(admin?{governance:['Kararlar ve defter','file'],paperwork:['Evrak asistanı','file'],arrears:['Aidat ve gecikme','clock'],audit:['Denetim','shield'],advisory:['Danışmanlık dosyaları','users']}:{}),account:['Hesabım','users']};
-const nav=(k)=>`<button type="button" class="${state.page===k?'chosen':''}" data-go="${k}">${icon(pages[k][1],18)}${pages[k][0]}</button>`;
+const nav=(k)=>`<button type="button" class="${state.page===k?'chosen':''}" data-go="${k}">${icon(glyph(k),18)}${pages[k][0]}</button>`;
 const card=(t,body)=>`<section class="p-card"><h2>${h(t)}</h2>${body}</section>`;
 const form=(a,fields,t,id='')=>`<form class="p-form" data-api="${a}" data-id="${h(id)}">${fields}${submit(t)}<div role="alert"></div></form>`;
 const list=(rows,fn)=>rows.map(r=>`<article class="p-item">${fn(r)}</article>`).join('')||'<p>Henüz kayıt yok.</p>';
@@ -87,7 +87,7 @@ const groups=[
   ['Apartman yönetimi',['studio','decisions','rules','owners','governance','paperwork','advisory']],
   ['Kişisel',['account']]
 ];
-const compact=(k,title,sign)=>`<button type="button" data-go="${k}" class="${state.page===k?'chosen':''}">${icon(sign||pages[k][1],21)}<span>${title}</span></button>`;
+const compact=(k,title,sign)=>`<button type="button" data-go="${k}" class="${state.page===k?'chosen':''}" ${state.page===k?'aria-current="page"':''}>${icon(sign||pages[k][1],21)}<span>${title}</span></button>`;
 const links=()=>groups.map(([group,keys])=>{
   const visible=keys.filter(k=>Object.hasOwn(pages,k));
   return visible.length?`<section><small>${group}</small>${visible.map(nav).join('')}</section>`:'';
@@ -95,66 +95,121 @@ const links=()=>groups.map(([group,keys])=>{
 const shortName=user.name.trim().split(/\s+/)[0];
 const initials=user.name.trim().split(/\s+/).slice(0,2).map(w=>w[0]).join('').toLocaleUpperCase('tr');
 const dock=admin?[['home','Özet','home'],['dues','Aidatlar'],['members','Sakinler'],['tickets','Talepler','message']]:[['home','Evim','home'],['dues','Aidatım'],['tickets','Talepler','message'],['news','Duyurular']];
-const quick=(to,t,sign,extra='')=>`<button data-go="${to}" data-fast="${extra}"><i>${icon(sign,23)}</i><span>${t}</span></button>`;
+Object.assign(PATHS,{
+  receipt:'<path d="M5 21V3l3 1.5L12 3l4 1.5L19 3v18l-3-1.5-4 1.5-4-1.5L5 21Z"/><path d="M9 9h6M9 13h3"/>',
+  scan:'<path d="M3 8V5q0-2 2-2h3m8 0h3q2 0 2 2v3m0 8v3q0 2-2 2h-3m-8 0H5q-2 0-2-2v-3M3 12h18M8 8h8m-8 8h5"/>',
+  horn:'<path d="M4 9h5l11-5v16L9 15H4q-2 0-2-3t2-3ZM9 9v6M5 15l2 6h3l-1-6"/>',
+  addPerson:'<circle cx="9" cy="8" r="4"/><path d="M2 21v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2m3-14v6m-3-3h6"/>',
+  poll:'<path d="M3 14h3L3 19v2h18v-2l-3-5h3M6 16h12M5 3h14v13H5zM9 9l2 2 4-4"/>',
+  bank:'<path d="m2 8 10-5 10 5v1H2zM5 12v6m5-6v6m4-6v6m5-6v6M2 21h20"/>',
+  refresh:'<path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/>',
+  down:'<path d="m6 9 6 6 6-6"/>',
+  pen:'<path d="M12 4H5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-7M7 17l1-5L18 2l4 4-10 10-5 1zM15 5l4 4"/>'
+});
+const glyphs={home:'home',news:'horn',tickets:'message',bank:'bank',expenses:'receipt',decisions:'poll',account:'settings',paperwork:'pen',governance:'copy',audit:'chart'};
+const glyph=k=>glyphs[k]||pages[k][1];
+const amountLabel=c=>(Number(c)/100).toLocaleString('tr-TR',{minimumFractionDigits:c%100?2:0,maximumFractionDigits:2})+' ₺';
+const briefDay=t=>new Date(t).toLocaleDateString('tr-TR',{day:'numeric',month:'short',timeZone:'Europe/Istanbul'});
+const homeGroups=()=>groups.map(([title,keys])=>[title,keys.filter(k=>k!=='home'&&Object.hasOwn(pages,k))]).filter(([,keys])=>keys.length);
 function homeMenu(){
-  const order=['dues','bank','expenses','tickets','members','news','annual','decisions','rules','studio','owners','governance','paperwork','arrears','audit','advisory','alerts','account'];
-  const signs={news:'mail',decisions:'check',account:'settings',paperwork:'spark',advisory:'message',audit:'chart',governance:'copy'};
-  const keys=[...new Set([...order,...Object.keys(pages)])].filter(k=>k!=='home'&&Object.hasOwn(pages,k));
-  return `<nav class="home-menu" aria-label="Ana sayfa işlemleri">
-    <div class="home-menu-title"><h2>Menü</h2><button type="button" data-search-menu>${icon('search',16)} İşlem ara</button></div>
-    <div class="home-menu-items">${keys.map(k=>`<button type="button" data-go="${k}">${icon(signs[k]||pages[k][1],23)}<span>${h(pages[k][0])}</span></button>`).join('')}</div>
+  return `<nav class="home-menu board-pane" aria-label="Ana sayfa işlemleri">
+    <div class="board-cap"><h2>Tüm işlemler</h2><button type="button" data-search-menu>${icon('search',16)} İşlem ara</button></div>
+    <div class="home-menu-items">${homeGroups().map(([title,keys])=>`<section>
+      <h3>${h(title)}</h3>${keys.map(k=>`<button type="button" data-go="${k}">${icon(glyph(k),19)}<span>${h(pages[k][0])}</span>${icon('chevron',14)}</button>`).join('')}</section>`).join('')}</div>
   </nav>`;
 }
+// Short, separate first lines are titles. Plain text notices keep their full message.
+function newsParts(entry){
+  const raw=entry.body.trim();
+  const [lead,...rest]=raw.split(/\n\s*\n/);
+  const titled=lead.length<=100&&rest.length&&rest.join('').trim();
+  const kind=lead.toLocaleLowerCase('tr');
+  const [label,sign]=kind.startsWith('yönetim kararı')?['Yönetim kararı','file']:
+    kind.startsWith('yapılacak işler')?['İş planı','calendar']:['Duyuru','horn'];
+  return {label,sign,title:titled?lead.replace(/^(?:Yönetim kararı|Sakinlere duyuru)\s*·\s*/i,''):'',body:titled?rest.join('\n\n'):raw};
+}
+function previewNews(){
+  if(!data.notices.length)return `<button class="board-row" data-go="news" data-fast="${admin?'notice':''}"><i>${icon('horn',20)}</i><span><b>Henüz duyuru yok</b><small>${admin?'İlk duyuruyu yazın':'Yeni duyuruları burada görebilirsiniz.'}</small></span>${icon('chevron',16)}</button>`;
+  return data.notices.slice(0,3).map((r,i)=>{
+    const n=newsParts(r);
+    return `<button class="board-row board-story" data-go="news" data-story="${i}" data-kind="${n.sign}"><i>${icon(n.sign,20)}</i><span><small>${n.label} · ${briefDay(r.created)}</small><b>${h(n.title||n.body.slice(0,96))}${!n.title&&n.body.length>96?'…':''}</b></span>${icon('chevron',16)}</button>`;
+  }).join('');
+}
+// A building may have its first bills scheduled for next month.
+let focusMonth=data.charges.map(c=>c.period).filter(p=>p>=period).sort()[0]||period;
 function home(){
   const today=todayISO();
-  const month=new Date(period+'-15').toLocaleDateString('tr-TR',{month:'long',year:'numeric'});
-  const monthly=data.charges.filter(c=>c.period===period);
+  const periods=[...new Set([period,...data.charges.map(r=>r.period)])].sort().reverse();
+  if(!periods.includes(focusMonth))focusMonth=period;
+  const monthly=data.charges.filter(c=>c.period===focusMonth);
   const sum=rows=>rows.reduce((s,c)=>s+Number(c.cents),0);
-  const paid=sum(monthly.filter(c=>c.paid)),expected=sum(monthly);
-  const balance=sum(data.charges.filter(c=>!c.paid));
+  const paid=sum(monthly.filter(c=>c.paid)),expected=sum(monthly),remaining=expected-paid;
+  const unpaid=data.charges.filter(c=>!c.paid);
+  const balance=sum(unpaid);
+  const overdue=unpaid.filter(c=>c.due<today);
+  const pending=unpaid.filter(c=>c.due>=today).sort((a,b)=>a.due.localeCompare(b.due));
   const open=data.requests.filter(r=>r.status!=='Tamamlandı');
   const residents=data.members?.filter(m=>m.active)||[];
-  const enrolled=residents.filter(m=>m.enrolled).length;
-  const overdue=data.charges.filter(c=>!c.paid&&c.due<today);
-  const expenses=admin&&governanceStore?governanceDomain.summary(governanceStore,{...governanceContext(),period}):null;
-  const section=(title,to,body)=>`<section class="h-block"><div class="h-title"><h2>${title}</h2>${to?`<button data-go="${to}">Tümü ${icon('chevron',14)}</button>`:''}</div>${body}</section>`;
-  const row=(to,sign,title,detail,count='')=>`<button class="h-row" data-go="${to}"><i>${icon(sign,19)}</i><span><b>${h(title)}</b><small>${h(detail)}</small></span>${count?`<em>${h(count)}</em>`:''}${icon('chevron',16)}</button>`;
-  const actions=admin?
-    quick('expenses','Masraf ekle','file','govExpense')+quick('members','Sakin davet et','users','invite')+quick('news','Duyuru yaz','bell','notice')+quick('expenses','Fiş oku','credit','govScan'):
-    quick('tickets','Talep aç','plus','request')+quick('annual','İş planı','calendar')+quick('decisions','Oylama','users')+quick('studio','Giderler','chart');
-  const score=admin?YStudio.score():'—';
+  const waiting=residents.filter(m=>!m.enrolled);
+  const missing=waiting.filter(m=>!m.phone);
+  const expenses=admin&&governanceStore?governanceDomain.summary(governanceStore,{...governanceContext(),period:focusMonth}):null;
+  const month=duesMonth(focusMonth);
+  const countPaid=monthly.filter(c=>c.paid).length;
+  const pct=expected?Math.min(remaining?99:100,Math.round(100*paid/expected)):0;
+  const goMonth=`data-go="dues" data-month="${admin?h(focusMonth):''}"`;
+  const actions=admin?[
+    ['expenses','Masraf ekle','receipt','govExpense'],['members','Sakin davet et','addPerson','invite'],['news','Duyuru yaz','horn','notice'],['expenses','Fiş oku','scan','govScan']
+  ]:[
+    [finance?'dues':'studio',finance?'Aidatlarım':'Giderler',finance?'wallet':'chart',''],['tickets','Talep aç','pen','request'],['decisions','Oylamalar','poll',''],['annual','İş planı','calendar','']
+  ];
   const tasks=[];
-  if(admin)tasks.push(row('bank','credit','Banka hareketleri','Excel veya CSV ekstresi yükleyin'));
-  if(unread())tasks.push(row('alerts','bell','Yeni bildirimler','Gelen kutusunu açın',unread()));
-  if(needsInstall||supportsPush&&data.pushKey&&Notification.permission!=='granted')tasks.push(row('alerts','bell','Telefon bildirimlerini açın','Kararlar ve oylamalar için izin verin'));
-  const nextDue=!admin&&data.charges.reduce((first,c)=>
-    !c.paid&&c.due>=today&&(!first||c.due<first.due)?c:first,null);
-  if(nextDue&&!admin)tasks.push(row('dues','calendar','Sıradaki aidat',day(nextDue.due)+' · '+money(nextDue.cents)));
-  if(admin&&!residents.length)tasks.push(row('members','users','İlk sakini davet edin','Daire ve telefon bilgileriyle başlayın'));
-  if(admin&&residents.length>enrolled)tasks.push(row('members','clock','Davetler','Etkinleştirme bekleyen hesaplar',residents.length-enrolled));
-  if(admin&&residents.length&&!monthly.length)tasks.push(row('dues','wallet','Aidat tanımlayın',month+' dönemi'));
-  if(overdue.length)tasks.push(row('dues','clock','Geciken aidatlar',money(sum(overdue)),overdue.length));
-  if(open.length)tasks.push(row('tickets','message','Açık talepler',open[0].body.slice(0,70),open.length));
-  if(expenses?.missingEvidence)tasks.push(row('expenses','file','Eksik belge özetleri',month,expenses.missingEvidence));
-  if(!admin&&data.ballots.some(x=>x.status==='open'&&!x.choice))tasks.push(row('decisions','users','Açık oylama','Görüşünüzü paylaşın'));
-  if(!admin&&data.works.length)tasks.push(row('annual','calendar','İş planı',data.works.length+' iş yayımlandı'));
-  const news=data.notices.length?list(data.notices.slice(0,2),r=>`<small>${day(r.created)}</small><p>${h(r.body.slice(0,150))}${r.body.length>150?'…':''}</p>`):
-    row('news','bell',admin?'İlk duyuruyu yazın':'Yeni duyuru yok',admin?'Tüm sakinlerle paylaşın':'Yönetim duyuruları burada görünecek');
-  const ratio=expected?Math.round(100*paid/expected):0;
-  return `<div class="h-home">
-    <div class="h-intro"><div><small>${admin?'Yönetici':'Daire '+h(user.unit)} · ${month}</small><h1>Merhaba, ${h(shortName)}</h1></div><button data-op="reload" aria-label="Verileri yenile"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/></svg></button></div>
-    <div class="h-layout"><div>${finance?`<button class="h-summary" data-go="dues"><svg class="h-tower" aria-hidden="true" viewBox="0 0 100 108" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linejoin="round">
-      <path d="M4 104h92M12 104V29L54 9l24 13v82M54 9v95M78 49l12 7v48M27 104V85l13-3v22"/>
-      ${[0,1,2,3].map(n=>`<path d="M19 ${35+14*n}l27 ${-12+2*n}v7l-27 ${11-2*n}zM61 ${23+15*n}l10 5v7l-10-5z"/>`).join('')}
-    </svg><span class="h-total"><small>${admin?'Bu ay tahsil edilen':'Toplam aidat borcum'} ${icon('arrow',15)}</small><strong>${money(admin?paid:balance)}</strong>
-      ${admin&&expected?`<progress max="100" value="${ratio}"></progress><span>%${ratio} tahsil edildi</span>`:`<span>${monthly.length?'Bu ay ödenen '+money(paid):'Bu ay aidat tanımlanmadı'}</span>`}</span>
-      <span class="h-sub"><span>${admin?'Bu ayın tahakkuku':'Bu ayın aidatı'}<b>${money(expected)}</b></span><span>${admin?'Toplam alacak':'Geciken tutar'}<b>${money(admin?balance:sum(overdue))}</b></span></span></button>`:`<button class="h-summary" data-go="alerts"><span class="h-total"><small>${h(labels[user.kind])}</small><strong>Bildirimler</strong><span>${unread()} okunmamış</span></span></button>`}
-    <section class="h-short"><h2>Hızlı işlemler</h2><div>${actions}</div></section>
-    ${admin?`<button class="h-studio" data-go="studio"><i style="--rate:${Number(score)||0}%"><b>${h(score)}</b></i><span><strong>Yönetim Merkezi</strong><small>${score==='—'?'Bina puanı için kayıt bekleniyor':'Bina sağlık puanı · '+score+'/100'}<br>Teklifler, arşiv ve nakit akışı</small></span>${icon('chevron',17)}</button>`:''}${section('Takip listesi','',tasks.join('')||row('tickets','check','Bekleyen işlem yok','Talepleri görüntüle'))}</div>
-    <div>${homeMenu()}
-    ${section('Duyurular','news',news)}
-    ${admin?section('Bu ayın giderleri','expenses',row('expenses','chart',expenses?money(expenses.totalExpenseCents):'Giderler alınamadı',expenses?expenses.expenseCount+' masraf kaydı':'Masrafları inceleyin')):''}</div></div></div>`;
+  const task=(key,sign,title,detail,count='',extra='')=>tasks.push(`<button type="button" class="board-row" data-go="${key}" ${extra}><i>${icon(sign,20)}</i><span><b>${h(title)}</b><small>${h(detail)}</small></span>${count?`<em>${h(count)}</em>`:''}${icon('chevron',16)}</button>`);
+  if(!admin&&unread())task('alerts','bell','Yeni bildirimler','Gelen kutusunu açın',unread());
+  if(finance&&overdue.length)task('dues','clock',admin?'Geciken aidatlar':'Geciken borcum',amountLabel(sum(overdue))+' · Tüm dönemler',overdue.length,'data-month="" data-status="late"');
+  if(finance&&!admin&&pending.length)task('dues','calendar','Sonraki ödeme',day(pending[0].due)+' · '+amountLabel(pending[0].cents),'','data-month="'+h(pending[0].period)+'"');
+  if(open.length)task('tickets','message','Açık talepler',open[0].body.slice(0,84),open.length);
+  if(admin){
+    if(waiting.length)task('members','addPerson','Etkinleştirme bekleyenler',missing.length?missing.length+' dairenin telefonu eksik':'Davet durumlarını inceleyin',waiting.length,'data-roster-mode="inactive"');
+    if(!residents.length)task('members','users','İlk sakini davet edin','Telefon ve daire bilgilerini ekleyin','','data-fast="invite"');
+    if(residents.length&&!monthly.length)task('dues','wallet','Aidat tanımlayın',month,'','data-month="'+h(focusMonth)+'" data-fast="charge"');
+    if(expenses?.missingEvidence)task('expenses','file','Eksik masraf belgeleri',month,expenses.missingEvidence,'data-expense-month="'+h(focusMonth)+'"');
+    if(unread())task('alerts','bell','Yeni bildirimler','Gelen kutusunu açın',unread());
+  }
+  if(!admin&&data.ballots.some(x=>x.status==='open'&&!x.choice))task('decisions','poll','Açık oylama','Görüşünüzü paylaşın');
+  if(!admin&&data.works.length)task('annual','calendar','İş planı',data.works.length+' çalışma yayımlandı');
+  if(needsInstall||supportsPush&&data.pushKey&&Notification.permission!=='granted')task('alerts','phone','Telefon bildirimlerini açın','Kararlar ve duyurular için izin verin');
+  if(!tasks.length)task('tickets','check','Bekleyen işlem yok','Talepleri görüntüle');
+  const hero=finance?`<button type="button" class="board-hero" ${goMonth}>
+     <span class="board-lead"><span>${admin?'Tahsil edilen':'Toplam aidat borcum'}</span>${icon('arrow',17)}</span>
+     <strong>${amountLabel(admin?paid:balance)}</strong>
+     <span class="board-meter">${admin&&expected?`<progress max="100" value="${pct}" aria-label="Tahsilat yüzdesi"></progress><span>%${pct} · ${countPaid}/${monthly.length} daire ödedi</span>`:
+         admin?'Bu dönem için henüz aidat yok':!balance?'Ödenmemiş aidatınız yok':overdue.length?'Geciken tutar '+amountLabel(sum(overdue)):'Son ödeme '+day(pending[0].due)}</span>
+     <span class="board-pair"><span>${admin?'Dönem aidatı':month+' aidatı'}<b>${amountLabel(expected)}</b></span><span>${admin?'Kalan tutar':'Dönemde ödenen'}<b>${amountLabel(admin?remaining:paid)}</b></span></span>
+    </button>`:`<button class="board-hero" data-go="alerts"><span class="board-lead">Gelen kutusu ${icon('arrow',16)}</span><strong>${unread()} yeni bildirim</strong><span class="board-meter">Daire ${h(user.unit)}</span><span class="board-pair">Bildirimleri görüntüle ${icon('arrow',16)}</span></button>`;
+  const score=admin?YStudio.score():'—';
+  const extra=admin?`<section class="board-pane board-info"><div class="board-cap"><h2>Finans özeti</h2><button data-go="studio"><span>Yönetim Merkezi${score==='—'?'':'<small>Bina puanı · '+h(score)+'/100</small>'}</span> ${icon('chevron',15)}</button></div>
+    <button data-go="dues" data-month="" class="board-row"><i>${icon('wallet',20)}</i><span><b>Toplam alacak</b><small>Tüm dönemler</small></span><strong>${amountLabel(balance)}</strong>${icon('chevron',15)}</button>
+    <button data-go="expenses" data-expense-month="${h(focusMonth)}" class="board-row"><i>${icon('receipt',20)}</i><span><b>Masraflar</b><small>${month}</small></span><strong>${expenses?amountLabel(expenses.totalExpenseCents):'—'}</strong>${icon('chevron',15)}</button>
+    <button data-go="bank" class="board-row"><i>${icon('bank',20)}</i><span><b>Banka hareketleri</b><small>Excel veya CSV ekstresi yükleyin</small></span>${icon('chevron',15)}</button></section>`:'';
+  return `<div class="board">
+    <div class="board-head"><div><small>${admin?'Yönetici paneli':'Daire '+h(user.unit)+' · '+h(labels[user.kind])}</small><h1>Merhaba, ${h(shortName)}</h1></div>
+    <div class="board-head-actions">${admin?`<label class="board-month">${icon('calendar',17)}<span>${month}</span>${icon('down',15)}<select data-board-month aria-label="Özet dönemi">${periods.map(p=>`<option value="${h(p)}"${focusMonth===p?' selected':''}>${duesMonth(p)}</option>`).join('')}</select></label>`:''}
+    <button data-op="reload" aria-label="Verileri yenile" title="Yenile">${icon('refresh',18)}</button></div></div>
+    <div class="board-grid">
+    ${hero}
+    <section class="board-pane board-actions"><div class="board-cap"><h2>Hızlı işlemler</h2><button data-open-menu>Tüm menü ${icon('chevron',14)}</button></div><div>${actions.map(([key,t,sign,fast])=>`<button type="button" data-go="${key}" data-fast="${fast}" ${key==='dues'?'data-month=""':''}><i>${icon(sign,23)}</i><span>${t}</span></button>`).join('')}</div></section>
+    <section class="board-pane board-tasks"><div class="board-cap"><h2>Takip listesi</h2>${admin?`<button data-go="members">${new Set(residents.map(m=>m.unit)).size} daire ${icon('chevron',14)}</button>`:''}</div>${tasks.join('')}</section>
+    <section class="board-pane board-news"><div class="board-cap"><h2>Duyurular</h2><button data-go="news">Tümü ${icon('chevron',14)}</button></div>${previewNews()}</section>
+    ${extra}
+    ${homeMenu()}
+    </div></div>`;
 }
+document.addEventListener('change',e=>{
+  if(!e.target.matches('[data-board-month]'))return;
+  focusMonth=e.target.value;render();
+  document.querySelector('[data-board-month]')?.focus({preventScroll:true});
+});
+
 function menu(){
   const sheet=document.createElement('dialog');
   sheet.className='h-sheet';
@@ -165,10 +220,16 @@ function menu(){
   document.body.append(sheet);
   sheet.addEventListener('close',()=>sheet.remove());
   sheet.onclick=e=>{if(e.target.closest('[data-dismiss],[data-go]')||e.target===sheet)sheet.close()};
+  sheet.querySelector('input').onkeydown=e=>{
+    if(e.key==='Enter'){
+      e.preventDefault();sheet.querySelector('.h-links button[data-go]:not([hidden])')?.click();
+    }
+  };
   sheet.querySelector('input').oninput=e=>{
     const norm=s=>s.toLocaleLowerCase('tr').normalize('NFD').replace(/\p{M}/gu,'').replace(/ı/g,'i');
     const needle=norm(e.target.value.trim());
-    for(const b of sheet.querySelectorAll('[data-go]'))b.hidden=!norm(b.textContent).includes(needle);
+    const keywords={dues:'tahsilat ödeme makbuz borç',expenses:'fiş fatura masraf gider',members:'davet daire telefon kiracı',tickets:'arıza talep şikayet',news:'ilan duyuru',bank:'ekstre excel csv',alerts:'takip gelen okundu bildirim',account:'parola şifre profil',governance:'toplantı tutanak',annual:'yapılacak işler takvim bakım'};
+    for(const b of sheet.querySelectorAll('[data-go]'))b.hidden=!norm(b.textContent+' '+(keywords[b.dataset.go]||'')).includes(needle);
     for(const group of sheet.querySelectorAll('section'))group.hidden=!group.querySelector('button:not([hidden])');
     sheet.querySelector('p').hidden=!!sheet.querySelector('section:not([hidden])');
   };
@@ -176,7 +237,15 @@ function menu(){
   if(matchMedia('(min-width: 851px)').matches)sheet.querySelector('input').focus();
 }
 
-const noticeList=rows=>list(rows,r=>`<small>${day(r.created)}</small><p>${h(r.body)}</p>`);
+function noticeList(rows){
+  if(!rows.length)return '<p>Henüz bir duyuru yayımlanmadı.</p>';
+  return list(rows,r=>{
+    const n=newsParts(r);
+    const when=new Date(r.created).toLocaleDateString('tr-TR',{timeZone:'Europe/Istanbul',day:'numeric',month:'long',year:'numeric'});
+    return `<div class="news-entry" tabindex="-1"><div><i class="news-icon" data-kind="${n.sign}">${icon(n.sign,20)}</i><span><small>${n.label} · ${h(when)}</small>${n.title?'<strong>'+h(n.title)+'</strong>':''}</span></div><p>${h(n.body)}</p></div>`;
+  });
+}
+
 const rosterKey=value=>String(value??'').toLocaleLowerCase('tr').normalize('NFD')
   .replace(/[\u0300-\u036f]/g,'').replaceAll('ı','i').replace(/[^a-z0-9]/g,'').replace(/^([ab])0+(?=\d)/,'$1');
 const displayPhone=n=>n?'0'+n.replace(/^(\d{3})(\d{3})(\d{2})(\d{2})$/,'$1 $2 $3 $4'):'Telefon bekleniyor';
@@ -185,10 +254,10 @@ function members(){
   const units=new Set(active.map(m=>m.unit));
   const blocks=[...new Set([...units].map(u=>/^([A-ZÇĞİÖŞÜ]+)-\d+$/.exec(u)?.[1]).filter(Boolean))].sort();
   const filter=`<div class="roster-summary"><b>${units.size} daire</b><span>${active.filter(m=>m.enrolled).length} etkin hesap</span><span>${missing.length} eksik telefon</span></div>
-    <div class="roster-tools p-form"><label>Daire, isim veya telefon<input type="search" data-roster-search autocomplete="off" placeholder="Sakin ara"></label>
+    <div class="roster-tools p-form"><label>Daire, isim veya telefon<input type="search" data-roster-search autocomplete="off" placeholder="Daire veya kişi ara"></label>
     <label>Filtre<select data-roster-filter><option value="">Tüm kayıtlar</option>
     ${blocks.map(b=>`<option value="${h(b)}">${h(b)} Blok · ${[...units].filter(u=>u.startsWith(b+'-')).length} daire</option>`).join('')}
-    <option value="missing">Telefon eksik</option><option value="pending">Etkinleştirme bekliyor</option>
+    <option value="inactive">Etkinleşmemiş hesaplar</option><option value="missing">Telefon eksik</option><option value="pending">Etkinleştirme bekliyor</option>
     <option value="owner">Kat malikleri</option><option value="tenant">Kiracılar</option></select></label></div>
     <p role="status" data-roster-result hidden></p>`;
   return card('Sakin davet et',form('invite',input('name','Ad soyad')+tel+kindsSelect()+input('unit','Daire numarası veya kodu','text','','maxlength="32"'),'Davet oluştur'))+
@@ -198,7 +267,8 @@ function members(){
         input('name','Ad soyad','text',r.name,'maxlength="90"')+input('phone','Cep telefonu','tel',r.phone?'0'+r.phone:'','autocomplete="off" maxlength="24"')+
         '<small>Değişiklik önceki davet bağlantısını iptal eder.</small>','Kaydet',r.id)}</details>`:'';
       const invite=!r.phone?'':r.active&&!r.enrolled?op('firstInvite',r.id,r.deadline?'Daveti yenile':'Davet oluştur'):op('renew',r.id,'Yeni davet / şifre sıfırla');
-      return `<strong>Daire ${h(r.unit)} · ${h(r.name)}</strong><small>${labels[r.kind]} · ${status}</small><p>${h(displayPhone(r.phone))}</p>
+      return `<div class="member-id"><span class="unit-mark">${h(r.unit)}</span><span><strong>${h(r.name)}</strong><small>${labels[r.kind]} · ${h(displayPhone(r.phone))}</small></span>
+        <em data-stage="${!r.active||!r.phone?'missing':r.enrolled?'active':'pending'}">${status}</em></div>
         ${edit}<details><summary>Hesap türünü düzenle</summary>${form('kind',kindsSelect(r.kind),'Kaydet',r.id)}</details>${invite}${r.active&&r.phone?op('disable',r.id,'Erişimi kapat'):''}`;
     }));
 }
@@ -209,7 +279,7 @@ function filterRoster(e){
   let count=0;
   document.querySelectorAll('.page-members .p-item').forEach((item,i)=>{
     const r=data.members[i];
-    const match=!mode||(mode==='missing'?r.active&&!r.phone:mode==='pending'?r.active&&!r.enrolled&&r.phone:
+    const match=!mode||(mode==='inactive'?r.active&&!r.enrolled:mode==='missing'?r.active&&!r.phone:mode==='pending'?r.active&&!r.enrolled&&r.phone:
       ['owner','tenant'].includes(mode)?mode===r.kind:r.unit.startsWith(mode+'-'));
     item.hidden=!match||![r.unit,r.name,displayPhone(r.phone)].some(v=>rosterKey(v).includes(key));
     if(!item.hidden)count++;
@@ -221,18 +291,127 @@ function filterRoster(e){
 document.addEventListener('input',filterRoster);
 document.addEventListener('change',filterRoster);
 /*CHECKOUT*/
+// Keep filtering local. Switching months and searching must not erase an unfinished payment form.
+const duesView={month:admin&&data.charges.some(r=>r.period===period)?period:'',status:'all',search:''};
+const duesMonth=key=>key?new Date(key+'-15T12:00:00Z').toLocaleDateString('tr-TR',{month:'long',year:'numeric',timeZone:'Europe/Istanbul'}):'Tüm dönemler';
+function duesConfirm(id){
+  const r=data.charges.find(x=>x.id===id);
+  return r?'Daire '+r.unit+' · '+duesMonth(r.period)+'\n'+money(r.cents)+' tutarındaki aidatı tahsil ettiğinizi onaylıyor musunuz?':'Bu aidatı tahsil ettiğinizi onaylıyor musunuz?';
+}
+const duesMatches=(month,status,query)=>(!duesView.month||month===duesView.month)&&
+  (duesView.status==='all'||duesView.status===status)&&query.includes(rosterKey(duesView.search));
+function duesOverview(){
+  const rows=data.charges.filter(r=>!duesView.month||r.period===duesView.month);
+  const sum=xs=>xs.reduce((s,r)=>s+Number(r.cents),0);
+  const total=sum(rows),paid=sum(rows.filter(r=>r.paid)),balance=total-paid;
+  const late=sum(rows.filter(r=>!r.paid&&r.due<todayISO()));
+  const pct=total?Math.min(balance?99:100,Math.round(100*paid/total)):0;
+  return `<div class="du-top"><span>${admin?'Tahsil edilen':'Ödenecek tutar'}</span>
+      <strong>${money(admin?paid:balance)}</strong>
+      <span>${admin?(total?'%'+pct+' tahsil edildi':'Bu dönemde kayıt yok'):'Daire '+h(user.unit)}</span></div>
+      ${admin&&total?`<progress value="${paid}" max="${total}" aria-label="Tahsilat oranı"></progress>`:''}
+      <div class="du-totals"><span>${admin?'Tahakkuk':'Ödenen'}<b>${money(admin?total:paid)}</b></span>
+      <span>${admin?'Kalan':'Geciken'}<b>${money(admin?balance:late)}</b></span></div>`;
+}
+function nextDuesDate(units){
+  // Suggest the first unassigned fifth, leaving the actual date editable.
+  const day=new Date(period+'-05T12:00:00Z');
+  if(todayISO().slice(-2)>'05')day.setUTCMonth(day.getUTCMonth()+1);
+  const billed=new Set(data.charges.map(r=>r.period+'/'+r.unit));
+  while(units.length&&units.every(u=>billed.has(day.toISOString().slice(0,7)+'/'+u)))day.setUTCMonth(day.getUTCMonth()+1);
+  return day.toISOString().slice(0,10);
+}
 function dues(){
-  const today=todayISO();
   if(!finance)return card('Aidatlar','<p>Aidat bilgilerini dairenin maliki ve kiracısı görüntüleyebilir.</p>');
-  const units=[...new Set((data.members||[]).filter(m=>m.active).map(m=>m.unit))];
-  const create=admin?card('Aidat tanımla',units.length?form('charge',`<label>Daire<select name="unit"><option value="">Tüm aktif daireler</option>${units.map(u=>`<option>${h(u)}</option>`).join('')}</select></label>`+input('due','Son ödeme tarihi · Aidat dönemi bu tarihin ayıdır','date',period+'-28')+input('amount','Daire başına tutar (TL)','text','','inputmode="decimal"'),'Aidat oluştur'):nav('members')):'';
-  return create+(!data.cards?card('Kartla ödeme',admin?'iyzico mağaza bağlantısı bekleniyor. Bağlantı kurulduğunda tüm açık aidatlar otomatik olarak kartla ödemeye açılır.':'Kartla ödeme henüz etkin değil.'):'')+card('Aidat kayıtları',list(data.charges,r=>`<strong>${h(r.unit)} · ${h(r.period)} · ${money(r.cents)}</strong><p>${r.paid?'Tahsil edildi · '+day(r.paid):'Son ödeme · '+day(r.due)+(r.due<today?' · Gecikti':'')}</p>${r.disputed?'<b>Kart ödemesini iyzico panelinde inceleyin.</b>':''}${admin&&!r.paid&&!r.card?op('paid',r.id,'Tahsilatı kaydet'):''}${cardPayment(r)}`));
+  const today=todayISO(),members=(data.members||[]).filter(m=>m.active);
+  const names=new Map(members.map(m=>[m.unit,m.name]));
+  const units=[...names.keys()].sort((a,b)=>a.localeCompare(b,'tr',{numeric:true}));
+  const months=[...new Set([period,...data.charges.map(r=>r.period)])].sort().reverse();
+  const options=(items,chosen)=>items.map(([key,label])=>`<option value="${h(key)}"${chosen===key?' selected':''}>${h(label)}</option>`).join('');
+  const create=admin?card('Aidat tanımla',units.length?form('charge',`<label>Daire<select name="unit"><option value="">Tüm aktif daireler (${units.length})</option>${options(units.map(u=>[u,u]),'')}</select></label>`+
+    input('due','Son ödeme tarihi','date',nextDuesDate(units))+
+    input('amount','Daire başına tutar (TL)','text','','inputmode="decimal" placeholder="0,00"')+
+    '<small class="du-preview" aria-live="polite">Son ödeme tarihinin ayı, aidat dönemini belirler.</small>','Aidat oluştur'):nav('members')):'';
+  let count=0;
+  const records=data.charges.map(r=>{
+    const state=r.paid?'paid':r.due<today?'late':'waiting';
+    const status=r.paid?'Ödendi':state==='late'?'Gecikti':'Bekliyor';
+    const query=rosterKey(r.unit)+' '+rosterKey(names.get(r.unit));
+    const visible=duesMatches(r.period,state,query);
+    if(visible)count++;
+    const stamp=r.paid?new Date(r.paid).toLocaleDateString('tr-TR',{timeZone:'Europe/Istanbul',day:'numeric',month:'short',year:'numeric'}):day(r.due);
+    const label='Daire '+r.unit+' · '+duesMonth(r.period);
+    return `<article class="p-item du-row" aria-label="${h(label)}" data-period="${h(r.period)}" data-payment="${state}" data-match="${h(query)}" ${visible?'':'hidden'}>
+      <div class="du-detail"><strong>${admin?'Daire '+h(r.unit):duesMonth(r.period)}</strong>
+        ${admin?`<small>${duesMonth(r.period)}${names.has(r.unit)?' · '+h(names.get(r.unit)):''}</small>`:''}
+        <small>${r.paid?'Ödeme':'Son ödeme'} · ${h(stamp)}</small></div>
+      <div class="du-amount"><strong>${money(r.cents)}</strong><span>${icon(r.paid?'check':state==='late'?'alert':'clock',14)} ${status}</span></div>
+      ${r.disputed?'<b class="du-dispute">Kart ödemesini iyzico panelinde inceleyin.</b>':''}
+      ${admin&&!r.paid&&!r.card?`<button type="button" class="p-btn du-take" data-op="paid" data-id="${h(r.id)}" aria-label="Tahsilatı kaydet · ${h(label)} · ${money(r.cents)}">Tahsilatı kaydet</button>`:''}
+      ${cardPayment(r)}
+    </article>`;
+  }).join('');
+  return create+`<section class="p-card du-ledger">
+    <div class="du-summary">
+      <div class="du-head"><h1>${admin?'Aidatlar':'Aidatlarım'}</h1>
+        <select aria-label="Aidat dönemi" data-du-month>${options(['',...months].map(k=>[k,duesMonth(k)]),duesView.month)}</select></div>
+      <div class="du-figures" aria-live="polite">${duesOverview()}</div>
+    </div>
+    <div class="du-list">
+      <div class="du-filter p-form">
+      ${admin?`<label>Daire veya sakin<input data-du-query type="search" value="${h(duesView.search)}" placeholder="Örn. A-03" autocomplete="off"></label>`:''}
+      <label>Ödeme durumu<select data-du-status>${options([['all','Tümü'],['late','Gecikti'],['waiting','Bekliyor'],['paid','Ödendi']],duesView.status)}</select></label></div>
+      <div class="du-caption"><h2>Aidat kayıtları</h2><span role="status" data-du-count>${count} kayıt</span></div>
+      <div class="du-empty" ${count?'hidden':''}>${records?'Bu seçimle eşleşen aidat yok.':'Henüz aidat kaydı yok.'}
+      ${records?'<button type="button" data-du-reset class="p-btn">Tümünü göster</button>':''}</div>
+      ${records}
+      ${data.cards?'':`<p class="du-note">${icon('credit',18)} ${admin?'Kartla ödeme için iyzico mağaza bağlantısı bekleniyor.':'Kartla ödeme henüz etkin değil.'}</p>`}
+    </div></section>`;
 }
+function filterDues(event){
+  const el=event.target, ledger=el.closest('.page-dues .du-ledger');
+  if(!ledger)return;
+  const month=ledger.querySelector('[data-du-month]'),status=ledger.querySelector('[data-du-status]'),search=ledger.querySelector('[data-du-query]');
+  if(el.closest('[data-du-reset]')){
+    month.value='';status.value='all';if(search)search.value='';
+    month.focus();
+  }
+  duesView.month=month.value;duesView.status=status.value;duesView.search=search?.value||'';
+  if(el!==search)ledger.querySelector('.du-figures').innerHTML=duesOverview();
+  let count=0;
+  for(const row of ledger.querySelectorAll('.du-row')){
+    row.hidden=!duesMatches(row.dataset.period,row.dataset.payment,row.dataset.match);
+    if(!row.hidden)count++;
+  }
+  ledger.querySelector('[data-du-count]').textContent=count+' kayıt';
+  ledger.querySelector('.du-empty').hidden=count>0;
+}
+document.addEventListener('change',e=>{if(e.target.matches('[data-du-month],[data-du-status]'))filterDues(e)});
+document.addEventListener('click',e=>{if(e.target.closest('[data-du-reset]'))filterDues(e)});
+document.addEventListener('input',e=>{
+  if(e.target.matches('[data-du-query]'))return filterDues(e);
+  const editor=e.target.closest('.page-dues form[data-api="charge"]');
+  if(!editor)return;
+  const {unit,due,amount}=editor.elements, month=due.value.slice(0,7);
+  const billed=new Set(data.charges.filter(r=>r.period===month).map(r=>r.unit));
+  const count=new Set(data.members.filter(m=>m.active&&(!unit.value||m.unit===unit.value)&&!billed.has(m.unit)).map(m=>m.unit)).size;
+  let cents=0;
+  try{cents=governanceDomain.parseMoney(amount.value)}catch{}
+  editor.querySelector('.du-preview').textContent=month?duesMonth(month)+' · '+
+    (count?count+' daire'+(cents?' · Toplam '+money(cents*count):''):'Seçilen daireler için aidat zaten var.'):'Son ödeme tarihini seçin.';
+});
+
 function tickets(){
-  return (!admin?card('Yönetime talep ilet',form('request',text('body','Konu ve açıklama'),'Talebi gönder')):'')+
-    card('Talepler',list(data.requests,r=>`<strong>Daire ${h(r.unit)} · ${h(r.status)}</strong><small> ${day(r.created)}</small><p>${h(r.body)}</p><p>${h(r.reply)}</p>
-      ${admin?form('reply',text('reply','Yönetimin yanıtı')+'<select name="status"><option>İşlemde</option><option>Tamamlandı</option></select>','Yanıtı kaydet',r.id):''}`));
+  const create=admin?'':card('Yönetime talep ilet',form('request',text('body','Talebiniz'),'Talep gönder'));
+  const rows=data.requests.slice().sort((a,b)=>Number(a.status==='Tamamlandı')-Number(b.status==='Tamamlandı'));
+  return create+card('Talepler',rows.length?list(rows,r=>{
+    const response=admin?`<details><summary>${r.reply?'Yanıtı düzenle':'Yanıtla'} veya durumu değiştir</summary>${form('reply',
+      `<label>Durum<select name="status">${['İşlemde','Tamamlandı'].map(v=>`<option ${v===r.status?'selected':''}>${v}</option>`).join('')}</select></label><label>Yanıtınız<textarea required name="reply" maxlength="1800">${h(r.reply||'')}</textarea></label>`,'Kaydet',r.id)}</details>`:'';
+    return `<div class="ticket-title"><strong>Daire ${h(r.unit)}</strong><span class="ticket-status" data-ticket="${h(r.status)}">${h(r.status)}</span></div>
+      <small>${h(stamp(r.created))}</small><p>${h(r.body)}</p>${r.reply?`<p class="ticket-reply"><b>Yönetimin yanıtı</b>${h(r.reply)}</p>`:''}${response}`;
+  }):`<p>${admin?'Şu anda sakinlerden gelen bir talep yok.':'Oluşturduğunuz talepleri ve yönetimin yanıtlarını burada görebilirsiniz.'}</p>`);
 }
+
 function content(){
   if(admin&&state.page==='bank')return bankPage();
   if(state.page==='alerts')return notificationPage();
@@ -295,7 +474,7 @@ function render(){
   const main=content();
   const active=dock.some(d=>d[0]===state.page);
   app.innerHTML=`<div class="p-shell app-role-${user.role}"><aside class="p-side">${logo}${links()}</aside>
-    <div class="p-body"><header class="p-head"><button data-go="home" class="h-brand"><i>${icon(state.page==='home'?'building':'arrow',20)}</i><span>${h(user.site)}<small>${state.page==='home'?'Yönetir':h(pages[state.page][0])}</small></span></button>
+    <div class="p-body"><header class="p-head"><button data-go="home" class="h-brand" aria-label="Ana sayfa"><i>${icon(state.page==='home'?'building':'arrow',20)}</i><span>${h(user.site)}<small>${state.page==='home'?'PIST Yönetir':h(pages[state.page][0])}</small></span></button>
     <div><button class="desktop-search" data-search-menu aria-label="İşlem ara">${icon('search',18)} İşlem ara <kbd>${/Mac/.test(navigator.platform)?'⌘ K':'Ctrl K'}</kbd></button><button class="h-bell" data-go="alerts" aria-label="Bildirimler">${icon('bell',21)}</button><button class="h-person" data-go="account" aria-label="Hesabım">${h(initials)}</button></div></header>
     <main class="page page-${state.page}">${main}</main></div><nav class="p-foot" aria-label="Ana menü">${dock.map(d=>compact(...d)).join('')}<button class="${active?'':'chosen'}" data-open-menu>${icon('grid',20)}<span>Menü</span></button></nav>${modalHTML()}</div>`;
 
@@ -348,6 +527,7 @@ async function action(a,body={}){
       if(fresh.user.id!==user.id||fresh.user.kind!==user.kind||fresh.user.unit!==user.unit)return location.reload();
       data.requests=state.tickets=fresh.requests;
       data.charges=fresh.charges;
+      if(a==='charge')Object.assign(duesView,{month:body.period,status:'all',search:''});
       data.notices=fresh.notices;
       feed=fresh.feed;
       render();toast('Kaydedildi.');
@@ -402,10 +582,22 @@ document.addEventListener('click',async e=>{
   const {go:to,action:a,id,op:cmd}=b.dataset;
   if(to){
     if(to==='alerts'){await go(to);refreshFeed(true);return;}
-    if(await go(to)===false)return;
+    if(to==='dues'&&b.hasAttribute('data-month')){
+      Object.assign(duesView,{month:b.dataset.month,status:b.dataset.status||'all',search:''});
+    }
+    if(admin&&to==='expenses'&&b.dataset.expenseMonth)state.governancePeriod=b.dataset.expenseMonth;
+    if(await go(to)===false||state.page!==to)return;
+    if(to==='members'&&b.dataset.rosterMode){
+      const filter=document.querySelector('[data-roster-filter]');
+      filter.value=b.dataset.rosterMode;filterRoster({target:filter});
+    }
+    if(to==='news'&&b.hasAttribute('data-story')){
+      const story=document.querySelectorAll('.news-entry')[Number(b.dataset.story)];
+      if(story){story.focus({preventScroll:true});story.scrollIntoView({block:'center'});}
+    }
     const fast=b.dataset.fast;
     if(admin&&['govExpense','govScan'].includes(fast))governanceAction(fast);
-    if(['request','notice','invite'].includes(fast)){
+    if(['request','notice','invite','charge'].includes(fast)){
       document.querySelector('.editor-toggle')?.setAttribute('aria-expanded','true');
       document.querySelector('.p-form input,.p-form textarea')?.focus();
     }
@@ -413,7 +605,7 @@ document.addEventListener('click',async e=>{
   }
   if(cmd){
     if(cmd==='reload'){await queue;location.reload();return;}
-    const prompts={remind:'Uygun kişilere telefon hatırlatması gönderilsin mi?',disable:'Sakin erişimi ve tüm oturumları kapatılsın mı?',renew:'Eski şifreyi ve açık oturumları iptal edip yeni davet oluşturulsun mu?',paid:'Bu aidatı tahsil ettiğinizi onaylıyor musunuz?'};
+    const prompts={remind:'Uygun kişilere telefon hatırlatması gönderilsin mi?',disable:'Sakin erişimi ve tüm oturumları kapatılsın mı?',renew:'Eski şifreyi ve açık oturumları iptal edip yeni davet oluşturulsun mu?',paid:cmd==='paid'?duesConfirm(id):''};
     if(cmd==='firstInvite'&&data.members.find(m=>m.id===id)?.deadline&&!confirm('Önceki bağlantı iptal edilsin ve yeni davet hazırlansın mı?'))return;
     if(prompts[cmd]&&!confirm(prompts[cmd]))return;
     try{b.disabled=true;await action(cmd,{id});b.disabled=false}catch(err){toast(err.message);b.disabled=false;}
