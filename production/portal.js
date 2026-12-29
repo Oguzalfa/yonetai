@@ -57,13 +57,13 @@ const state={role:user.role,page:'home',units:[],tickets:data.requests,modal:nul
 const premiumController={current:()=>({planCode:'PLUS',planVersion:YonetirPlans.CURRENT_VERSION})};
 const residentUnitCode=()=>user.unit;
 function currentUnits(){
+  const today=todayISO();
   const all=new Map();
   for(const m of data.members||[])if(m.active)all.set(m.unit,{id:m.id,unit:m.unit,name:m.name,amount:0,status:'Tanımsız'});
-  for(const c of data.charges)if(c.period===state.governancePeriod)all.set(c.unit,{...all.get(c.unit),id:c.id,unit:c.unit,amount:Number(c.cents)/100,date:c.due.split('-').reverse().join('.'),status:c.paid?'Ödendi':c.due<todayISO()?'Gecikti':'Bekliyor'});
+  for(const c of data.charges)if(c.period===state.governancePeriod)all.set(c.unit,{...all.get(c.unit),id:c.id,unit:c.unit,amount:Number(c.cents)/100,date:c.due.split('-').reverse().join('.'),status:c.paid?'Ödendi':c.due<today?'Gecikti':'Bekliyor'});
   return [...all.values()];
 }
 function residentUnit(){return currentUnits().find(r=>r.unit===user.unit)}
-state.units=currentUnits();
 // Keep controller state for the lifetime of the signed-in panel.
 function deferredController(create){
   let value;
@@ -106,6 +106,7 @@ function homeMenu(){
   </nav>`;
 }
 function home(){
+  const today=todayISO();
   const month=new Date(period+'-15').toLocaleDateString('tr-TR',{month:'long',year:'numeric'});
   const monthly=data.charges.filter(c=>c.period===period);
   const sum=rows=>rows.reduce((s,c)=>s+Number(c.cents),0);
@@ -114,7 +115,7 @@ function home(){
   const open=data.requests.filter(r=>r.status!=='Tamamlandı');
   const residents=data.members?.filter(m=>m.active)||[];
   const enrolled=residents.filter(m=>m.enrolled).length;
-  const overdue=data.charges.filter(c=>!c.paid&&c.due<todayISO());
+  const overdue=data.charges.filter(c=>!c.paid&&c.due<today);
   const expenses=admin&&governanceStore?governanceDomain.summary(governanceStore,{...governanceContext(),period}):null;
   const section=(title,to,body)=>`<section class="h-block"><div class="h-title"><h2>${title}</h2>${to?`<button data-go="${to}">Tümü ${icon('chevron',14)}</button>`:''}</div>${body}</section>`;
   const row=(to,sign,title,detail,count='')=>`<button class="h-row" data-go="${to}"><i>${icon(sign,19)}</i><span><b>${h(title)}</b><small>${h(detail)}</small></span>${count?`<em>${h(count)}</em>`:''}${icon('chevron',16)}</button>`;
@@ -126,7 +127,8 @@ function home(){
   if(admin)tasks.push(row('bank','credit','Banka hareketleri','Excel veya CSV ekstresi yükleyin'));
   if(unread())tasks.push(row('alerts','bell','Yeni bildirimler','Gelen kutusunu açın',unread()));
   if(needsInstall||supportsPush&&data.pushKey&&Notification.permission!=='granted')tasks.push(row('alerts','bell','Telefon bildirimlerini açın','Kararlar ve oylamalar için izin verin'));
-  const nextDue=data.charges.filter(c=>!c.paid&&c.due>=todayISO()).sort((a,b)=>a.due.localeCompare(b.due))[0];
+  const nextDue=!admin&&data.charges.reduce((first,c)=>
+    !c.paid&&c.due>=today&&(!first||c.due<first.due)?c:first,null);
   if(nextDue&&!admin)tasks.push(row('dues','calendar','Sıradaki aidat',day(nextDue.due)+' · '+money(nextDue.cents)));
   if(admin&&!residents.length)tasks.push(row('members','users','İlk sakini davet edin','Daire ve telefon bilgileriyle başlayın'));
   if(admin&&residents.length>enrolled)tasks.push(row('members','clock','Davetler','Etkinleştirme bekleyen hesaplar',residents.length-enrolled));
@@ -182,10 +184,11 @@ function members(){
 }
 /*CHECKOUT*/
 function dues(){
+  const today=todayISO();
   if(!finance)return card('Aidatlar','<p>Aidat bilgilerini dairenin maliki ve kiracısı görüntüleyebilir.</p>');
   const units=[...new Set((data.members||[]).filter(m=>m.active).map(m=>m.unit))];
   const create=admin?card('Aidat tanımla',units.length?form('charge',`<label>Daire<select name="unit"><option value="">Tüm aktif daireler</option>${units.map(u=>`<option>${h(u)}</option>`).join('')}</select></label>`+input('due','Son ödeme tarihi · Aidat dönemi bu tarihin ayıdır','date',period+'-28')+input('amount','Daire başına tutar (TL)','text','','inputmode="decimal"'),'Aidat oluştur'):nav('members')):'';
-  return create+(!data.cards?card('Kartla ödeme',admin?'iyzico mağaza bağlantısı bekleniyor. Bağlantı kurulduğunda tüm açık aidatlar otomatik olarak kartla ödemeye açılır.':'Kartla ödeme henüz etkin değil.'):'')+card('Aidat kayıtları',list(data.charges,r=>`<strong>${h(r.unit)} · ${h(r.period)} · ${money(r.cents)}</strong><p>${r.paid?'Tahsil edildi · '+day(r.paid):'Son ödeme · '+day(r.due)+(r.due<todayISO()?' · Gecikti':'')}</p>${r.disputed?'<b>Kart ödemesini iyzico panelinde inceleyin.</b>':''}${admin&&!r.paid&&!r.card?op('paid',r.id,'Tahsilatı kaydet'):''}${cardPayment(r)}`));
+  return create+(!data.cards?card('Kartla ödeme',admin?'iyzico mağaza bağlantısı bekleniyor. Bağlantı kurulduğunda tüm açık aidatlar otomatik olarak kartla ödemeye açılır.':'Kartla ödeme henüz etkin değil.'):'')+card('Aidat kayıtları',list(data.charges,r=>`<strong>${h(r.unit)} · ${h(r.period)} · ${money(r.cents)}</strong><p>${r.paid?'Tahsil edildi · '+day(r.paid):'Son ödeme · '+day(r.due)+(r.due<today?' · Gecikti':'')}</p>${r.disputed?'<b>Kart ödemesini iyzico panelinde inceleyin.</b>':''}${admin&&!r.paid&&!r.card?op('paid',r.id,'Tahsilatı kaydet'):''}${cardPayment(r)}`));
 }
 function tickets(){
   return (!admin?card('Yönetime talep ilet',form('request',text('body','Konu ve açıklama'),'Talebi gönder')):'')+
@@ -196,7 +199,7 @@ function content(){
   if(admin&&state.page==='bank')return bankPage();
   if(state.page==='alerts')return notificationPage();
   if(state.page==='account')return card(user.name,`<p>${admin?'Yönetici':labels[user.kind]+' · Daire '+h(user.unit)} · ${h(user.site)}</p>${op('logout','','Oturumu kapat')}`)+card('Şifre değiştir',form('password',input('old','Mevcut şifre','password')+input('password','Yeni şifre · En az 10 karakter','password','','minlength="10" maxlength="128"'),'Değiştir ve diğer oturumları kapat'));
-  if(state.page==='home'){state.governancePeriod=period;state.units=currentUnits();return home();}
+  if(state.page==='home')return home();
   if(state.page==='tickets')return tickets();
   if(state.page==='dues')return dues();
   if(state.page==='studio')return YStudio.page();
@@ -247,6 +250,7 @@ document.addEventListener('keydown',event=>{
 });
 function render(){
   const sideScroll=document.querySelector('.p-side')?.scrollTop||0;
+  if(state.page==='home')state.governancePeriod=period;
   state.units=currentUnits();
   const main=content();
   const active=dock.some(d=>d[0]===state.page);

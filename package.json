@@ -10,5 +10,10 @@
   },
   "scripts": {
     "build": "node scripts/live.mjs"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.6.4",
+    "@napi-rs/canvas": "0.1.100",
+    "postcss": "8.5.35"
   }
 }

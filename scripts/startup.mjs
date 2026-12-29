@@ -1,3 +1,4 @@
+import {entryImages,entryStyles} from './entry-assets.mjs';
 import {createHash} from 'node:crypto';
 import {mkdir,readFile,writeFile,rm} from 'node:fs/promises';
 
@@ -23,13 +24,16 @@ export async function startup(html){
    const image=await emit('photo',Buffer.from(base64,'base64'),'webp');
    stylesText=stylesText.replaceAll(uri,image);
  }
+ const {logo,residence}=await entryImages(emit);
+ const prepare=css=>css.replaceAll('/assets/yonetir-residence.webp',residence);
  const files={
+   logo,
    core:await emit('portal',await combine([...core,'app.js'])),
    workspace:await emit('management',await combine(admin)),
    decisions:await emit('vote',await combine(resident.reverse())),
    owners:await emit('guide',await combine(owners)),
    bank:await emit('statements',await combine(scripts.filter(s=>s.startsWith('reader/')))),
-   css:await emit('panel',stylesText,'css')
+   css:await emit('panel',prepare(stylesText),'css')
  };
  // Only this exact, build-checked bootstrap may run inline. No user data in HTML.
  const entry=await readFile('production/entry.js','utf8');
@@ -39,14 +43,16 @@ export async function startup(html){
  if(!policy.includes(`'sha256-${hash}'`))throw Error(`Update bootstrap digest in vercel.json to sha256-${hash}`);
  if(entry.toLowerCase().includes('</script'))throw Error('Invalid bootstrap');
  const tags=`<script data-files='${JSON.stringify(files)}'>${entry}</script>`;
- const fonts=(await read('style.css')).match(/@font-face\s*\{[^}]*\}/g)||[];
- const minimal=fonts.join('\n')+'\n*{box-sizing:border-box}button,input{font:inherit}button{cursor:pointer}p{margin:0}\n'+await read('portal.css');
- const shell=html.replace(/<link rel="stylesheet" href="\/[^"]+">/g,'').replace(/<script [^>]*src="\/[^"]+"[^>]*><\/script>/g,'')
+ const minimal=entryStyles(prepare(await read('portal.css')));
+ // The login page uses system fonts. Panel fonts load only where used.
+ const shell=html.replace(/<link rel="preload" [^>]*as="font"[^>]*>/g,'')
+   .replace(/<link rel="stylesheet" href="\/[^"]+">/g,'').replace(/<script [^>]*src="\/[^"]+"[^>]*><\/script>/g,'')
   .replace('</head>',`<style>${minimal}</style></head>`)
   .replace('</body>',()=>tags+'</body>')
   .replace(/<p class="p-loading">[^<]+<\/p>/,'<section class="p-wait" role="status"><strong>PIST | Yönetir</strong><span>Arslan Apartmanı</span><progress aria-label="Yükleniyor"></progress><a href="">Yeniden dene</a></section>');
  // Let routing choose the shell before filesystem index resolution.
  await rm('dist/index.html',{force:true});
  await writeFile('dist/panel.html',shell.replace('</head>',`<link rel="preload" href="${files.core}" as="script"><link rel="preload" href="${files.css}" as="style"></head>`));
- await writeFile('dist/welcome.html',shell.replace('<body>','<body data-guest>'));
+ await writeFile('dist/welcome.html',shell.replace('<body>','<body data-guest>')
+  .replace('</head>',`<link rel="preload" as="image" href="${residence}"></head>`));
 }

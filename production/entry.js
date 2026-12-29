@@ -1,6 +1,8 @@
 (async function(){
 'use strict';
 const app=document.querySelector('#app');
+const files=JSON.parse(document.currentScript.dataset.files);
+const mark=name=>window.performance?.mark?.('yonetir:'+name);
 const h=x=>String(x??'').replace(/[&<>"']/g,k=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[k]));
 async function api(action,body={}){
   const controller=new AbortController();
@@ -9,13 +11,14 @@ async function api(action,body={}){
   const r=await fetch('/api/portal',{method:'POST',headers:{'Content-Type':'application/json','X-Yonetir':'1'},body:JSON.stringify({...body,action}),cache:'no-store',signal:controller.signal});
   const json=await r.json().catch(()=>({error:'Bağlantıyı kontrol edin.'}));
   if(!r.ok)throw Object.assign(Error(json.error||'İşlem başarısız.'),{status:r.status});
+  if(action==='logout')markSession(false);
   return json;
   } finally {clearTimeout(timer)}
 }
 const input=(name,text,type='text',value='',extra='')=>`<label>${text}<input name="${name}" type="${type}" required value="${h(value)}" ${extra}></label>`;
 const tel=input('phone','Cep telefonu','tel','','placeholder="05XX XXX XX XX" autocomplete="username" maxlength="24"');
 const submit=t=>`<button type="submit" class="p-btn primary">${t}</button>`;
-const logo='<img class="p-logo" src="/logo-lockup.svg" alt="PIST Yönetir">';
+const logo=`<img class="p-logo" width="2038" height="316" src="${h(files.logo)}" alt="PIST Yönetir">`;
 const invitation=new URLSearchParams(location.hash.slice(1)).get('davet');
 if(invitation)history.replaceState(null,'',location.pathname);
 function login(activate=false,message=''){
@@ -28,6 +31,7 @@ function login(activate=false,message=''){
     <button type="button" class="p-btn">${activate?'Girişe dön':'Davet kodum var'}</button>
     <small>Yetkiniz hesabınıza göre belirlenir. Davet veya şifre yenileme için yöneticinize başvurun.</small>
     </form></section></main>`;
+  mark(activate?'invite-ready':'login-ready');
   const f=app.querySelector('form');
   f.querySelector('[type=button]').onclick=()=>login(!activate);
   f.onsubmit=async e=>{
@@ -36,9 +40,10 @@ function login(activate=false,message=''){
     try{
       if(activate&&v.password!==v.repeat)throw Error('Şifreler eşleşmiyor.');
       delete v.repeat;
-      await api(activate?'activate':'login',v);
-      // Fetch immutable workspace code while the server validates the new session.
-      void Promise.allSettled([asset('css'),asset('core')]);
+      mark('sign-in');
+      const auth=api(activate?'activate':'login',v);
+      preloadPanel();
+      await auth;
       f.reset();
       app.innerHTML='<section class="p-wait" role="status"><strong>PIST | Yönetir</strong><span>Arslan Apartmanı</span><progress aria-label="Yükleniyor"></progress></section>';
       await start();
@@ -46,7 +51,18 @@ function login(activate=false,message=''){
   };
 }
 window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
-const files=JSON.parse(document.currentScript.dataset.files);
+// Fetch only public assets in parallel with auth. Do not apply panel styles
+// or execute panel scripts until the server returns a valid session.
+let preloaded=false;
+function preloadPanel(){
+ if(preloaded||!document.body.hasAttribute('data-guest'))return;
+ preloaded=true;
+ for(const key of ['css','core']){
+   const tag=document.createElement('link');
+   tag.rel='preload';tag.as=key==='css'?'style':'script';tag.href=files[key];
+   document.head.appendChild(tag);
+ }
+}
 const loads=new Map();
 function asset(key){
  if(loads.has(key))return loads.get(key);
@@ -68,10 +84,15 @@ function markSession(yes){
 }
 async function start(){
  try{
-   const data=await api('load');
+   mark('load-start');
+   const pending=api('load');
+   preloadPanel();
+   const data=await pending;
+   mark('data-ready');
    markSession(true);
    await Promise.all([asset('css'),asset('core')]);
    await window.openYonetir({app,h,api,input,tel,submit,logo,data,asset});
+   mark('panel-ready');
  }catch(e){
    if(e.status===401){markSession(false);login(!!invitation);return}
    app.innerHTML='<section class="p-wait" role="alert"><strong>PIST | Yönetir</strong><span>Bağlantı kurulamadı.</span><a href="">Yeniden dene</a></section>';

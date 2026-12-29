@@ -2,7 +2,8 @@ var PATHS={grid:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="
 function icon(name,size){return '<svg width="'+(size||17)+'" height="'+(size||17)+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(PATHS[name]||PATHS.grid)+'</svg>';}
 function esc(t){return String(t==null?'':t).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 function currency(n){return '₺'+Number(n||0).toLocaleString('tr-TR',{maximumFractionDigits:0});}
-function todayISO(){var parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Istanbul',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());var p=Object.fromEntries(parts.map(function(x){return[x.type,x.value];}));return p.year+'-'+p.month+'-'+p.day;}
+const istanbulDate=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Istanbul',year:'numeric',month:'2-digit',day:'2-digit'});
+function todayISO(){var parts=istanbulDate.formatToParts(new Date());var p=Object.fromEntries(parts.map(function(x){return[x.type,x.value];}));return p.year+'-'+p.month+'-'+p.day;}
 function dateTR(s){if(!s)return '—';var d=new Date(s+'T12:00:00');return Number.isNaN(d.valueOf())?s:d.toLocaleDateString('tr-TR',{day:'numeric',month:'long',year:'numeric'});}
 function button(text,act,style,ic,extra){return '<button type="button" class="btn '+(style||'')+'" data-action="'+act+'" '+(extra||'')+'>'+(ic?icon(ic,14):'')+esc(text)+'</button>';}
 function title(over,head,sub,actions){return '<div class="page-title"><div><div class="eyebrow">'+over+'</div><h1>'+head+'</h1><p class="subtitle">'+sub+'</p></div><div class="header-actions">'+(actions||'')+'</div></div>';}
