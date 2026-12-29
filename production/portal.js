@@ -177,11 +177,49 @@ function menu(){
 }
 
 const noticeList=rows=>list(rows,r=>`<small>${day(r.created)}</small><p>${h(r.body)}</p>`);
+const rosterKey=value=>String(value??'').toLocaleLowerCase('tr').normalize('NFD')
+  .replace(/[\u0300-\u036f]/g,'').replaceAll('ı','i').replace(/[^a-z0-9]/g,'').replace(/^([ab])0+(?=\d)/,'$1');
+const displayPhone=n=>n?'0'+n.replace(/^(\d{3})(\d{3})(\d{2})(\d{2})$/,'$1 $2 $3 $4'):'Telefon bekleniyor';
 function members(){
+  const active=data.members.filter(m=>m.active),missing=active.filter(m=>!m.phone);
+  const units=new Set(active.map(m=>m.unit));
+  const blocks=[...new Set([...units].map(u=>/^([A-ZÇĞİÖŞÜ]+)-\d+$/.exec(u)?.[1]).filter(Boolean))].sort();
+  const filter=`<div class="roster-summary"><b>${units.size} daire</b><span>${active.filter(m=>m.enrolled).length} etkin hesap</span><span>${missing.length} eksik telefon</span></div>
+    <div class="roster-tools p-form"><label>Daire, isim veya telefon<input type="search" data-roster-search autocomplete="off" placeholder="Sakin ara"></label>
+    <label>Filtre<select data-roster-filter><option value="">Tüm kayıtlar</option>
+    ${blocks.map(b=>`<option value="${h(b)}">${h(b)} Blok · ${[...units].filter(u=>u.startsWith(b+'-')).length} daire</option>`).join('')}
+    <option value="missing">Telefon eksik</option><option value="pending">Etkinleştirme bekliyor</option>
+    <option value="owner">Kat malikleri</option><option value="tenant">Kiracılar</option></select></label></div>
+    <p role="status" data-roster-result hidden></p>`;
   return card('Sakin davet et',form('invite',input('name','Ad soyad')+tel+kindsSelect()+input('unit','Daire numarası veya kodu','text','','maxlength="32"'),'Davet oluştur'))+
-    card('Daireler ve sakinler',list(data.members,r=>`<strong>Daire ${h(r.unit)} · ${h(r.name)} · ${labels[r.kind]}</strong><p>0${h(r.phone)} · ${r.active?r.enrolled?'Etkin':new Date(r.deadline)<new Date()?'Davet süresi doldu':'Davet bekliyor':'Pasif'}</p>
-      <details><summary>Hesap türünü düzenle</summary>${form('kind',kindsSelect(r.kind),'Kaydet',r.id)}</details>${op('renew',r.id,'Yeni davet / şifre sıfırla')}${r.active?op('disable',r.id,'Erişimi kapat'):''}`));
+    card('Daireler ve sakinler',filter+list(data.members,r=>{
+      const status=!r.active?'Pasif':r.enrolled?'Etkin':!r.phone?'Giriş kapalı':!r.deadline?'Davet oluşturulmadı':new Date(r.deadline)<new Date()?'Davet süresi doldu':'Davet bekliyor';
+      const edit=r.active&&!r.enrolled?`<details><summary>${r.phone?'Ad veya telefon düzelt':'Telefon ekle'}</summary>${form('contact',
+        input('name','Ad soyad','text',r.name,'maxlength="90"')+input('phone','Cep telefonu','tel',r.phone?'0'+r.phone:'','autocomplete="off" maxlength="24"')+
+        '<small>Değişiklik önceki davet bağlantısını iptal eder.</small>','Kaydet',r.id)}</details>`:'';
+      const invite=!r.phone?'':r.active&&!r.enrolled?op('firstInvite',r.id,r.deadline?'Daveti yenile':'Davet oluştur'):op('renew',r.id,'Yeni davet / şifre sıfırla');
+      return `<strong>Daire ${h(r.unit)} · ${h(r.name)}</strong><small>${labels[r.kind]} · ${status}</small><p>${h(displayPhone(r.phone))}</p>
+        ${edit}<details><summary>Hesap türünü düzenle</summary>${form('kind',kindsSelect(r.kind),'Kaydet',r.id)}</details>${invite}${r.active&&r.phone?op('disable',r.id,'Erişimi kapat'):''}`;
+    }));
 }
+function filterRoster(e){
+  if(!e.target.matches('[data-roster-filter],[data-roster-search]'))return;
+  const key=rosterKey(document.querySelector('[data-roster-search]').value);
+  const mode=document.querySelector('[data-roster-filter]').value;
+  let count=0;
+  document.querySelectorAll('.page-members .p-item').forEach((item,i)=>{
+    const r=data.members[i];
+    const match=!mode||(mode==='missing'?r.active&&!r.phone:mode==='pending'?r.active&&!r.enrolled&&r.phone:
+      ['owner','tenant'].includes(mode)?mode===r.kind:r.unit.startsWith(mode+'-'));
+    item.hidden=!match||![r.unit,r.name,displayPhone(r.phone)].some(v=>rosterKey(v).includes(key));
+    if(!item.hidden)count++;
+  });
+  const result=document.querySelector('[data-roster-result]');
+  result.hidden=!key&&!mode;
+  result.textContent=count?count+' kayıt bulundu.':'Eşleşen sakin bulunamadı.';
+}
+document.addEventListener('input',filterRoster);
+document.addEventListener('change',filterRoster);
 /*CHECKOUT*/
 function dues(){
   const today=todayISO();
@@ -211,7 +249,9 @@ function content(){
     if(state.page==='decisions')return card('Görüş oylamaları',list(data.ballots,r=>`<strong data-ballot-id="${h(r.id)}">${h(r.title)}</strong><p>${h(r.description)}</p><small>Görüşünüz · ${h(YonetirDecisionVoting.CHOICES[r.choice]||'Henüz yok')}</small>${r.status==='open'?form('vote',`<input type="hidden" name="version" value="${r.version}"><select name="choice"><option value="yes">Kabul</option><option value="no">Ret</option><option value="abstain">Çekimser</option></select>`,'Görüşü kaydet',r.id):''}`));
     return '';
   }
-  return ({members,expenses:expensesPage,annual:annualController.page,governance:governancePage,audit:governancePage,decisions:decisionVotingController.page,paperwork:documentController.page,advisory:advisoryController.page,rules:buildingRulesController.page,arrears:arrearsController.page})[state.page]();
+  // The directory must work on a fresh visit before the management bundle loads.
+  if(state.page==='members')return members();
+  return ({expenses:expensesPage,annual:annualController.page,governance:governancePage,audit:governancePage,decisions:decisionVotingController.page,paperwork:documentController.page,advisory:advisoryController.page,rules:buildingRulesController.page,arrears:arrearsController.page})[state.page]();
 }
 
 function adaptWorkspace(scroll){
@@ -292,6 +332,11 @@ async function action(a,body={}){
   await queue;if(failed)return;
   if(a==='logout'&&device){body.endpoint=device.endpoint;await device.unsubscribe().catch(()=>{});navigator.clearAppBadge?.().catch(()=>{});}
   if(['cardStart','cardCheck','cardRelease','receipt'].includes(a))return cardAction(a,body);
+  if(a==='firstInvite'||a==='contact'){
+    const row=data.members.find(m=>m.id===body.id);
+    if(a==='firstInvite')body={...body,name:row.name,phone:row.phone};
+    else body={...body,previousName:row.name,previousPhone:row.phone};
+  }
   const r=await api(a,body);
   if(a==='decision'||a==='remind'){
     feedTab='sent';await refreshFeed(true);toast(a==='decision'?r.count+' kişinin bildirim kutusuna eklendi.':'Hatırlatma sıraya alındı.');return;
@@ -311,8 +356,10 @@ async function action(a,body={}){
   }
   if(r.code){
     const url=location.origin+'/#davet='+r.code;
+    const recipient=data.members.find(m=>m.id===body.id)||body;
+    const contact=h([recipient.unit,recipient.name,recipient.phone].filter(Boolean).join(' · '));
     const dialog=document.createElement('dialog');
-    dialog.innerHTML=`<h2>Davet hazır</h2><p>72 saat içinde yalnızca davet edilen kişi kullanabilir. Bağlantıyı şimdi kopyalayıp kişiye özel olarak iletin.</p><textarea readonly>${h(url)}</textarea><button class="p-btn primary">Bağlantıyı kopyala</button><button class="p-btn">Kapat</button>`;
+    dialog.innerHTML=`<h2>Davet hazır</h2><p><strong>${contact}</strong></p><p>72 saat içinde yalnızca davet edilen kişi kullanabilir. Bağlantıyı şimdi kopyalayıp kişiye özel olarak iletin.</p><textarea readonly>${h(url)}</textarea><button class="p-btn primary">Bağlantıyı kopyala</button><button class="p-btn">Kapat</button>`;
     document.body.append(dialog);
     dialog.querySelector('button').onclick=async e=>{try{await navigator.clipboard.writeText(url);e.target.textContent='Kopyalandı'}catch{dialog.querySelector('textarea').select()}};
     dialog.querySelector('button:last-child').onclick=()=>dialog.close();
@@ -327,12 +374,17 @@ document.addEventListener('submit',async e=>{
   const v=Object.fromEntries(new FormData(f));
   if(f.dataset.api){
     const btn=f.querySelector('[type=submit]');btn.disabled=true;
+    const logout=f.dataset.api==='password'&&document.querySelector('[data-op=logout]');
+    if(logout){logout.disabled=true;btn.textContent='Şifre değiştiriliyor…';}
     try{
       if(f.dataset.api==='decision'&&!confirm('Karar metnini seçilen alıcılarla paylaşmak istediğinizi onaylıyor musunuz?')){btn.disabled=false;return;}
       if(f.dataset.api==='charge'){v.cents=governanceDomain.parseMoney(v.amount);v.period=v.due.slice(0,7);}
       if(['vote','incident'].includes(f.dataset.api))v.version=Number(v.version);
       await action(f.dataset.api,{...v,id:f.dataset.id});
-    }catch(err){f.querySelector('[role=alert]').textContent=err.message;btn.disabled=false;}
+    }catch(err){
+      f.querySelector('[role=alert]').textContent=err.message;btn.disabled=false;
+      if(logout){logout.disabled=false;btn.textContent='Değiştir ve diğer oturumları kapat';}
+    }
     return;
   }
   if(!admin)return;
@@ -362,6 +414,7 @@ document.addEventListener('click',async e=>{
   if(cmd){
     if(cmd==='reload'){await queue;location.reload();return;}
     const prompts={remind:'Uygun kişilere telefon hatırlatması gönderilsin mi?',disable:'Sakin erişimi ve tüm oturumları kapatılsın mı?',renew:'Eski şifreyi ve açık oturumları iptal edip yeni davet oluşturulsun mu?',paid:'Bu aidatı tahsil ettiğinizi onaylıyor musunuz?'};
+    if(cmd==='firstInvite'&&data.members.find(m=>m.id===id)?.deadline&&!confirm('Önceki bağlantı iptal edilsin ve yeni davet hazırlansın mı?'))return;
     if(prompts[cmd]&&!confirm(prompts[cmd]))return;
     try{b.disabled=true;await action(cmd,{id});b.disabled=false}catch(err){toast(err.message);b.disabled=false;}
     return;

@@ -407,3 +407,13 @@ body:has(.h-sheet[open]){overflow:hidden}
 .p-wait[role=status] a{animation:waitForRetry 6s step-end}
 @keyframes waitForRetry{from{visibility:hidden}to{visibility:visible}}
 #app[aria-busy=true]::before{content:'';position:fixed;top:0;left:0;right:0;height:3px;background:#12306b;z-index:9999}
+
+.page-members .roster-summary{display:flex;gap:6px 16px;align-items:baseline;flex-wrap:wrap;margin-bottom:16px;font-size:13px}
+.page-members .roster-summary b{font-size:18px}
+.page-members .roster-tools{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:12px;margin:0 0 20px}
+.page-members .p-item[hidden]{display:none}
+.page-members .p-item>small{margin:4px 0}
+.page-members .p-item>p{font-variant-numeric:tabular-nums}
+.page-members .p-item details form{padding:6px 0 16px}
+.page-members [data-roster-result]{margin:10px 0}
+@media(max-width:540px){.page-members .roster-tools{grid-template-columns:minmax(0,1fr);gap:8px}}
