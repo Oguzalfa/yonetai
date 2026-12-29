@@ -81,17 +81,6 @@ const text=(n,t)=>`<label>${t}<textarea required name="${n}" maxlength="1800"></
 const op=(a,id,t)=>`<button type="button" class="p-btn" data-op="${a}" data-id="${h(id)}">${h(t)}</button>`;
 const day=d=>dateTR(d.slice(0,10));
 const money=c=>dailyFinanceUI.money(Number(c));
-const groups=[
-  ['Günlük işlemler',['home','alerts','members','tickets','news','annual']],
-  ['Finans',['dues','bank','expenses','arrears','audit']],
-  ['Apartman yönetimi',['studio','decisions','rules','owners','governance','paperwork','advisory']],
-  ['Kişisel',['account']]
-];
-const compact=(k,title,sign)=>`<button type="button" data-go="${k}" class="${state.page===k?'chosen':''}" ${state.page===k?'aria-current="page"':''}>${icon(sign||pages[k][1],21)}<span>${title}</span></button>`;
-const links=()=>groups.map(([group,keys])=>{
-  const visible=keys.filter(k=>Object.hasOwn(pages,k));
-  return visible.length?`<section><small>${group}</small>${visible.map(nav).join('')}</section>`:'';
-}).join('');
 const shortName=user.name.trim().split(/\s+/)[0];
 const initials=user.name.trim().split(/\s+/).slice(0,2).map(w=>w[0]).join('').toLocaleUpperCase('tr');
 const dock=admin?[['home','Özet','home'],['dues','Aidatlar'],['members','Sakinler'],['tickets','Talepler','message']]:[['home','Evim','home'],['dues','Aidatım'],['tickets','Talepler','message'],['news','Duyurular']];
@@ -109,14 +98,151 @@ Object.assign(PATHS,{
 const glyphs={home:'home',news:'horn',tickets:'message',bank:'bank',expenses:'receipt',decisions:'poll',account:'settings',paperwork:'pen',governance:'copy',audit:'chart'};
 const glyph=k=>glyphs[k]||pages[k][1];
 const amountLabel=c=>(Number(c)/100).toLocaleString('tr-TR',{minimumFractionDigits:c%100?2:0,maximumFractionDigits:2})+' ₺';
-const homeGroups=()=>groups.map(([title,keys])=>[title,keys.filter(k=>k!=='home'&&Object.hasOwn(pages,k))]).filter(([,keys])=>keys.length);
-function homeMenu(){
-  return `<nav class="home-menu board-pane" aria-label="Ana sayfa işlemleri">
-    <div class="board-cap"><h2>Tüm işlemler</h2><button type="button" data-search-menu>${icon('search',16)} İşlem ara</button></div>
-    <div class="home-menu-items">${homeGroups().map(([title,keys])=>`<section>
-      <h3>${h(title)}</h3>${keys.map(k=>`<button type="button" data-go="${k}">${icon(glyph(k),19)}<span>${h(pages[k][0])}</span>${icon('chevron',14)}</button>`).join('')}</section>`).join('')}</div>
-  </nav>`;
+// Keep the three navigation surfaces in the same order. A route can only be
+// indexed if the current account can already open it.
+const groups=[
+  ['finance','Finans','wallet',admin?['dues','expenses','bank','arrears']:['dues','studio']],
+  ['messages','İletişim','message',['tickets','news','alerts']],
+  ['building','Bina yönetimi','building',admin?['members','owners','rules','annual','studio']:['decisions','rules','annual','owners']],
+  ['documents','Kararlar ve evrak','copy',['decisions','governance','paperwork','audit','advisory']]
+].filter(([id])=>admin||id!=='documents')
+ .map(([id,title,sign,keys])=>({id,title,sign,keys:keys.filter(k=>Object.hasOwn(pages,k))}))
+ .filter(group=>group.keys.length);
+const groupFor=key=>groups.find(g=>g.keys.includes(key));
+let lastGroup=groups[0].id;
+const aliases={
+  home:'ana sayfa evim',dues:'tahsilat kartla ödeme makbuz borç hesap aidatım',
+  expenses:'fiş oku fatura yükle gider masraf ekle',bank:'ekstre yükle excel csv eşleştirme',
+  arrears:'ihtar faiz gecikme tazminatı tebligat',tickets:'arıza bildir talep ilet şikayet oluştur',
+  news:'ilan duyuru yaz bina panosu paylaş yayımla',alerts:'takip gelen okundu bildirim yönetim kararı paylaş gönder',
+  members:'davet et sakin ekle daire telefon kiracı malik',owners:'kurul malik vekil',
+  rules:'yönetmelik mevzuat kural ihlal bildirim',annual:'yapılacak işler takvim bakım plan',
+  studio:admin?'puan teklifler nakit akışı arşiv':'gider masraf dağılımı harcama',
+  decisions:'anket oylama oy ver sonuçlar',governance:'toplantı tutanak defter karar',
+  paperwork:'belge hazırla tutanak yazdır',audit:'denetçi kontrol',advisory:'hukuk avukat dosya',
+  account:'şifremi değiştir parola profil oturum çıkış'
+};
+const normalizeTerm=s=>s.toLocaleLowerCase('tr').normalize('NFD').replace(/\p{M}/gu,'').replace(/ı/g,'i').trim();
+const routeIndex=new Map(Object.keys(pages).map(key=>[key,
+  normalizeTerm([pages[key][0],groupFor(key)?.title,aliases[key]].join(' '))]));
+const compact=(k,title,sign)=>`<button type="button" data-go="${k}" class="${state.page===k?'chosen':''}" ${state.page===k?'aria-current="page"':''}>${icon(sign||pages[k][1],21)}<span>${title}</span></button>`;
+function directoryLink(key,place,hint=''){
+  const current=key===state.page;
+  const showTotal=place==='home'&&key==='dues'&&admin;
+  return `<button type="button" class="dir-link${current?' chosen':''}" data-go="${key}" ${showTotal?'data-month=""':''} ${current?'aria-current="page"':''}>
+    ${icon(glyph(key),18)}<span>${h(pages[key][0])}${hint?`<small>${h(hint)}</small>`:''}</span>${place==='side'?'':icon('chevron',15)}</button>`;
 }
+function directoryItems(place,hints={}){
+  const side=place==='side';
+  const active=groupFor(state.page)?.id||lastGroup;
+  return `<div class="dir-items ${place==='home'?'home-menu-items':place==='sheet'?'h-links':'side-links'}" data-place="${place}">
+    ${side?directoryLink('home',place):''}
+    ${groups.map(group=>`<details data-section="${group.id}" ${group.id===active?'open':''}>
+      <summary>${icon(group.sign,20)}<span>${group.title}</span>${icon('down',16)}</summary>
+      <div class="dir-options">${group.keys.map(key=>directoryLink(key,place,hints[key])).join('')}</div>
+    </details>`).join('')}
+    <div class="dir-account">${place==='sheet'&&state.page!=='home'?directoryLink('home',place):''}${directoryLink('account',place)}</div>
+    ${side?'':'<p class="dir-empty" role="status" hidden>Bu aramayla eşleşen işlem yok.</p>'}
+  </div>`;
+}
+function directorySearch(){
+  return `<div class="dir-search">${icon('search',18)}<input type="search" placeholder="İşlem ara" aria-label="İşlem ara" autocomplete="off" enterkeyhint="search" spellcheck="false">
+    <button type="button" aria-label="Aramayı temizle" data-dir-clear hidden>${icon('close',17)}</button></div>`;
+}
+function homeMenu(balance,score){
+  const hints=admin?{
+    dues:'Toplam alacak · '+amountLabel(balance)+' (tüm dönemler)',
+    expenses:'Masraf ekle, fiş veya fatura yükle',bank:'Excel veya CSV ekstresi yükle',
+    arrears:'Geciken aidatları ve ihtarları izle',
+    studio:score==='—'?'Teklifler ve nakit akışı':'Bina puanı · '+score+'/100'
+  }:{};
+  return `<nav class="home-menu board-pane directory" aria-label="Tüm işlemler">
+    <div class="dir-head"><h2>Tüm işlemler</h2>${directorySearch()}</div>
+    ${directoryItems('home',hints)}</nav>`;
+}
+function expandGroup(item){
+  const list=item.parentElement;
+  if(item.open){
+    if(getComputedStyle(list).display!=='grid')item.open=false;
+    return;
+  }
+  for(const other of list.querySelectorAll('details'))other.open=other===item;
+  lastGroup=item.dataset.section;
+  // Opening a group below a long list can move its title above the sticky header.
+  if(list.dataset.place==='side'||getComputedStyle(list).display==='grid')return;
+  const sheet=list.closest('dialog');
+  const top=(sheet||document).querySelector(sheet?'.dir-head':'.p-head').getBoundingClientRect().bottom;
+  if(item.querySelector('summary').getBoundingClientRect().top<top)
+    item.querySelector('summary').scrollIntoView({block:'nearest'});
+}
+function filterDirectory(root){
+  const input=root.querySelector('input');
+  const terms=normalizeTerm(input.value).split(/\s+/).filter(Boolean);
+  const filtering=terms.length>0;
+  const list=root.querySelector('.dir-items');
+  if(filtering&&!root.classList.contains('filtering'))list.dataset.previous=list.querySelector('details[open]')?.dataset.section??'';
+  root.classList.toggle('filtering',filtering);
+  root.querySelector('[data-dir-clear]').hidden=!input.value;
+  let found=0;
+  for(const link of list.querySelectorAll('[data-go]')){
+    const haystack=routeIndex.get(link.dataset.go);
+    link.hidden=!terms.every(term=>haystack.includes(term));
+    if(!link.hidden)found++;
+  }
+  for(const group of list.querySelectorAll('details')){
+    group.hidden=!group.querySelector('button:not([hidden])');
+    group.open=filtering?!group.hidden:group.dataset.section===(list.dataset.previous??lastGroup);
+  }
+  const account=list.querySelector('.dir-account');
+  account.hidden=!account.querySelector('button:not([hidden])');
+  list.querySelector('.dir-empty').hidden=found>0;
+  if(root.matches('dialog'))root.scrollTop=0;
+}
+function directoryEvents(root){
+  const input=root.querySelector('input');
+  input.addEventListener('input',()=>filterDirectory(root));
+  root.querySelector('[data-dir-clear]').onclick=()=>{
+    input.value='';filterDirectory(root);input.focus({preventScroll:true});
+  };
+  root.addEventListener('keydown',e=>{
+    if(e.isComposing)return;
+    if(e.key==='Escape'&&input.value){
+      e.preventDefault();root.querySelector('[data-dir-clear]').click();return;
+    }
+    if(e.target===input&&e.key==='Enter'){
+      e.preventDefault();
+      if(input.value.trim())root.querySelector('.dir-link:not([hidden])')?.click();
+      return;
+    }
+    if(!['ArrowDown','ArrowUp'].includes(e.key)||!(e.target===input||e.target.matches('.dir-link')))return;
+    const visible=[...root.querySelectorAll('.dir-link')].filter(btn=>btn.getClientRects().length);
+    const index=visible.indexOf(e.target);
+    e.preventDefault();
+    if(e.key==='ArrowUp'&&index<=0)input.focus();
+    else visible[index+(e.key==='ArrowDown'?1:-1)]?.focus();
+  });
+}
+function menu(){
+  if(document.querySelector('dialog.h-sheet[open]'))return;
+  const sheet=document.createElement('dialog');
+  sheet.className='h-sheet directory';
+  sheet.setAttribute('aria-label','Tüm işlemler');
+  sheet.innerHTML=`<div class="dir-head"><div class="h-title"><h2>Tüm işlemler</h2><button type="button" aria-label="Kapat" data-dismiss>${icon('close',21)}</button></div>
+    ${directorySearch()}</div>${directoryItems('sheet')}${op('logout','','Oturumu kapat')}`;
+  document.body.append(sheet);
+  directoryEvents(sheet);
+  sheet.addEventListener('close',()=>sheet.remove());
+  sheet.addEventListener('click',e=>{
+    if(e.target.closest('[data-dismiss],[data-go]'))return sheet.close();
+    if(e.target===sheet){
+      const box=sheet.getBoundingClientRect();
+      if(e.clientX<box.left||e.clientX>box.right||e.clientY<box.top||e.clientY>box.bottom)sheet.close();
+    }
+  });
+  sheet.showModal();
+  if(matchMedia('(min-width:851px)').matches)sheet.querySelector('input').focus();
+}
+
 // Short, separate first lines are titles. Plain text notices keep their full message.
 function newsParts(entry){
   const raw=entry.body.trim();
@@ -321,10 +447,6 @@ function home(){
     <button ${goMonth}><span>${admin?'Kalan alacak':'Bu dönem ödenen'}</span><b>${amountLabel(admin?remaining:paid)}</b></button>
     ${admin?`<button data-go="expenses" data-expense-month="${h(focusMonth)}"><span>Giderler</span><b>${expenses?amountLabel(expenses.totalExpenseCents):'—'}</b></button>`:''}</div>`:'';
   const score=admin?YStudio.score():'—';
-  const finances=admin?`<section class="board-pane board-info"><div class="board-cap"><h2>Hesaplar</h2></div>
-    <button data-go="dues" data-month="" class="board-row"><i>${icon('wallet',20)}</i><span><b>Toplam alacak</b><small>Tüm dönemler</small></span><strong>${amountLabel(balance)}</strong>${icon('chevron',15)}</button>
-    <button data-go="bank" class="board-row"><i>${icon('bank',20)}</i><span><b>Banka hareketleri</b><small>Excel veya CSV ekstresi yükle</small></span>${icon('chevron',15)}</button>
-    <button data-go="studio" class="board-row"><i>${icon('chart',20)}</i><span><b>Yönetim Merkezi</b><small>${score==='—'?'Teklifler ve nakit akışı':'Bina puanı · '+h(score)+'/100'}</small></span>${icon('chevron',15)}</button></section>`:'';
   const date=new Date().toLocaleDateString('tr-TR',{timeZone:'Europe/Istanbul',weekday:'long',day:'numeric',month:'long'});
   const monthPicker=admin?`<label class="board-month">${icon('calendar',17)}<span>${month}</span>${icon('down',15)}
     <select data-board-month aria-label="Özet dönemi">${periods.map(p=>`<option value="${h(p)}"${focusMonth===p?' selected':''}>${duesMonth(p)}</option>`).join('')}</select></label>`:'';
@@ -346,8 +468,7 @@ function home(){
       <section class="board-pane board-tasks"><div class="board-cap"><h2>${admin?'Takip listesi':'Gündemim'}</h2>${admin?`<button data-go="members">${new Set(residents.map(m=>m.unit)).size} daire ${icon('chevron',14)}</button>`:''}</div>${tasks.join('')}</section>
       <section class="board-pane board-news"><div class="board-cap"><h2>Bina panosu</h2><button data-go="news">Tümü ${icon('chevron',14)}</button></div>${previewNews()}</section>
     </div>
-    ${finances}
-    ${homeMenu()}
+    ${homeMenu(balance,score)}
   </div>`;
 }
 
@@ -356,33 +477,6 @@ document.addEventListener('change',e=>{
   focusMonth=e.target.value;render();
   document.querySelector('[data-board-month]')?.focus({preventScroll:true});
 });
-
-function menu(){
-  const sheet=document.createElement('dialog');
-  sheet.className='h-sheet';
-  sheet.setAttribute('aria-label','Tüm işlemler');
-  sheet.innerHTML=`<div><div class="h-title"><h2>Menü</h2><button aria-label="Kapat" data-dismiss>${icon('close',22)}</button></div>
-    <label>${icon('search',18)}<input type="search" placeholder="İşlem ara" aria-label="İşlem ara"></label></div>
-    <div class="h-links">${links()}<p hidden>Eşleşen işlem bulunamadı.</p>${op('logout','','Oturumu kapat')}</div>`;
-  document.body.append(sheet);
-  sheet.addEventListener('close',()=>sheet.remove());
-  sheet.onclick=e=>{if(e.target.closest('[data-dismiss],[data-go]')||e.target===sheet)sheet.close()};
-  sheet.querySelector('input').onkeydown=e=>{
-    if(e.key==='Enter'){
-      e.preventDefault();sheet.querySelector('.h-links button[data-go]:not([hidden])')?.click();
-    }
-  };
-  sheet.querySelector('input').oninput=e=>{
-    const norm=s=>s.toLocaleLowerCase('tr').normalize('NFD').replace(/\p{M}/gu,'').replace(/ı/g,'i');
-    const needle=norm(e.target.value.trim());
-    const keywords={dues:'tahsilat ödeme makbuz borç',expenses:'fiş fatura masraf gider',members:'davet daire telefon kiracı',tickets:'arıza talep şikayet',news:'ilan duyuru',bank:'ekstre excel csv',alerts:'takip gelen okundu bildirim karar paylaş',account:'parola şifre profil',governance:'toplantı tutanak',annual:'yapılacak işler takvim bakım'};
-    for(const b of sheet.querySelectorAll('[data-go]'))b.hidden=!norm(b.textContent+' '+(keywords[b.dataset.go]||'')).includes(needle);
-    for(const group of sheet.querySelectorAll('section'))group.hidden=!group.querySelector('button:not([hidden])');
-    sheet.querySelector('p').hidden=!!sheet.querySelector('section:not([hidden])');
-  };
-  sheet.showModal();
-  if(matchMedia('(min-width: 851px)').matches)sheet.querySelector('input').focus();
-}
 
 function noticeList(rows){
   if(!rows.length)return '<p>Henüz bir duyuru yayımlanmadı.</p>';
@@ -607,6 +701,8 @@ function content(){
 }
 
 function adaptWorkspace(scroll){
+  const directory=document.querySelector('.home-menu');
+  if(directory)directoryEvents(directory);
   const side=document.querySelector('.p-side');
   side.scrollTop=scroll;
   const selected=side.querySelector('.chosen');
@@ -646,7 +742,7 @@ function render(){
   state.units=currentUnits();
   const main=content();
   const active=dock.some(d=>d[0]===state.page);
-  app.innerHTML=`<div class="p-shell app-role-${user.role}"><aside class="p-side">${logo}${links()}</aside>
+  app.innerHTML=`<div class="p-shell app-role-${user.role}"><aside class="p-side">${logo}<nav aria-label="Ana menü">${directoryItems('side')}</nav></aside>
     <div class="p-body"><header class="p-head"><button data-go="home" class="h-brand" aria-label="Ana sayfa"><i>${icon(state.page==='home'?'building':'arrow',20)}</i><span>${h(user.site)}<small>${state.page==='home'?'PIST Yönetir':h(pages[state.page][0])}</small></span></button>
     <div><button class="desktop-search" data-search-menu aria-label="İşlem ara">${icon('search',18)} İşlem ara <kbd>${/Mac/.test(navigator.platform)?'⌘ K':'Ctrl K'}</kbd></button><button class="h-bell" data-go="alerts" aria-label="Bildirimler">${icon('bell',21)}</button><button class="h-person" data-go="account" aria-label="Hesabım">${h(initials)}</button></div></header>
     <main class="page page-${state.page}">${main}</main></div><nav class="p-foot" aria-label="Ana menü">${dock.map(d=>compact(...d)).join('')}<button class="${active?'':'chosen'}" data-open-menu>${icon('grid',20)}<span>Menü</span></button></nav>${modalHTML()}</div>`;
@@ -749,9 +845,16 @@ document.addEventListener('submit',async e=>{
   handlers[f.id.split('-')[1]]?.submit(f.id,v);
 });
 document.addEventListener('click',async e=>{
+  const summary=e.target.closest('.dir-items summary');
+  if(summary){
+    e.preventDefault();
+    expandGroup(summary.parentElement);
+    return;
+  }
   if(e.target.closest('[data-directory]')){
     const dir=document.querySelector('.home-menu');
-    dir.querySelector('button').focus({preventScroll:true});
+    if(dir.classList.contains('filtering')){dir.querySelector('input').value='';filterDirectory(dir);}
+    dir.querySelector('summary').focus({preventScroll:true});
     dir.scrollIntoView({block:'start'});
     return;
   }
@@ -760,6 +863,7 @@ document.addEventListener('click',async e=>{
   if(!b)return;
   const {go:to,action:a,id,op:cmd}=b.dataset;
   if(to){
+    if(b.closest('.dir-items'))lastGroup=groupFor(to)?.id||lastGroup;
     if(to==='alerts'){
       feedTab=admin&&b.hasAttribute('data-compose-decision')?'compose':'mine';
       unreadOnly=b.hasAttribute('data-inbox-row');
