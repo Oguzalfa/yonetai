@@ -92,6 +92,8 @@ Object.assign(PATHS,{
   poll:'<path d="M3 14h3L3 19v2h18v-2l-3-5h3M6 16h12M5 3h14v13H5zM9 9l2 2 4-4"/>',
   bank:'<path d="m2 8 10-5 10 5v1H2zM5 12v6m5-6v6m4-6v6m5-6v6M2 21h20"/>',
   refresh:'<path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/>',
+  checklist:'<rect x="5" y="5" width="15" height="16" rx="2"/><path d="M9 5V3h7v2M9 11l1.5 1.5L14 9M9 17h7"/>',
+  pinboard:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 9h5v6H7zM15.5 9H17m-1.5 4H17"/>',
   down:'<path d="m6 9 6 6 6-6"/>',
   pen:'<path d="M12 4H5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-7M7 17l1-5L18 2l4 4-10 10-5 1zM15 5l4 4"/>'
 });
@@ -259,6 +261,7 @@ let cachedStreet;
 function streetscape(light){
   if(cachedStreet?.light===light)return cachedStreet.markup;
   const repeat=(n,fn)=>Array.from({length:n},(_,i)=>fn(i)).join('');
+  const night=light==='night',sunset=light==='evening';
   const floor=(i,variant)=>{
     const blind=(i+variant)%3===0;
     const left=variant?10:69;
@@ -268,7 +271,7 @@ function streetscape(light){
       <g fill="#214364">
         ${[10,32,72,92].map((x,k)=>`<g transform="translate(${x},5)">
           <path d="M0 0H13V${(k<2)===!!variant?20:16}H0z"/>
-          <path d="M1 1H6V15H1z M7 1H12V15H7z" fill="${(i+k)%4===0?'#efbf86':'#7298a8'}"/>
+          <path d="M1 1H6V15H1z M7 1H12V15H7z" fill="${night?((i*3+k+variant)%5<3?'#ffd791':'#324d6b'):(i+k)%4===0?'#efbf86':'#7298a8'}"/>
           <path fill="#fffae5" opacity=".6" d="M1 1H5L1 12ZM12 1V14H10Z"/>
           ${blind&&k%2?'<path fill="#fffbeb" d="M0 0H13V5H0z"/>':''}
         </g>`).join('')}
@@ -317,26 +320,52 @@ function streetscape(light){
     <path d="M0 3L2 -52M0 -19L-14 -43M1 -26L15 -44M-8 -32L-8 -46" stroke="#233d4d" stroke-width="2" fill="none"/>
   </g>`;
   const cypress=(x,k)=>`<g transform="translate(${x},247) scale(${k})"><path d="M0 -12C-15 -12 -6 -93 0 -109C4 -95 17 -13 0 -12" fill="#236061"/><path d="M0 3V-67" stroke="#1b4240" stroke-width="2"/></g>`;
+  // Render an engraved horizon, water and the suspension bridge behind
+  // the two blocks. Only the right side is painted, leaving space for totals.
+  const bridge=night?'#7195ad':sunset?'#b67f70':'#6997aa';
+  const distant=night?'#294866':sunset?'#e4b596':'#a2c8d1';
   const drawing=`<svg viewBox="0 0 540 248" xmlns="http://www.w3.org/2000/svg">
-    <g display="${light==='night'?'none':'inline'}"><circle cx="156" cy="96" r="46" fill="${light==='evening'?'#efaa69':'#f6c57f'}"/></g>
-    <g display="${light==='night'?'inline':'none'}" fill="#fff7d9">
-      <path d="M154 66A35 35 0 1 0 184 110A37 37 0 0 1 154 66Z"/>
-      <circle cx="112" cy="65" r="1.5"/><circle cx="189" cy="49" r="2"/><circle cx="60" cy="137" r="1.3"/>
-      <circle cx="182" cy="94" r="1.5"/><circle cx="401" cy="57" r="2"/><circle cx="446" cy="27" r="1.5"/>
+    <defs>
+      <linearGradient id="water"><stop stop-color="${night?'#32608b':sunset?'#e6b08e':'#acd3d5'}" stop-opacity="0"/><stop offset=".34" stop-color="${night?'#32608b':sunset?'#f1ad84':'#9ccbd9'}"/></linearGradient>
+      <linearGradient id="hills"><stop stop-color="${distant}" stop-opacity="0"/><stop stop-color="${distant}" offset=".35"/></linearGradient>
+    </defs>
+    ${night?`<g fill="#ffefcc">
+      <path d="M151 35A31 31 0 1 0 178 78A31 31 0 0 1 151 35Z"/>
+      ${repeat(22,i=>`<circle cx="${42+(i*71)%489}" cy="${17+(i*43)%115}" r="${.8+(i%4)*.26}"/>`)}
+    </g>`:`<g>
+      <g fill="${sunset?'#f29354':'#fbc46c'}">
+       <circle cx="151" cy="90" r="85" opacity=".09"/><circle cx="151" cy="90" r="62" opacity=".18"/><circle cx="151" cy="90" r="43"/>
+      </g>
+      <path d="M46 96H142Q133 90 125 91Q121 79 108 83Q102 83 98 89H80Q75 92 46 96ZM389 47H542L522 44H503Q493 30 479 35Q466 20 449 37Q431 34 425 41Z" fill="#fffdf4" opacity=".82"/>
+      <g stroke="#40536b" fill="none" stroke-width="1.7" stroke-linecap="round"><path d="M133 28q7 -1 10 4q2 -5 9 -6M83 53q4 -2 8 3q2 -4 6 -4M164 45q6 0 8 4q2 -4 8 -5"/></g>
+    </g>`}
+    <path fill="url(#hills)" d="M-8 167L55 149L78 150L124 131L157 132L192 116L225 120L281 106L326 127L421 104L512 120L541 107V148H-8Z"/>
+    <g fill="${night?'#375977':sunset?'#be907c':'#8eb1bd'}">
+      ${repeat(36,i=>`<rect x="${40+i*6}" y="${145-(i*7)%11}" width="6.1" height="${3+(i*7)%11}"/>`)}
+      <path d="M193 143V116H197V143M193 116L195 106L197 116Z M175 136Q181 116 189 136ZM481 135V125H508V109H519V119H544V169H481Z"/>
     </g>
-    <path display="${light==='night'?'none':'inline'}" d="M90 106H176Q169 98 161 100Q155 86 137 94Q129 98 130 101H102ZM422 43H536L522 40H503Q493 30 479 35Q472 21 460 32Q452 30 445 40Z" fill="#fffbf3"/>
-    <g display="${light==='night'?'none':'inline'}" stroke="#344e64" fill="none" stroke-width="1.8" stroke-linecap="round"><path d="M158 40q7 -2 10 3q1 -5 8 -7M112 64q5 -2 9 2q0 -4 6 -6M191 61q6 0 8 4q2 -5 9 -5"/></g>
-    <path d="M7 234Q81 194 100 191Q226 108 361 149T545 134V248H0Z" fill="#c2d8db"/>
-    <path d="M55 218L105 194V175H117V165H138V181H152V149H176V169H182V138H201V176H404V142H426V149H499V124H528V167H544V249H30Z" fill="#a6c3c7"/>
-    <g fill="#e2ebe8">${repeat(5,i=>`<path d="M156 ${156+i*7}h5v3h-5zM165 ${156+i*7}h5v3h-5zM505 ${128+i*7}h16v3h-16z"/>`)}</g>
+    <path fill="url(#water)" d="M-6 148H260V248H-6Z"/>
+    <g fill="none" stroke="${bridge}" stroke-width="1.3">
+      <path d="M-8 123Q44 121 78 91Q148 154 218 91L228 94M-8 130H231" />
+      <path stroke-width="3.5" d="M77 150V86M83 151V88M77 97H83M216 152V86M221 154V88M216 96H222"/>
+      ${repeat(17,i=>`<path stroke-width=".75" d="M${84+7.9*i} 130V${122.5-((i-8)**2)*.4}"/>`)}
+    </g>
+    <path d="M129 153h34m-28 4h15m-2 3h17m-42 4h36m-29 5h15m-93 4h16m-21 4h9m119-16h11" stroke="#fff1d3" stroke-width="1.8" opacity=".74"/>
+    <path d="M67 167h38l-6 5H73Z M74 165v-5h22v5Z" fill="#fcfaf2"/>
+    <path d="M80 160v-4h7v4M72 166h27" stroke="#324f62" stroke-width="2"/>
+    <path d="M7 248Q65 197 138 186Q175 167 214 172H540V248Z" fill="${night?'#214859':'#85aba3'}"/>
+    <path d="M13 248Q80 219 148 209Q179 188 228 189V248Z" fill="#517d70"/>
+
     ${cypress(184,1.23)}${cypress(164,.77)}${cypress(491,1.23)}${tree(92,245,.69,'#719e84','#acb986')}
-    ${block(345,106,4,1)}${block(203,52,6,0)}
+    <g>${block(349,103,4,1)}${block(216,51,6,0)}
+      ${night?'<path fill="#062e55" opacity=".26" d="M216 51L229 39H344L370 56V91H478L504 109V249H216Z"/>':''}
+    </g>
     ${tree(217,247,1.16,'#518979','#9eb777')}${tree(160,250,.83,'#256365','#529579')}
     ${tree(334,247,.84,'#367667','#80a174')}${cypress(358,.88)}${cypress(372,1.06)}
     ${tree(456,244,.71,'#28665b','#5e9674')}${tree(526,245,1.18,'#15575b','#43846b')}
     <path fill="#244e52" d="M22 248Q45 238 69 239Q75 222 92 232Q101 214 119 229Q146 225 147 244H202Q205 225 228 234Q240 224 246 242L280 244L309 242Q320 228 335 234Q345 218 360 236Q390 222 399 244H437Q448 223 471 227Q480 212 495 225L550 231V255Z"/>
     <path fill="none" stroke="#193d55" stroke-width="2" d="M88 247H548M183 245V199M385 245V193"/>
-    <g fill="#fff4ce" stroke="#25435c" stroke-width="1.6"><circle cx="183" cy="197" r="4"/><circle cx="385" cy="190" r="4"/></g>
+    <g fill="${night?'#ffcf72':'#fff4ce'}" stroke="#25435c" stroke-width="1.6"><circle cx="183" cy="197" r="4"/><circle cx="385" cy="190" r="4"/></g>
   </svg>`;
   // A single cached image avoids rebuilding each individual window on navigation.
   const markup=`<img class="street" width="540" height="248" alt="" src="data:image/svg+xml,${encodeURIComponent(drawing)}">`;
@@ -357,7 +386,7 @@ function previewNews(){
     const stamp=new Date(r.created).toLocaleDateString('tr-TR',{timeZone:'Europe/Istanbul',day:'numeric',month:'long'});
     const lead=n.body.split('\n').map(s=>s.trim()).find(s=>s&&!/^değerli |^sayın /i.test(s))||'';
     return `<button class="board-row board-story" data-go="news" data-story="${i}" data-kind="${n.sign}">
-      <span><small><em>${n.label}</em> <time>${h(stamp)}</time></small><b>${h(n.title||lead)}</b>
+      <span><small><em>${icon(n.sign,14)}${n.label}</em> <time>${h(stamp)}</time></small><b>${h(n.title||lead)}</b>
       ${n.title&&lead?`<span class="story-line">${h(lead)}</span>`:''}</span>${icon('chevron',16)}</button>`;
   }).join('');
 }
@@ -465,8 +494,8 @@ function home(){
       <button class="board-directory" data-directory>${icon('grid',21)}<span>Tüm işlemler</span></button>
     </section>
     <div class="board-grid">
-      <section class="board-pane board-tasks"><div class="board-cap"><h2>${admin?'Takip listesi':'Gündemim'}</h2>${admin?`<button data-go="members">${new Set(residents.map(m=>m.unit)).size} daire ${icon('chevron',14)}</button>`:''}</div>${tasks.join('')}</section>
-      <section class="board-pane board-news"><div class="board-cap"><h2>Bina panosu</h2><button data-go="news">Tümü ${icon('chevron',14)}</button></div>${previewNews()}</section>
+      <section class="board-pane board-tasks"><div class="board-cap"><h2>${icon('checklist',20)}${admin?'Takip listesi':'Gündemim'}</h2>${admin?`<button data-go="members">${new Set(residents.map(m=>m.unit)).size} daire ${icon('chevron',14)}</button>`:''}</div>${tasks.join('')}</section>
+      <section class="board-pane board-news"><div class="board-cap"><h2>${icon('pinboard',20)}Bina panosu</h2><button data-go="news">Tümü ${icon('chevron',14)}</button></div>${previewNews()}</section>
     </div>
     ${homeMenu(balance,score)}
   </div>`;

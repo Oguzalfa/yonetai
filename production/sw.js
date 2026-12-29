@@ -13,3 +13,34 @@ self.addEventListener('notificationclick',event=>{
   event.notification.close();
   event.waitUntil(self.clients.openWindow('/?bildirim='+encodeURIComponent(event.notification.data.id)+'#alerts'));
 });
+
+// Always prefer a current navigation. On slow connections give returning
+// visitors a usable public start screen while the connection is opening.
+// Neither the last HTML response nor private data is stored by this worker.
+const launch=/*PUBLIC_LAUNCH*/null;
+if(launch){
+  self.addEventListener('activate',event=>{
+    if(self.registration.navigationPreload){
+      event.waitUntil(self.registration.navigationPreload.enable().catch(()=>{}));
+    }
+  });
+  self.addEventListener('fetch',event=>{
+    const request=event.request;
+    if(request.mode!=='navigate'||request.method!=='GET')return;
+    const url=new URL(request.url);
+    if(url.origin!==self.location.origin)return;
+    // Consume the browser's parallel request even for paths with no fallback.
+    const network=event.preloadResponse
+      ?event.preloadResponse.then(response=>response||fetch(request))
+      :fetch(request);
+    if(url.pathname!=='/'||url.search||request.cache==='reload'||request.cache==='no-cache'||request.cache==='no-store'){
+      event.respondWith(network);
+      return;
+    }
+    const view=()=>new Response(launch.html,{headers:launch.headers});
+    let timer;
+    const slow=new Promise(resolve=>{timer=setTimeout(()=>resolve(view()),650)});
+    event.waitUntil(network.then(()=>{},()=>{}));
+    event.respondWith(Promise.race([network.catch(view),slow]).finally(()=>clearTimeout(timer)));
+  });
+}

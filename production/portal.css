@@ -364,7 +364,7 @@ body:has(.h-sheet[open]){overflow:hidden}
 .p-entry h1{font-size:clamp(26px,3vw,34px);line-height:1.15;letter-spacing:-.045em;margin:5px 0 8px}
 .p-entry .p-form small{color:#12306bbe;line-height:1.5}
 .p-entry .p-form div>small{font-size:11px;text-transform:uppercase;letter-spacing:.095em;font-weight:700}
-.p-entry section .p-form input[name]{border-color:#12306b35;background:#12306b06;padding-inline:15px}
+.p-entry section .p-form input[name]{border-color:#c8d4df;background:#f9fbfc;padding-inline:15px}
 .p-entry .p-form input::placeholder{color:#12306ba0}
 .p-entry .entry-secret{position:relative}
 .p-entry .entry-secret input{padding-right:48px;margin-top:6px}
@@ -394,11 +394,13 @@ body:has(.h-sheet[open]){overflow:hidden}
 .p-entry .p-form div>small{letter-spacing:.025em;text-transform:none;font-size:14px;font-weight:500}
 .p-entry .p-form input[name],.p-entry .p-form .p-btn{border-radius:8px}
 .p-entry .p-form input[name]{background:white}
-.p-entry .p-form .p-btn[data-mode]{background:transparent;color:#183f70;border:1px solid #cbd8e5}
+.p-entry .p-form .p-btn[data-mode]{background:#f5f8fb;color:#183f70;border:1px solid #cbd8e5}
 .p-entry .p-form .p-btn.primary:hover{background:#19467e}
-.p-entry .p-form .p-btn[data-mode]:hover{background:#f4f7fb}
+.p-entry .p-form .p-btn[data-mode]:hover{background:#e6eff7}
 .p-entry .p-form .entry-secret input[name]{padding-right:49px}
-.p-entry .p-photo{background-image:linear-gradient(180deg,#0a244aae,transparent 53%,#092042eb),url(/assets/yonetir-residence.webp)}
+.p-entry .p-photo{background-color:#153357;background-image:linear-gradient(180deg,#09264bda,#152e4d12 57%,#0a244bf5),var(--entry-photo,url(/assets/yonetir-residence.webp))}
+.p-entry .p-photo strong{line-height:1.25}
+.p-entry .p-form input[name]:focus{outline:2px solid #234e7a;outline-offset:1px}
 @media(max-width:650px){
  .p-entry{background:white;display:block;padding:0}
  .p-entry section{max-width:none;border:0;border-radius:0;box-shadow:none}
@@ -407,7 +409,7 @@ body:has(.h-sheet[open]){overflow:hidden}
  .p-entry .p-form{width:min(100%,470px);margin-inline:auto;padding-bottom:calc(24px + env(safe-area-inset-bottom));gap:15px}
  .p-entry.activating .p-photo{min-height:112px;gap:15px;padding-block:calc(17px + env(safe-area-inset-top)) 14px}
  .p-entry .p-form div>small{font-size:13px}
- .p-entry .p-form small:last-child{font-size:13px}
+ .p-entry .p-form small:last-child{font-size:13px;color:#51647b;text-align:center}
 }
 @media(max-width:650px) and (max-height:695px){
  .p-entry .p-photo{min-height:118px;padding:16px 19px;gap:19px}

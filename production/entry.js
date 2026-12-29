@@ -63,10 +63,11 @@ function login(activate=false,message='',phone=''){
       const auth=api(activate?'activate':'login',v);
       preloadPanel();
       await auth;
+      markSession(true);
       f.reset();
       app.innerHTML='<section class="p-wait" role="status"><strong>PIST | Yönetir</strong><span>Arslan Apartmanı</span><progress aria-label="Yükleniyor"></progress></section>';
       await start();
-    }catch(err){f.querySelector('[role=alert]').textContent=err.message;btn.disabled=mode.disabled=false;btn.textContent=title;}
+    }catch(err){f.querySelector('[role=alert]').textContent=err instanceof TypeError?'Bağlantı kurulamadı. İnternet bağlantınızı kontrol edip yeniden deneyin.':err.message;btn.disabled=mode.disabled=false;btn.textContent=title;}
   };
 }
 window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
@@ -98,8 +99,15 @@ function asset(key){
 // A cross-site entry can omit the Strict session cookie on the HTML request.
 // This boolean is only a hint. The API always authenticates the HttpOnly cookie.
 const hint='yonetir-resume';
+const publicVisit='yonetir-guest';
 function markSession(yes){
-  try{if(yes)localStorage.setItem(hint,'1');else localStorage.removeItem(hint)}catch{}
+  try{if(yes){
+      localStorage.removeItem(publicVisit);
+      localStorage.setItem(hint,'1');
+    }else{
+      localStorage.removeItem(hint);
+      localStorage.setItem(publicVisit,'1');
+    }}catch{}
 }
 async function start(){
  try{
@@ -117,8 +125,24 @@ async function start(){
    app.innerHTML='<section class="p-wait" role="alert"><strong>PIST | Yönetir</strong><span>Bağlantı kurulamadı.</span><a href="">Yeniden dene</a></section>';
  }
 }
-let resume=false;
-try{resume=localStorage.getItem(hint)==='1'}catch{}
-if(document.body.hasAttribute('data-guest')&&!resume&&!location.search.includes('kart=kontrol')&&!location.search.includes('bildirim='))login(!!invitation);
-else await start();
+// A delayed, cookie-neutral launch can use the sign-in form only if this
+// browser showed it before. Missing or inaccessible storage rechecks the API.
+let resume=false,knownGuest=false;
+try{
+  resume=localStorage.getItem(hint)==='1';
+  knownGuest=localStorage.getItem(publicVisit)==='1';
+}catch{}
+const guest=document.body.hasAttribute('data-guest');
+const launch=document.body.hasAttribute('data-launch');
+if(guest&&!resume&&(!launch||knownGuest)&&!location.search.includes('kart=kontrol')&&!location.search.includes('bildirim=')){
+  login(!!invitation);
+  if(!launch)markSession(false);
+}else await start();
+
+// Registration is independent of notification permission. Never block UI.
+if('serviceWorker' in navigator&&!navigator.serviceWorker.controller){
+  const register=()=>navigator.serviceWorker.register('/sw.js').catch(()=>{});
+  if(document.readyState==='complete')register();
+  else window.addEventListener('load',register,{once:true});
+}
 })();

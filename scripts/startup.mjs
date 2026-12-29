@@ -26,8 +26,9 @@ export async function startup(html){
    const image=await emit('photo',Buffer.from(base64,'base64'),'webp');
    stylesText=stylesText.replaceAll(uri,image);
  }
- const {logo,residence}=await entryImages(emit);
- const prepare=css=>css.replaceAll('/assets/yonetir-residence.webp',residence);
+ const {logo,residence,compact}=await entryImages(emit);
+ const prepare=css=>css.replaceAll('/assets/yonetir-residence.webp',residence)
+   +('\n@media(max-width:650px){.p-entry{--entry-photo:url('+compact+')}}');
  const files={
    logo,
    core:await emit('portal',await combine([...core,'app.js'])),
@@ -40,12 +41,13 @@ export async function startup(html){
  // Only this exact, build-checked bootstrap may run inline. No user data in HTML.
  const entry=await readFile('production/entry.js','utf8');
  const hash=createHash('sha256').update(entry).digest('base64');
- const policy=JSON.parse(await readFile('vercel.json','utf8')).headers
-   .flatMap(rule=>rule.headers).find(h=>h.key==='Content-Security-Policy').value;
+ const headers=JSON.parse(await readFile('vercel.json','utf8')).headers
+   .find(rule=>rule.source==='/(.*)').headers;
+ const policy=headers.find(h=>h.key==='Content-Security-Policy').value;
  if(!policy.includes(`'sha256-${hash}'`))throw Error(`Update bootstrap digest in vercel.json to sha256-${hash}`);
  if(entry.toLowerCase().includes('</script'))throw Error('Invalid bootstrap');
  const tags=`<script data-files='${JSON.stringify(files)}'>${entry}</script>`;
- const minimal=entryStyles(prepare(await read('portal.css')));
+ const minimal=prepare(entryStyles(await read('portal.css')));
  // The login page uses system fonts. Panel fonts load only where used.
  const shell=html.replace(/<link rel="preload" [^>]*as="font"[^>]*>/g,'')
    .replace(/<link rel="stylesheet" href="\/[^"]+">/g,'').replace(/<script [^>]*src="\/[^"]+"[^>]*><\/script>/g,'')
@@ -54,7 +56,17 @@ export async function startup(html){
   .replace(/<p class="p-loading">[^<]+<\/p>/,'<section class="p-wait" role="status"><strong>PIST | Yönetir</strong><span>Arslan Apartmanı</span><progress aria-label="Yükleniyor"></progress><a href="">Yeniden dene</a></section>');
  // Let routing choose the shell before filesystem index resolution.
  await rm('dist/index.html',{force:true});
- await writeFile('dist/panel.html',shell.replace('</head>',`<link rel="preload" href="${files.core}" as="script"><link rel="preload" href="${files.css}" as="style"></head>`));
- await writeFile('dist/welcome.html',shell.replace('<body>','<body data-guest>')
-  .replace('</head>',`<link rel="preload" as="image" href="${residence}"></head>`));
+ const panelPreloads=`<link rel="preload" href="${files.core}" as="script"><link rel="preload" href="${files.css}" as="style">`
+   +['regular','bold'].map(weight=>`<link rel="preload" href="/assets/fonts/manrope-${weight}.woff" as="font" type="font/woff" crossorigin>`).join('');
+ const guestPreloads=`<link rel="preload" as="image" href="${compact}" media="(max-width:650px)" fetchpriority="high"><link rel="preload" as="image" href="${residence}" media="not all and (max-width:650px)" fetchpriority="high">`;
+ await writeFile('dist/panel.html',shell.replace('</head>',panelPreloads+'</head>'));
+ await writeFile('dist/welcome.html',shell.replace('<body>','<body data-guest>').replace('</head>',guestPreloads+'</head>'));
+
+ // Build a public shell alongside the push worker. It contains the same
+ // checked inline bootstrap, never a cached navigation response or API data.
+ const launch=shell.replace('<body>','<body data-guest data-launch>');
+ const worker=await readFile('production/sw.js','utf8');
+ const securityHeaders=Object.fromEntries(headers.map(({key,value})=>[key,value]));
+ const config={html:launch,headers:{...securityHeaders,'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'}};
+ await writeFile('dist/sw.js',worker.replace('/*PUBLIC_LAUNCH*/null',()=>JSON.stringify(config)));
 }
