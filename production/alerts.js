@@ -13,6 +13,10 @@ function updateBadge(){
     el.setAttribute('aria-label','Bildirimler · '+n+' okunmamış');
     el.innerHTML=icon('bell',21)+(n?`<b>${n>99?'99+':n}</b>`:'');
   }
+  for(const count of document.querySelectorAll('[data-unread-number]'))count.textContent=n;
+  const row=document.querySelector('[data-inbox-row]'),empty=document.querySelector('[data-tasks-empty]');
+  if(row)row.hidden=!n;
+  if(empty)empty.hidden=!!n;
   if(navigator.setAppBadge&&device)(n?navigator.setAppBadge(n):navigator.clearAppBadge()).catch(()=>{});
 }
 function pushBox(){
