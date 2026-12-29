@@ -140,8 +140,17 @@ if(guest&&!resume&&(!launch||knownGuest)&&!location.search.includes('kart=kontro
 }else await start();
 
 // Registration is independent of notification permission. Never block UI.
-if('serviceWorker' in navigator&&!navigator.serviceWorker.controller){
-  const register=()=>navigator.serviceWorker.register('/sw.js').catch(()=>{});
+if('serviceWorker' in navigator){
+  const sw=navigator.serviceWorker;
+  const rememberArt=()=>{
+    if(!app.querySelector('.p-photo'))return;
+    sw.controller?.postMessage({type:'entry-art',compact:matchMedia('(max-width:650px)').matches});
+  };
+  const register=()=>{
+    sw.addEventListener('controllerchange',rememberArt);
+    if(sw.controller)rememberArt();
+    else sw.register('/sw.js').catch(()=>{});
+  };
   if(document.readyState==='complete')register();
   else window.addEventListener('load',register,{once:true});
 }

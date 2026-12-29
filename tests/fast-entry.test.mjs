@@ -7,10 +7,10 @@ const source=await readFile('production/sw.js','utf8');
 const origin='https://yonetir.test';
 function simulate(){
   let dispatch,timeout,fetches=0;
-  const config={html:'public entry',headers:{'Cache-Control':'no-store'}};
+  const config={art:{logo:'/static/logo.webp',compact:'/static/mobile.webp',residence:'/static/residence.webp'},html:'public entry',headers:{'Cache-Control':'no-store'}};
   const self={location:{origin},registration:{},addEventListener(key,f){if(key==='fetch')dispatch=f}};
   runInNewContext(source.replace('/*PUBLIC_LAUNCH*/null',()=>JSON.stringify(config)),{
-    self,URL,Response,setTimeout(f){timeout=f},clearTimeout(){timeout=null},
+    self,URL,Response,caches:{match:async()=>new Response("saved art")},setTimeout(f){timeout=f},clearTimeout(){timeout=null},
     fetch(){fetches++;return Promise.resolve(new Response('network'))}
   });
   return {
@@ -52,5 +52,19 @@ test('API requests, form posts, other origins and static files are left alone',(
   assert.equal(sw.visit('/',{method:'POST'}),undefined);
   assert.equal(sw.visit('https://other.test/'),undefined);
   assert.equal(sw.visit('/static/asset.js',{mode:'no-cors'}),undefined);
+  assert.equal(sw.count(),0);
+});
+
+test('only build-selected images without query parameters can hit the art cache',async()=>{
+  const sw=simulate();
+  const image={mode:'no-cors',destination:'image'};
+  for(const path of ['/static/logo.webp','/static/mobile.webp','/static/residence.webp']){
+    assert.equal(await (await sw.visit(path,image)).text(),'saved art');
+    assert.equal(sw.visit(path+'?other',image),undefined);
+    assert.equal(sw.visit(path,{...image,destination:'script'}),undefined);
+  }
+  for(const path of ['/api/portal','/static/file.webp','https://other.test/static/mobile.webp']){
+    assert.equal(sw.visit(path,image),undefined);
+  }
   assert.equal(sw.count(),0);
 });
