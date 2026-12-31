@@ -814,3 +814,10 @@ dialog.h-sheet.directory .dir-link{scroll-margin-top:129px}
  .page-dues.has-editor>.p-card:first-child:has(form[data-api=central]){position:static}
 }
 }
+
+@media screen{
+  .p-shell .page-members .p-item .member-access[open]{width:100%;margin:8px 0 0}
+  .p-shell .page-members .member-access[open] summary{margin-bottom:8px}
+  .p-shell .page-members .member-access .p-btn{min-height:44px;max-width:100%;white-space:normal;line-height:1.45}
+  .p-shell .page-members .member-id small{overflow-wrap:anywhere}
+}

@@ -43,7 +43,7 @@ function adapt(file,src){
     .replace(/^\s*const sample=\{period:.*$/m,'')
     .replace('const report=d?categories(d):pub||sample;', "if(!d&&!pub)return card('Gider dağılımı','<p>Yönetim henüz dağılım paylaşmadı.</p>');const report=d?categories(d):pub;")
     .replace(/\$\{!pub&&!d\?[^}]+\}/,'')
-    .replace('const base=d?200000:', 'const base=d?(d.billed?Math.round(d.billed/Math.max(1,state.units.length)):0):')
+    .replace('const base=d?200000:', 'const base=d?(d.billed?Math.round(d.billed/Math.max(1,state.units.filter(u=>u.amount>0).length)):0):')
     .replace('Örnek aidat','Seçili ayın ortalama aidatı')
     .replace('gider oranlarıyla örnek hesap.', 'gider oranlarıyla tahmini dağılım.')
     .replace('Cihazda çalışan örnek ve kural tabanlı asistan','Cihazda çalışan kural tabanlı asistan')

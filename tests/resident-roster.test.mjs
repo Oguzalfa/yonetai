@@ -46,5 +46,27 @@ test('a manager can complete an empty phone and invite the listed resident witho
   const newPassword=randomUUID();
   assert.equal((await send('password',{old:password,password:newPassword},resident.cookie)).status,200);
   assert.equal((await send('logout',{},resident.cookie)).status,200);
-  assert.equal((await send('login',{phone,password:newPassword})).status,200);
+  const relogin=await send('login',{phone,password:newPassword});
+  assert.equal(relogin.status,200);
+
+  const sample={name:'Kayıt Denemesi',phone:'5000000002',unit:'X-02',kind:'owner'};
+  assert.equal((await send('addResident',sample,relogin.cookie)).status,403);
+  assert.equal((await call('addResident',sample)).status,200);
+  const created=(await call('load')).result.members.find(m=>m.unit===sample.unit);
+  assert.equal(created.deadline,null);assert.equal(created.enrolled,false);
+  const foreign='+4915112345678';
+  assert.equal((await call('addResident',{...sample,phone:foreign})).status,400);
+  const edit={...sample,id:created.id,phone:foreign,previousName:sample.name,previousPhone:sample.phone};
+  assert.equal((await call('contact',edit)).status,409);
+  await pg.query('update people set phone=$1 where id=$2',[foreign,created.id]);
+  assert.equal((await call('contact',{...edit,previousPhone:foreign})).status,200);
+  const link=await call('firstInvite',{...created,phone:foreign});
+  assert.equal(link.status,200);
+  const pass=randomUUID();
+  assert.equal((await send('activate',{phone:'+49 151 123 456 78',password:pass,code:link.result.code})).status,200);
+  const who=await send('login',{phone:'004915112345678',password:pass});
+  assert.equal(who.status,200);
+  const mine=(await send('load',{},who.cookie)).result;
+  assert.equal(mine.user.unit,'X-02');assert.equal(mine.user.role,'resident');
+  assert.equal((await send('login',{phone:foreign,password:randomUUID()})).status,401);
 });

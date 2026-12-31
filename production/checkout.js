@@ -61,10 +61,10 @@ async function cardAction(a,body){
 }
 function paymentReturn(){
  const id=sessionStorage.getItem('checkout-charge');
- if(location.search.includes('kart=kontrol'))history.replaceState(null,'','/#dues');
  if(!id||state.page!=='dues')return;
  const c=checkoutCharge(id);
  focusCheckoutCharge(c);
+ if(c&&typeof syncAddress==='function')syncAddress(true);
  if(c?.receipt){sessionStorage.removeItem('checkout-charge');showReceipt(c.receipt,c.charge_type)}
  else if(!c?.card){sessionStorage.removeItem('checkout-charge');toast('Kartla tahsilat kaydı bulunamadı.')}
  else if(data.cards)api('cardCheck',{id}).then(r=>{if(['paid','failed','refresh'].includes(r.state))location.reload()}).catch(()=>toast('Ödeme kontrol edilemedi. Tekrar ödemeyin.'));

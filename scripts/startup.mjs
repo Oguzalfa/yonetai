@@ -67,6 +67,7 @@ export async function startup(html){
  const launch=shell.replace('<body>','<body data-guest data-launch>');
  const worker=await readFile('production/sw.js','utf8');
  const securityHeaders=Object.fromEntries(headers.map(({key,value})=>[key,value]));
- const config={html:launch,art:{logo,compact,residence},headers:{...securityHeaders,'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'}};
+ const routes=JSON.parse(entry.match(/const paths=Object\.freeze\((\{[^;]+\})\);/)[1]);
+ const config={paths:Object.values(routes),html:launch,art:{logo,compact,residence},headers:{...securityHeaders,'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'}};
  await writeFile('dist/sw.js',worker.replace('/*PUBLIC_LAUNCH*/null',()=>JSON.stringify(config)));
 }

@@ -74,3 +74,25 @@ test('activation, login, role-specific loads and logout with the real schema and
  assert.equal((await pg.query("select * from sessions where token='expired'")).rows.length,0);
  assert.equal((await pg.query('select * from attempts')).rows.length,1);
 });
+
+test('Turkish URLs are routable for both sessions and signed-out visitors without exposing an open catch-all',async()=>{
+  const entry=await readFile('production/entry.js','utf8');
+  const paths=JSON.parse(entry.match(/const paths=Object\.freeze\((\{[^;]+\})\);/)[1]);
+  const config=JSON.parse(await readFile('vercel.json','utf8'));
+  const portal=await readFile('production/portal.js','utf8');
+  const names=[...portal.match(/^const pages=(.*);$/m)[1].matchAll(/(\w+):\[/g)].map(m=>m[1]);
+  for(const key of [...names,'activation','central','breakdown'])assert.ok(paths[key],key);
+  assert.equal(paths.members,'/sakinler');
+  assert.equal(new Set(Object.values(paths)).size,Object.keys(paths).length);
+  const matches=(rule,path)=>new RegExp('^'+rule.source+'$').test(path);
+  for(const path of Object.values(paths)){
+    assert.match(path,/^\/[a-z-]*$/);
+    const routes=config.rewrites.filter(rule=>matches(rule,path));
+    assert.deepEqual(routes.map(rule=>rule.destination),['/welcome.html','/panel.html']);
+    assert.equal(routes[0].missing[0].key,'__Host-yonetir');
+    assert.ok(config.headers.some(rule=>matches(rule,path)&&rule.headers.some(h=>h.key==='Cache-Control'&&h.value.includes('no-store'))));
+  }
+  for(const path of ['/api/portal','/static/app.js','/bilinmeyen','/sw.js'])
+    assert.ok(!config.rewrites.some(rule=>matches(rule,path)));
+  assert.doesNotMatch(portal,/Davet et|Davet oluşturulmadı/i);
+});

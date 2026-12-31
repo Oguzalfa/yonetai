@@ -11,7 +11,7 @@ self.addEventListener('push',event=>event.waitUntil((async()=>{
 })()));
 self.addEventListener('notificationclick',event=>{
   event.notification.close();
-  event.waitUntil(self.clients.openWindow('/?bildirim='+encodeURIComponent(event.notification.data.id)+'#alerts'));
+  event.waitUntil(self.clients.openWindow('/bildirimler?bildirim='+encodeURIComponent(event.notification.data.id)));
 });
 
 // Always prefer a current navigation. On slow connections give returning
@@ -68,7 +68,7 @@ if(launch){
     const network=event.preloadResponse
       ?event.preloadResponse.then(response=>response||fetch(request))
       :fetch(request);
-    if(url.pathname!=='/'||url.search||request.cache==='reload'||request.cache==='no-cache'||request.cache==='no-store'){
+    if(!launch.paths.includes(url.pathname)||url.search||request.cache==='reload'||request.cache==='no-cache'||request.cache==='no-store'){
       event.respondWith(network);
       return;
     }

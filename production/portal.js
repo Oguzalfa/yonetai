@@ -1,6 +1,6 @@
 window.openYonetir=async function(host){
 'use strict';
-const {app,h,api,input,tel,submit,logo,data,asset}=host;
+const {app,h,api,input,tel,submit,logo,data,asset,paths}=host;
 const {user,modules}=data,admin=user.role==='admin',accounts={[user.role]:user};
 const period=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Istanbul'}).format(new Date()).slice(0,7);
 /*ALERTS*/
@@ -117,7 +117,7 @@ const aliases={
   expenses:'fiş oku fatura yükle gider masraf ekle',bank:'ekstre yükle excel csv eşleştirme',
   arrears:'ihtar faiz gecikme tazminatı tebligat',tickets:'arıza bildir talep ilet şikayet oluştur',
   news:'ilan duyuru yaz bina panosu paylaş yayımla',alerts:'takip gelen okundu bildirim yönetim kararı paylaş gönder',
-  members:'davet et sakin ekle daire telefon kiracı malik',owners:'kurul malik vekil',
+  members:'sakin ekle daire telefon kiracı malik',owners:'kurul malik vekil',
   rules:'yönetmelik mevzuat kural ihlal bildirim',annual:'yapılacak işler takvim bakım plan',
   studio:admin?'puan teklifler nakit akışı arşiv':'gider masraf dağılımı harcama',
   decisions:'anket oylama oy ver sonuçlar',governance:'toplantı tutanak defter karar',
@@ -504,15 +504,14 @@ function home(){
   const pending=unpaid.filter(c=>c.due>=today).sort((a,b)=>a.due.localeCompare(b.due));
   const open=data.requests.filter(r=>r.status!=='Tamamlandı');
   const residents=data.members?.filter(m=>m.active)||[];
-  const waiting=residents.filter(m=>!m.enrolled);
-  const missing=waiting.filter(m=>!m.phone);
+  const missing=residents.filter(m=>!m.phone);
   const expenses=admin&&governanceStore?governanceDomain.summary(governanceStore,{...governanceContext(),period:focusMonth}):null;
   const month=duesMonth(focusMonth);
   const countPaid=monthly.filter(c=>c.paid).length;
   const pct=expected?Math.min(remaining?99:100,Math.round(100*paid/expected)):0;
   const goMonth=`data-go="dues" data-month="${admin?h(focusMonth):''}"`;
   const actions=admin?[
-    ['expenses','Masraf ekle','receipt','govExpense'],['members','Davet et','addPerson','invite'],['news','Duyuru yaz','horn','notice'],['expenses','Fiş oku','scan','govScan']
+    ['expenses','Masraf ekle','receipt','govExpense'],['members','Daireler','building',''],['news','Duyuru yaz','horn','notice'],['expenses','Fiş oku','scan','govScan']
   ]:[
     [finance?'dues':'studio',finance?'Aidatlarım':'Giderler',finance?'wallet':'chart',''],['tickets','Talep ilet','pen','request'],['decisions','Oylamalar','poll',''],['annual','İş planı','calendar','']
   ];
@@ -523,8 +522,8 @@ function home(){
   if(finance&&!admin&&pending.length)task('dues','calendar','Sonraki aidat',day(pending[0].due)+' · '+amountLabel(pending[0].cents),'','data-month="'+h(pending[0].period)+'"');
   if(open.length)task('tickets','message','Açık talepler',open[0].body.slice(0,84),open.length);
   if(admin){
-    if(waiting.length)task('members','addPerson','Etkinleşmemiş hesaplar',missing.length?missing.length+' kişinin telefonu eksik':'Davetleri kontrol et',waiting.length,'data-roster-mode="inactive"');
-    if(!residents.length)task('members','users','İlk sakini davet edin','Telefon ve daire bilgilerini ekleyin','','data-fast="invite"');
+    if(missing.length)task('members','phone','Eksik telefon bilgisi','Numarası eksik kayıtları tamamlayın',missing.length,'data-roster-mode="missing"');
+    if(!residents.length)task('members','users','İlk sakini ekleyin','Telefon ve daire bilgilerini ekleyin','','data-fast="addResident"');
     if(residents.length&&!monthly.length)task('dues','wallet','Aidat tanımlayın',month,'','data-month="'+h(focusMonth)+'" data-fast="charge"');
     if(expenses?.missingEvidence)task('expenses','file','Eksik masraf belgeleri',month,expenses.missingEvidence,'data-expense-month="'+h(focusMonth)+'"');
 
@@ -595,28 +594,32 @@ function noticeList(rows){
 
 const rosterKey=value=>String(value??'').toLocaleLowerCase('tr').normalize('NFD')
   .replace(/[\u0300-\u036f]/g,'').replaceAll('ı','i').replace(/[^a-z0-9]/g,'').replace(/^([ab])0+(?=\d)/,'$1');
-const displayPhone=n=>n?'0'+n.replace(/^(\d{3})(\d{3})(\d{2})(\d{2})$/,'$1 $2 $3 $4'):'Telefon bekleniyor';
+const phoneInput=n=>n.startsWith('+')?n:'0'+n;
+const displayPhone=n=>n?.startsWith('+')?n:n?'0'+n.replace(/^(\d{3})(\d{3})(\d{2})(\d{2})$/,'$1 $2 $3 $4'):'Telefon bekleniyor';
 function members(){
   const active=data.members.filter(m=>m.active),missing=active.filter(m=>!m.phone);
   const units=new Set(active.map(m=>m.unit));
   const blocks=[...new Set([...units].map(u=>/^([A-ZÇĞİÖŞÜ]+)-\d+$/.exec(u)?.[1]).filter(Boolean))].sort();
-  const filter=`<div class="roster-summary"><b>${units.size} daire</b><span>${active.filter(m=>m.enrolled).length} etkin hesap</span><span>${missing.length} eksik telefon</span></div>
+  const filter=`<div class="roster-summary"><b>${units.size} daire</b><span>${active.length} sakin</span>${missing.length?'<span>'+missing.length+' eksik telefon</span>':''}</div>
     <div class="roster-tools p-form"><label>Daire, isim veya telefon<input type="search" data-roster-search autocomplete="off" placeholder="Daire veya kişi ara"></label>
     <label>Filtre<select data-roster-filter><option value="">Tüm kayıtlar</option>
     ${blocks.map(b=>`<option value="${h(b)}">${h(b)} Blok · ${[...units].filter(u=>u.startsWith(b+'-')).length} daire</option>`).join('')}
-    <option value="inactive">Etkinleşmemiş hesaplar</option><option value="missing">Telefon eksik</option><option value="pending">Etkinleştirme bekliyor</option>
+    <option value="missing">Telefon eksik</option>
     <option value="owner">Kat malikleri</option><option value="tenant">Kiracılar</option></select></label></div>
     <p role="status" data-roster-result hidden></p>`;
-  return card('Sakin davet et',form('invite',input('name','Ad soyad')+tel+kindsSelect()+input('unit','Daire numarası veya kodu','text','','maxlength="32"'),'Davet oluştur'))+
+  return card('Sakin ekle',form('addResident',input('name','Ad soyad')+tel+kindsSelect()+input('unit','Daire numarası veya kodu','text','','maxlength="32"')+
+    '<small>Kaydettiğinizde sakin listesine eklenir. Otomatik mesaj gönderilmez.</small>','Kaydet'))+
     card('Daireler ve sakinler',filter+list(data.members,r=>{
-      const status=!r.active?'Pasif':r.enrolled?'Etkin':!r.phone?'Giriş kapalı':!r.deadline?'Davet oluşturulmadı':new Date(r.deadline)<new Date()?'Davet süresi doldu':'Davet bekliyor';
+      const status=!r.active?'Pasif':!r.phone?'Telefon eksik':r.enrolled?'Etkin':'';
       const edit=r.active&&!r.enrolled?`<details><summary>${r.phone?'Ad veya telefon düzelt':'Telefon ekle'}</summary>${form('contact',
-        input('name','Ad soyad','text',r.name,'maxlength="90"')+input('phone','Cep telefonu','tel',r.phone?'0'+r.phone:'','autocomplete="off" maxlength="24"')+
-        '<small>Değişiklik önceki davet bağlantısını iptal eder.</small>','Kaydet',r.id)}</details>`:'';
-      const invite=!r.phone?'':r.active&&!r.enrolled?op('firstInvite',r.id,r.deadline?'Daveti yenile':'Davet oluştur'):op('renew',r.id,'Yeni davet / şifre sıfırla');
+        input('name','Ad soyad','text',r.name,'maxlength="90"')+input('phone','Cep telefonu','tel',r.phone?phoneInput(r.phone):'','autocomplete="off" maxlength="24"')+
+        (r.deadline?'<small>Bilgiler güncellenirse eski giriş bağlantısı iptal edilir.</small>':''),'Kaydet',r.id)}</details>`:'';
+      const access=!r.phone?'':`<details class="member-access"><summary>Giriş ayarları</summary>
+        ${r.active&&!r.enrolled?op('firstInvite',r.id,'Şifre belirleme bağlantısı oluştur'):op('renew',r.id,r.active?'Şifreyi sıfırla':'Erişimi yeniden aç')}
+        ${r.active?op('disable',r.id,'Erişimi kapat'):''}</details>`;
       return `<div class="member-id"><span class="unit-mark">${h(r.unit)}</span><span><strong>${h(r.name)}</strong><small>${labels[r.kind]} · ${h(displayPhone(r.phone))}</small></span>
-        <em data-stage="${!r.active||!r.phone?'missing':r.enrolled?'active':'pending'}">${status}</em></div>
-        ${edit}<details><summary>Hesap türünü düzenle</summary>${form('kind',kindsSelect(r.kind),'Kaydet',r.id)}</details>${invite}${r.active&&r.phone?op('disable',r.id,'Erişimi kapat'):''}`;
+        ${status?`<em data-stage="${r.active&&r.phone?'active':'missing'}">${status}</em>`:''}</div>
+        ${edit}<details><summary>Hesap türünü düzenle</summary>${form('kind',kindsSelect(r.kind),'Kaydet',r.id)}</details>${access}`;
     }));
 }
 function filterRoster(e){
@@ -626,7 +629,7 @@ function filterRoster(e){
   let count=0;
   document.querySelectorAll('.page-members .p-item').forEach((item,i)=>{
     const r=data.members[i];
-    const match=!mode||(mode==='inactive'?r.active&&!r.enrolled:mode==='missing'?r.active&&!r.phone:mode==='pending'?r.active&&!r.enrolled&&r.phone:
+    const match=!mode||(mode==='missing'?r.active&&!r.phone:
       ['owner','tenant'].includes(mode)?mode===r.kind:r.unit.startsWith(mode+'-'));
     item.hidden=!match||![r.unit,r.name,displayPhone(r.phone)].some(v=>rosterKey(v).includes(key));
     if(!item.hidden)count++;
@@ -854,7 +857,7 @@ function adaptWorkspace(scroll){
     for(const row of table.tBodies[0].rows)for(const cell of row.querySelectorAll('td'))cell.dataset.plan=names[cell.cellIndex];
   }
   const page=document.querySelector('main.page');
-  const editor=page.querySelector(':scope > .p-card:first-child > form:is([data-api=invite],[data-api=charge],[data-api=central],[data-api=notice],[data-api=request])');
+  const editor=page.querySelector(':scope > .p-card:first-child > form:is([data-api=addResident],[data-api=charge],[data-api=central],[data-api=notice],[data-api=request])');
   if(!editor||!page.querySelector(':scope > .p-card:nth-child(2)'))return;
   page.classList.add('has-editor');
   const heading=editor.previousElementSibling;
@@ -892,9 +895,33 @@ function render(){
   const meeting=document.querySelector('#form-gov-meeting');
   if(meeting)meeting.insertAdjacentHTML('afterbegin','<p>Başlık ve gündem kaydedildiğinde malik ve yetkili vekillere bildirilir. Özel bilgi eklemeyin.</p>');
 }
+function routePath(key){
+  if(key==='dues'&&duesView.type==='central')return paths.central;
+  if(key==='studio'&&!admin)return paths.breakdown;
+  return Object.hasOwn(paths,key)?paths[key]:paths.home;
+}
+function syncAddress(replace=false){
+  const path=routePath(state.page);
+  if(replace||path!==location.pathname||location.search||location.hash)
+    history[replace||location.pathname===path?'replaceState':'pushState'](null,'',path);
+  document.title=(path===paths.central?'Merkezi sistem':pages[state.page][0])+' · PIST Yönetir';
+}
+async function openAddress(first=false){
+  const slug=location.pathname.replace(/\/+$/,'')||'/';
+  const legacy=location.hash.slice(1);
+  let key=Object.hasOwn(paths,legacy)?legacy:Object.keys(paths).find(k=>paths[k]===slug);
+  const central=key==='central'||(key==='dues'&&new URLSearchParams(location.search).get('odemetur')==='central');
+  if(central)key='dues';
+  if(key==='breakdown')key='studio';
+  if(!Object.hasOwn(pages,key))key='home';
+  if(!first&&state.page==='dues'&&!canLeaveInvoice()){syncAddress(true);return;}
+  if(key==='dues')Object.assign(duesView,{type:central?'central':'dues',search:'',status:'all'});
+  await go(key,true);
+}
+window.addEventListener('popstate',()=>openAddress());
 let navigation=0;
 const ready=new Set();
-async function go(k){
+async function go(k,replace=false){
   const turn=++navigation;
   const feature=k==='bank'?'bank':admin?(['governance','audit','expenses','owners','studio','annual','paperwork','decisions','rules','advisory','arrears'].includes(k)?'workspace':null):(['owners','decisions'].includes(k)?k:null);
   if(feature&&!ready.has(feature)){
@@ -904,14 +931,14 @@ async function go(k){
       if(turn!==navigation)return false;
     }catch{
       if(turn===navigation){
-        if(!app.querySelector('.p-shell'))go('home');
+        if(!app.querySelector('.p-shell'))go('home',true);
         toast('Bölüm yüklenemedi. Tekrar deneyin.');
       }
       return false;
     }finally{app.removeAttribute('aria-busy')}
   }
   if(!Object.hasOwn(pages,k)){toast('Bu hesaba açık bir işlem değil.');return;}
-  state.modal=null;state.page=k;history.replaceState(null,'','#'+k);render();window.scrollTo(0,0);
+  state.modal=null;state.page=k;syncAddress(replace);render();window.scrollTo(0,0);
 }
 function openModal(type,extra){state.modal={type,...extra};render()}
 async function action(a,body={}){
@@ -924,6 +951,7 @@ async function action(a,body={}){
     else body={...body,previousName:row.name,previousPhone:row.phone};
   }
   const r=await api(a,body);
+  if(a==='logout'){location.replace(paths.home);return;}
   if(a==='decision'||a==='remind'){
     feedTab='sent';await refreshFeed(true);toast(a==='decision'?r.count+' kişinin bildirim kutusuna eklendi.':'Hatırlatma sıraya alındı.');return;
   }
@@ -942,11 +970,11 @@ async function action(a,body={}){
     return;
   }
   if(r.code){
-    const url=location.origin+'/#davet='+r.code;
+    const url=location.origin+paths.activation+'#kod='+encodeURIComponent(r.code);
     const recipient=data.members.find(m=>m.id===body.id)||body;
     const contact=h([recipient.unit,recipient.name,recipient.phone].filter(Boolean).join(' · '));
     const dialog=document.createElement('dialog');
-    dialog.innerHTML=`<h2>Davet hazır</h2><p><strong>${contact}</strong></p><p>72 saat içinde yalnızca davet edilen kişi kullanabilir. Bağlantıyı şimdi kopyalayıp kişiye özel olarak iletin.</p><textarea readonly>${h(url)}</textarea><button class="p-btn primary">Bağlantıyı kopyala</button><button class="p-btn">Kapat</button>`;
+    dialog.innerHTML=`<h2>Şifre belirleme bağlantısı</h2><p><strong>${contact}</strong></p><p>Bağlantı 72 saat boyunca tek kullanımlıktır. Yalnızca hesap sahibiyle paylaşın.</p><textarea readonly>${h(url)}</textarea><button class="p-btn primary">Bağlantıyı kopyala</button><button class="p-btn">Kapat</button>`;
     document.body.append(dialog);
     dialog.querySelector('button').onclick=async e=>{try{await navigator.clipboard.writeText(url);e.target.textContent='Kopyalandı'}catch{dialog.querySelector('textarea').select()}};
     dialog.querySelector('button:last-child').onclick=()=>dialog.close();
@@ -1002,6 +1030,7 @@ document.addEventListener('click',async e=>{
         if(state.page!=='dues')return;
       }catch{refresh.disabled=false;toast('Ödemeler yenilenemedi. Tekrar deneyin.');return;}
     }else Object.assign(duesView,{type:tab.dataset.billTab,status:'all',search:''});
+    if(tab)syncAddress();
     render();
     document.querySelector('[data-bill-tab][aria-pressed=true]')?.focus({preventScroll:true});
     return;
@@ -1024,6 +1053,7 @@ document.addEventListener('click',async e=>{
   if(!b)return;
   const {go:to,action:a,id,op:cmd}=b.dataset;
   if(to){
+    if(state.page==='dues'&&!canLeaveInvoice())return;
     if(b.closest('.dir-items'))lastGroup=groupFor(to)?.id||lastGroup;
     if(to==='alerts'){
       feedTab=admin&&b.hasAttribute('data-compose-decision')?'compose':'mine';
@@ -1031,7 +1061,7 @@ document.addEventListener('click',async e=>{
       if(await go(to)!==false&&feedTab==='mine')refreshFeed(true);
       return;
     }
-    if(state.page==='dues'&&!canLeaveInvoice())return;
+    if(to==='dues'&&!b.hasAttribute('data-month'))duesView.type='dues';
     if(to==='dues'&&b.hasAttribute('data-month')){
       duesView.type=b.dataset.chargeType||'dues';
       Object.assign(duesView,{month:b.dataset.month,status:b.dataset.status||'all',search:admin?b.dataset.unitSearch||'':''});
@@ -1048,7 +1078,7 @@ document.addEventListener('click',async e=>{
     }
     const fast=b.dataset.fast;
     if(admin&&['govExpense','govScan'].includes(fast))governanceAction(fast);
-    if(['request','notice','invite','charge'].includes(fast)){
+    if(['request','notice','addResident','charge'].includes(fast)){
       document.querySelector('.editor-toggle')?.setAttribute('aria-expanded','true');
       document.querySelector('.p-form input,.p-form textarea')?.focus();
     }
@@ -1056,8 +1086,8 @@ document.addEventListener('click',async e=>{
   }
   if(cmd){
     if(cmd==='reload'){await queue;location.reload();return;}
-    const prompts={remind:'Uygun kişilere telefon hatırlatması gönderilsin mi?',disable:'Sakin erişimi ve tüm oturumları kapatılsın mı?',renew:'Eski şifreyi ve açık oturumları iptal edip yeni davet oluşturulsun mu?',paid:cmd==='paid'?duesConfirm(id):''};
-    if(cmd==='firstInvite'&&data.members.find(m=>m.id===id)?.deadline&&!confirm('Önceki bağlantı iptal edilsin ve yeni davet hazırlansın mı?'))return;
+    const prompts={remind:'Uygun kişilere telefon hatırlatması gönderilsin mi?',disable:'Sakin erişimi ve tüm oturumları kapatılsın mı?',renew:'Eski şifreyi ve açık oturumları iptal edip şifre belirleme bağlantısı oluşturulsun mu?',paid:cmd==='paid'?duesConfirm(id):''};
+    if(cmd==='firstInvite'&&data.members.find(m=>m.id===id)?.deadline&&!confirm('Önceki bağlantı iptal edilip yeni bir şifre belirleme bağlantısı oluşturulsun mu?'))return;
     if(prompts[cmd]&&!confirm(prompts[cmd]))return;
     try{b.disabled=true;await action(cmd,{id});b.disabled=false}catch(err){toast(err.message);b.disabled=false;}
     return;
@@ -1070,8 +1100,7 @@ document.addEventListener('click',async e=>{
   for(const [k,c] of Object.entries(handlers))if(a.startsWith(k)&&/[A-Z]/.test(a[k.length]))return c.action(a,id);
 });
 const targetVote=new URLSearchParams(location.search).get('oy');
-if(initialAlert||targetVote)history.replaceState(null,'',location.pathname+location.hash);
-await go(location.hash.slice(1) in pages&&Object.hasOwn(pages,location.hash.slice(1))?location.hash.slice(1):'home');
+await openAddress(true);
 connectDevice();
 paymentReturn();
 if(admin&&sessionStorage.getItem('bank-result')){toast(sessionStorage.getItem('bank-result'));sessionStorage.removeItem('bank-result')}

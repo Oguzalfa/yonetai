@@ -26,7 +26,7 @@
         },
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-4uaAm9GZ5CCJ2I+A3GcLsdkZHKFUiHGp7ywN+gsyNck='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
+          "value": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-1beu1Cn8lDRjrWdCCDfHlTpd9xOTAtKazUdWbyinGiA='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
         }
       ]
     },
@@ -92,6 +92,15 @@
           "value": "no-cache"
         }
       ]
+    },
+    {
+      "source": "/(sakinler|aidatlar|merkezi-sistem|bildirimler|banka-hareketleri|masraflar|talepler|duyurular|yillik-is-plani|yonetim-merkezi|aidatim-nereye-gidiyor|oylamalar|apartman-kurallari|kat-malikleri|karar-defteri|evrak-asistani|aidat-ve-gecikme|denetim|danismanlik|hesabim|ilk-giris)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "private, no-store"
+        }
+      ]
     }
   ],
   "crons": [
@@ -120,6 +129,20 @@
     },
     {
       "source": "/index.html",
+      "destination": "/panel.html"
+    },
+    {
+      "source": "/(sakinler|aidatlar|merkezi-sistem|bildirimler|banka-hareketleri|masraflar|talepler|duyurular|yillik-is-plani|yonetim-merkezi|aidatim-nereye-gidiyor|oylamalar|apartman-kurallari|kat-malikleri|karar-defteri|evrak-asistani|aidat-ve-gecikme|denetim|danismanlik|hesabim|ilk-giris)",
+      "missing": [
+        {
+          "type": "cookie",
+          "key": "__Host-yonetir"
+        }
+      ],
+      "destination": "/welcome.html"
+    },
+    {
+      "source": "/(sakinler|aidatlar|merkezi-sistem|bildirimler|banka-hareketleri|masraflar|talepler|duyurular|yillik-is-plani|yonetim-merkezi|aidatim-nereye-gidiyor|oylamalar|apartman-kurallari|kat-malikleri|karar-defteri|evrak-asistani|aidat-ve-gecikme|denetim|danismanlik|hesabim|ilk-giris)",
       "destination": "/panel.html"
     }
   ]

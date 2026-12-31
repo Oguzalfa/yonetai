@@ -11,6 +11,6 @@ export default async function callback(req,res){
  }catch{await db?.query('rollback').catch(()=>{})}
  finally{db?.release()}
  if(state==='unknown')return res.status(400).end();
- res.setHeader('Location','https://yonetai.vercel.app/?kart=kontrol#dues');
+ res.setHeader('Location','/aidatlar?kart=kontrol');
  return res.status(303).end();
 }

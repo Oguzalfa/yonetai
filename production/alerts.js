@@ -221,10 +221,9 @@ document.addEventListener('click',async e=>{
     return;
   }
   if(el.dataset.target){
-    const dest=new URL('/',location.origin);
+    const dest=new URL(el.hasAttribute('data-central')?paths.central:routePath(el.dataset.target),location.origin);
     if(el.dataset.target==='decisions'&&el.dataset.proposal)dest.searchParams.set('oy',el.dataset.proposal);
-    if(el.hasAttribute('data-central'))dest.searchParams.set('odemetur','central');
-    dest.searchParams.set('open',String(Date.now()));dest.hash=el.dataset.target;location.assign(dest);return;
+    dest.searchParams.set('open',String(Date.now()));location.assign(dest);return;
   }
   if(el.hasAttribute('data-push')){
     el.disabled=true;
