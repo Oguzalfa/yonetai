@@ -518,6 +518,7 @@ function home(){
   const tasks=[];
   const task=(key,sign,title,detail,count='',extra='')=>tasks.push(`<button type="button" class="board-row" data-go="${key}" ${extra}><i>${icon(sign,20)}</i><span><b>${h(title)}</b><small>${h(detail)}</small></span>${count?`<em>${h(count)}</em>`:''}${icon('chevron',16)}</button>`);
 
+  if(!admin&&user.initial)task('account','settings','Şifremi değiştir','Başlangıç şifrenizi yalnızca sizin bildiğiniz bir şifreyle değiştirin.');
   if(finance&&overdue.length)task('dues','clock',admin?'Geciken aidatlar':'Geciken aidatım',amountLabel(sum(overdue))+' · Tüm dönemler',overdue.length,'data-month="" data-status="late"');
   if(finance&&!admin&&pending.length)task('dues','calendar','Sonraki aidat',day(pending[0].due)+' · '+amountLabel(pending[0].cents),'','data-month="'+h(pending[0].period)+'"');
   if(open.length)task('tickets','message','Açık talepler',open[0].body.slice(0,84),open.length);
@@ -596,6 +597,7 @@ const rosterKey=value=>String(value??'').toLocaleLowerCase('tr').normalize('NFD'
   .replace(/[\u0300-\u036f]/g,'').replaceAll('ı','i').replace(/[^a-z0-9]/g,'').replace(/^([ab])0+(?=\d)/,'$1');
 const phoneInput=n=>n.startsWith('+')?n:'0'+n;
 const displayPhone=n=>n?.startsWith('+')?n:n?'0'+n.replace(/^(\d{3})(\d{3})(\d{2})(\d{2})$/,'$1 $2 $3 $4'):'Telefon bekleniyor';
+const initialField=()=>input('password','Başlangıç şifresi · En az 10 karakter','password','','minlength="10" maxlength="128" autocomplete="new-password"');
 function members(){
   const active=data.members.filter(m=>m.active),missing=active.filter(m=>!m.phone);
   const units=new Set(active.map(m=>m.unit));
@@ -608,14 +610,14 @@ function members(){
     <option value="owner">Kat malikleri</option><option value="tenant">Kiracılar</option></select></label></div>
     <p role="status" data-roster-result hidden></p>`;
   return card('Sakin ekle',form('addResident',input('name','Ad soyad')+tel+kindsSelect()+input('unit','Daire numarası veya kodu','text','','maxlength="32"')+
-    '<small>Kaydettiğinizde sakin listesine eklenir. Otomatik mesaj gönderilmez.</small>','Kaydet'))+
+    initialField()+'<small>Sakin bu telefon ve şifreyle giriş yapabilir. Şifreyi kendisiyle özel olarak paylaşın. Otomatik mesaj gönderilmez.</small>','Kaydet'))+
     card('Daireler ve sakinler',filter+list(data.members,r=>{
       const status=!r.active?'Pasif':!r.phone?'Telefon eksik':r.enrolled?'Etkin':'';
-      const edit=r.active&&!r.enrolled?`<details><summary>${r.phone?'Ad veya telefon düzelt':'Telefon ekle'}</summary>${form('contact',
+      const edit=r.active&&(!r.enrolled||r.initial)?`<details><summary>${r.phone?'Ad veya telefon düzelt':'Telefon ekle'}</summary>${form('contact',
         input('name','Ad soyad','text',r.name,'maxlength="90"')+input('phone','Cep telefonu','tel',r.phone?phoneInput(r.phone):'','autocomplete="off" maxlength="24"')+
-        (r.deadline?'<small>Bilgiler güncellenirse eski giriş bağlantısı iptal edilir.</small>':''),'Kaydet',r.id)}</details>`:'';
+        (r.phone?'<small>Telefon numarası değişirse açık oturumlar kapatılır.</small>':''),'Kaydet',r.id)}</details>`:'';
       const access=!r.phone?'':`<details class="member-access"><summary>Giriş ayarları</summary>
-        ${r.active&&!r.enrolled?op('firstInvite',r.id,'Şifre belirleme bağlantısı oluştur'):op('renew',r.id,r.active?'Şifreyi sıfırla':'Erişimi yeniden aç')}
+        ${form('resetResident',initialField()+'<small>Yeni şifreyi yalnızca bu sakinle paylaşın. Eski şifre ve açık oturumlar iptal edilir.</small>',r.active?'Şifreyi sıfırla':'Erişimi yeniden aç',r.id)}
         ${r.active?op('disable',r.id,'Erişimi kapat'):''}</details>`;
       return `<div class="member-id"><span class="unit-mark">${h(r.unit)}</span><span><strong>${h(r.name)}</strong><small>${labels[r.kind]} · ${h(displayPhone(r.phone))}</small></span>
         ${status?`<em data-stage="${r.active&&r.phone?'active':'missing'}">${status}</em>`:''}</div>
@@ -822,7 +824,7 @@ function tickets(){
 function content(){
   if(admin&&state.page==='bank')return bankPage();
   if(state.page==='alerts')return notificationPage();
-  if(state.page==='account')return card(user.name,`<p>${admin?'Yönetici':labels[user.kind]+' · Daire '+h(user.unit)} · ${h(user.site)}</p>${op('logout','','Oturumu kapat')}`)+card('Şifre değiştir',form('password',input('old','Mevcut şifre','password')+input('password','Yeni şifre · En az 10 karakter','password','','minlength="10" maxlength="128"'),'Değiştir ve diğer oturumları kapat'));
+  if(state.page==='account')return card(user.name,`<p>${admin?'Yönetici':labels[user.kind]+' · Daire '+h(user.unit)} · ${h(user.site)}</p>${op('logout','','Oturumu kapat')}`)+card('Şifre değiştir',form('password',input('old',user.initial?'Mevcut şifre (başlangıç şifresi)':'Mevcut şifre','password','','maxlength="128" autocomplete="current-password"')+input('password','Yeni şifre · En az 10 karakter','password','','minlength="10" maxlength="128" autocomplete="new-password"'),'Değiştir ve diğer oturumları kapat'));
   if(state.page==='home')return home();
   if(state.page==='tickets')return tickets();
   if(state.page==='dues')return dues();
@@ -945,10 +947,9 @@ async function action(a,body={}){
   await queue;if(failed)return;
   if(a==='logout'&&device){body.endpoint=device.endpoint;await device.unsubscribe().catch(()=>{});navigator.clearAppBadge?.().catch(()=>{});}
   if(['cardStart','cardCheck','cardRelease','receipt'].includes(a))return cardAction(a,body);
-  if(a==='firstInvite'||a==='contact'){
+  if(a==='contact'){
     const row=data.members.find(m=>m.id===body.id);
-    if(a==='firstInvite')body={...body,name:row.name,phone:row.phone};
-    else body={...body,previousName:row.name,previousPhone:row.phone};
+    body={...body,previousName:row.name,previousPhone:row.phone};
   }
   const r=await api(a,body);
   if(a==='logout'){location.replace(paths.home);return;}
@@ -969,17 +970,10 @@ async function action(a,body={}){
     }catch{location.reload()}
     return;
   }
-  if(r.code){
-    const url=location.origin+paths.activation+'#kod='+encodeURIComponent(r.code);
-    const recipient=data.members.find(m=>m.id===body.id)||body;
-    const contact=h([recipient.unit,recipient.name,recipient.phone].filter(Boolean).join(' · '));
-    const dialog=document.createElement('dialog');
-    dialog.innerHTML=`<h2>Şifre belirleme bağlantısı</h2><p><strong>${contact}</strong></p><p>Bağlantı 72 saat boyunca tek kullanımlıktır. Yalnızca hesap sahibiyle paylaşın.</p><textarea readonly>${h(url)}</textarea><button class="p-btn primary">Bağlantıyı kopyala</button><button class="p-btn">Kapat</button>`;
-    document.body.append(dialog);
-    dialog.querySelector('button').onclick=async e=>{try{await navigator.clipboard.writeText(url);e.target.textContent='Kopyalandı'}catch{dialog.querySelector('textarea').select()}};
-    dialog.querySelector('button:last-child').onclick=()=>dialog.close();
-    dialog.onclose=()=>location.reload();dialog.showModal();
-  }else location.reload();
+  if(a==='password'){
+    user.initial=false;render();toast('Şifreniz değiştirildi. Diğer oturumlar kapatıldı.');return;
+  }
+  location.reload();
 }
 const handlers={arr:arrearsController,br:buildingRulesController,voting:decisionVotingController,annual:annualController,doc:documentController,svc:advisoryController};
 document.addEventListener('submit',async e=>{
@@ -992,6 +986,10 @@ document.addEventListener('submit',async e=>{
     const logout=f.dataset.api==='password'&&document.querySelector('[data-op=logout]');
     if(logout){logout.disabled=true;btn.textContent='Şifre değiştiriliyor…';}
     try{
+      if(f.dataset.api==='resetResident'){
+        const person=data.members.find(m=>m.id===f.dataset.id);
+        if(!person||!confirm(person.unit+' · '+person.name+' için yeni başlangıç şifresi kaydedilsin mi? Eski şifre ve açık oturumlar iptal edilecek.')){btn.disabled=false;return;}
+      }
       if(f.dataset.api==='decision'&&!confirm('Karar metnini seçilen alıcılarla paylaşmak istediğinizi onaylıyor musunuz?')){btn.disabled=false;return;}
       if(f.dataset.api==='central'){
         const {items,summary,deadline,invalid}=invoicePreview(f);
@@ -1086,8 +1084,7 @@ document.addEventListener('click',async e=>{
   }
   if(cmd){
     if(cmd==='reload'){await queue;location.reload();return;}
-    const prompts={remind:'Uygun kişilere telefon hatırlatması gönderilsin mi?',disable:'Sakin erişimi ve tüm oturumları kapatılsın mı?',renew:'Eski şifreyi ve açık oturumları iptal edip şifre belirleme bağlantısı oluşturulsun mu?',paid:cmd==='paid'?duesConfirm(id):''};
-    if(cmd==='firstInvite'&&data.members.find(m=>m.id===id)?.deadline&&!confirm('Önceki bağlantı iptal edilip yeni bir şifre belirleme bağlantısı oluşturulsun mu?'))return;
+    const prompts={remind:'Uygun kişilere telefon hatırlatması gönderilsin mi?',disable:'Sakin erişimi ve tüm oturumları kapatılsın mı?',paid:cmd==='paid'?duesConfirm(id):''};
     if(prompts[cmd]&&!confirm(prompts[cmd]))return;
     try{b.disabled=true;await action(cmd,{id});b.disabled=false}catch(err){toast(err.message);b.disabled=false;}
     return;

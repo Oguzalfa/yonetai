@@ -1,9 +1,14 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {createHash,randomUUID} from 'node:crypto';
+import {scryptSync,randomUUID} from 'node:crypto';
 import {PGlite} from '@electric-sql/pglite';
 import {handler} from '../lib/portal.mjs';
+
+function fixtureSecret(password){
+  const salt=randomUUID();
+  return salt+':'+scryptSync(password,salt,64,{N:32768,r:8,p:3,maxmem:64*1024*1024}).toString('hex');
+}
 
 test('dues waivers, separate central bills and unit-scoped payment data',async t=>{
   const pg=new PGlite();
@@ -39,11 +44,11 @@ test('dues waivers, separate central bills and unit-scoped payment data',async t
   };
   let index=0;
   async function account(kind,unit){
-    const phone='500001000'+index++,code=randomUUID(),password=randomUUID();
-    await pg.query(`insert into people(building,role,name,kind,unit,phone,invite,deadline)
-      values ('arslan',$1,$2,$3,$4,$5,$6,now()+interval '1 hour')`,
-      [unit?'resident':'admin','Test '+index,kind,unit,phone,createHash('sha256').update(code).digest('hex')]);
-    return (await call('','activate',{code,password,phone})).auth;
+    const phone='500001000'+index++,password=randomUUID();
+    await pg.query(`insert into people(building,role,name,kind,unit,phone,secret)
+      values ('arslan',$1,$2,$3,$4,$5,$6)`,
+      [unit?'resident':'admin','Test '+index,kind,unit,phone,fixtureSecret(password)]);
+    return (await call('','login',{password,phone})).auth;
   }
   await pg.exec('set role yonetir_app');
   const admin=await account('family',null),owner=await account('owner','A-05');

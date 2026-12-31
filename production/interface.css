@@ -424,7 +424,7 @@
 .page-members .p-card .p-item{padding-block:17px}
 .page-members .p-item summary{font-size:13px;color:var(--muted)}
 .page-members .p-item details:not([open]){display:inline-block;vertical-align:middle;margin-right:11px}
-.p-shell .page-members .p-btn[data-op=firstInvite]{background:var(--brand);color:white;border:0}
+.p-shell .page-members [data-api=resetResident] .p-btn.primary{background:var(--brand);color:white;border:0}
 .p-shell .page-members .p-btn[data-op=disable]{color:var(--coral);background:none;border:none}
 .page-members .p-item .p-btn{font-size:13px;padding-inline:10px}
 .p-shell :is(.member-id em,.du-amount span,.ticket-status){font-size:12px;font-style:normal;font-weight:750;line-height:1.45;border-radius:9px;padding:4px 9px;background:var(--apricot);color:var(--amber);width:fit-content}

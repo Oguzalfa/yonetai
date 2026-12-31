@@ -1,6 +1,6 @@
 CREATE TABLE buildings(id text primary key,name text not null,active boolean not null);
 INSERT INTO buildings VALUES ('arslan','Arslan Apartmanı',true);
-CREATE TABLE people(id uuid primary key default gen_random_uuid(),building text not null references buildings,role text not null check(role in ('admin','resident')),name text not null,phone text unique,unit text,secret text,invite text unique,deadline timestamptz,active boolean default true,created timestamptz default now(),check(role='admin' or unit is not null));
+CREATE TABLE people(id uuid primary key default gen_random_uuid(),building text not null references buildings,role text not null check(role in ('admin','resident')),name text not null,phone text unique,unit text,secret text,initial_password boolean NOT NULL DEFAULT false,invite text unique,deadline timestamptz,active boolean default true,created timestamptz default now(),check(role='admin' or unit is not null));
 CREATE UNIQUE INDEX first_manager ON people(building) WHERE role='admin';
 CREATE TABLE sessions(token text primary key,person uuid references people on delete cascade,expires timestamptz not null);
 CREATE TABLE attempts(k text primary key,n int not null,until_at timestamptz not null);

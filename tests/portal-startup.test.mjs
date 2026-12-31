@@ -1,13 +1,17 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {createHash,randomUUID} from 'node:crypto';
+import {createHash,randomUUID,scryptSync} from 'node:crypto';
 import {PGlite} from '@electric-sql/pglite';
 import {handler} from '../lib/portal.mjs';
 import {entryStyles} from '../scripts/entry-assets.mjs';
 
-const hash=value=>createHash('sha256').update(value).digest('hex');
-test('startup keeps the login, mobile layout, wait/retry and invitation styles without dashboard styles',async()=>{
+function fixtureSecret(password){
+  const salt=randomUUID();
+  return salt+':'+scryptSync(password,salt,64,{N:32768,r:8,p:3,maxmem:64*1024*1024}).toString('hex');
+}
+
+test('startup keeps the login, mobile layout and wait/retry styles without dashboard styles',async()=>{
  const css=entryStyles(await readFile('production/portal.css','utf8'));
  for(const term of ['.p-entry section','.p-form input','.p-wait','waitForRetry','safe-area-inset-top','max-width:650px'])assert.ok(css.includes(term));
  assert.ok(!css.includes('.home-menu'));
@@ -26,7 +30,7 @@ test('guest startup does not open a database connection',async()=>{
  assert.equal(connects,0);
 });
 
-test('activation, login, role-specific loads and logout with the real schema and app grants',async t=>{
+test('phone login, role-specific loads and logout with the real schema and app grants',async t=>{
  const pg=new PGlite();
  t.after(()=>pg.close());
  await pg.exec('create role yonetir_app');
@@ -46,13 +50,11 @@ test('activation, login, role-specific loads and logout with the real schema and
    return res;
  }
  for(const [i,kind] of ['admin','owner','tenant','family'].entries()){
-   const phone='500000000'+i,code=randomUUID(),password=randomUUID(),isAdmin=kind==='admin';
-   await pg.query(`insert into people(building,role,kind,unit,name,phone,invite,deadline)
-     values('arslan',$1,$2,$3,'Test',$4,$5,now()+interval '1 day')`,
-     [isAdmin?'admin':'resident',isAdmin?'family':kind,isAdmin?null:'1',phone,hash(code)]);
+   const phone='500000000'+i,password=randomUUID(),isAdmin=kind==='admin';
+   await pg.query(`insert into people(building,role,kind,unit,name,phone,secret)
+     values('arslan',$1,$2,$3,'Test',$4,$5)`,
+     [isAdmin?'admin':'resident',isAdmin?'family':kind,isAdmin?null:'1',phone,fixtureSecret(password)]);
    await pg.exec('set role yonetir_app');
-   const activate=await submit('activate',{phone,code,password});
-   assert.equal(activate.code,200);
    const login=await submit('login',{phone,password});
    assert.equal(login.code,200);
    assert.equal(calls,6);
@@ -62,6 +64,9 @@ test('activation, login, role-specific loads and logout with the real schema and
    assert.equal(calls,2);
    assert.match(view.headers['Server-Timing'],/^pool;dur=[0-9.]+, app;dur=[0-9.]+$/);
    assert.equal(view.data.user.kind,isAdmin?'family':kind);
+   assert.equal(view.data.user.role,isAdmin?'admin':'resident');
+   assert.equal(view.data.user.initial,false);
+   assert.equal(view.data.user.secret,undefined);
    assert.equal(view.data.charges.length,isAdmin?2:kind==='family'?0:1);
    assert.equal(view.data.members!==undefined,isAdmin);
    assert.equal(view.data.feed.sent!==undefined,isAdmin);
@@ -70,7 +75,7 @@ test('activation, login, role-specific loads and logout with the real schema and
    assert.equal((await submit('load',{},cookie)).code,401);
    await pg.exec('reset role');
  }
- assert.equal((await pg.query("select * from activity where action in ('activate','login')")).rows.length,8);
+ assert.equal((await pg.query("select * from activity where action='login'")).rows.length,4);
  assert.equal((await pg.query("select * from sessions where token='expired'")).rows.length,0);
  assert.equal((await pg.query('select * from attempts')).rows.length,1);
 });
@@ -81,7 +86,7 @@ test('Turkish URLs are routable for both sessions and signed-out visitors withou
   const config=JSON.parse(await readFile('vercel.json','utf8'));
   const portal=await readFile('production/portal.js','utf8');
   const names=[...portal.match(/^const pages=(.*);$/m)[1].matchAll(/(\w+):\[/g)].map(m=>m[1]);
-  for(const key of [...names,'activation','central','breakdown'])assert.ok(paths[key],key);
+  for(const key of [...names,'central','breakdown'])assert.ok(paths[key],key);
   assert.equal(paths.members,'/sakinler');
   assert.equal(new Set(Object.values(paths)).size,Object.keys(paths).length);
   const matches=(rule,path)=>new RegExp('^'+rule.source+'$').test(path);
