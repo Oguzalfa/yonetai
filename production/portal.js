@@ -414,8 +414,11 @@ function byBlock(charges,today,month){
 }
 
 // A statement can exist even when this resident is exempt or has no invoice.
-const billRows=(type=duesView.type)=>type==='central'?(data.central||[]):data.charges;
-const billMonths=()=>[...new Set([period,...[...data.charges,...(data.central||[]),...(data.billingStatus||[])].map(r=>r.period)])].sort().reverse();
+// Keep pre-created January rows for duplicate detection in the charge editor.
+const isOpeningBalance=r=>r.period==='2026-12-devir';
+const visibleDues=()=>todayISO()<'2027-01-01'?data.charges.filter(r=>r.period!=='2027-01'):data.charges;
+const billRows=(type=duesView.type)=>type==='central'?(data.central||[]):visibleDues();
+const billMonths=()=>[...new Set([period,...[...visibleDues(),...(data.central||[]),...(data.billingStatus||[]).filter(r=>r.charge_type!=='dues'||r.period!=='2027-01'||todayISO()>='2027-01-01')].map(r=>r.period)])].sort().reverse();
 const exemptionsAt=month=>(data.exemptions||[]).filter(e=>e.from_period<=month&&(!e.to_period||month<=e.to_period));
 const exempt=(unit,month)=>exemptionsAt(month).some(e=>e.unit===unit);
 const byCode=(a,b)=>a.unit.localeCompare(b.unit,'tr',{numeric:true});
@@ -490,19 +493,20 @@ function invoicePreview(editor){
   return {items,summary,deadline,invalid};
 }
 
-let focusMonth=period==='2026-12'&&(data.billingStatus||[]).some(s=>s.period==='2027-01'&&s.charge_type==='dues')?'2027-01':
-  data.charges.map(c=>c.period).filter(p=>p>=period).sort()[0]||period;
+let focusMonth=period;
 function home(){
   const today=todayISO();
   const periods=billMonths().filter(p=>p!=='2026-12-devir');
   if(!periods.includes(focusMonth))focusMonth=period;
-  const monthly=data.charges.filter(c=>c.period===focusMonth);
+  const monthly=visibleDues().filter(c=>c.period===focusMonth);
   const sum=rows=>rows.reduce((s,c)=>s+Number(c.cents),0);
   const paid=sum(monthly.filter(c=>c.paid)),expected=sum(monthly),remaining=expected-paid;
-  const unpaid=data.charges.filter(c=>!c.paid);
+  const unpaid=visibleDues().filter(c=>!c.paid);
+  const carried=unpaid.filter(isOpeningBalance);
+  const ordinary=unpaid.filter(c=>!isOpeningBalance(c));
   const balance=sum(unpaid);
-  const overdue=unpaid.filter(c=>c.due<today);
-  const pending=unpaid.filter(c=>c.due>=today).sort((a,b)=>a.due.localeCompare(b.due));
+  const overdue=ordinary.filter(c=>c.due<today);
+  const pending=ordinary.filter(c=>c.due>=today).sort((a,b)=>a.due.localeCompare(b.due));
   const open=data.requests.filter(r=>r.status!=='Tamamlandı');
   const residents=data.members?.filter(m=>m.active)||[];
   const missing=residents.filter(m=>!m.phone);
@@ -520,7 +524,8 @@ function home(){
   const task=(key,sign,title,detail,count='',extra='')=>tasks.push(`<button type="button" class="board-row" data-go="${key}" ${extra}><i>${icon(sign,20)}</i><span><b>${h(title)}</b><small>${h(detail)}</small></span>${count?`<em>${h(count)}</em>`:''}${icon('chevron',16)}</button>`);
 
   if(!admin&&user.initial)task('account','settings','Şifremi değiştir','Başlangıç şifrenizi yalnızca sizin bildiğiniz bir şifreyle değiştirin.');
-  if(finance&&overdue.length)task('dues','clock',admin?'Geciken aidatlar':'Geciken aidatım',amountLabel(sum(overdue))+' · Tüm dönemler',overdue.length,'data-month="" data-status="late"');
+  if(finance&&carried.length)task('dues','wallet','Geçmiş dönemden devreden borç',amountLabel(sum(carried)),admin?carried.length:'','data-month="2026-12-devir" data-status="open"');
+  if(finance&&overdue.length)task('dues','clock',admin?'Geciken aidatlar':'Geciken aidatım',amountLabel(sum(overdue))+' · Devir hariç',overdue.length,'data-month="" data-status="late"');
   if(finance&&!admin&&pending.length)task('dues','calendar','Sonraki aidat',day(pending[0].due)+' · '+amountLabel(pending[0].cents),'','data-month="'+h(pending[0].period)+'"');
   if(open.length)task('tickets','message','Açık talepler',open[0].body.slice(0,84),open.length);
   if(admin){
@@ -539,7 +544,7 @@ function home(){
   if(empty)tasks.push(`<div class="board-empty" data-tasks-empty ${unread()?'hidden':''}>Bekleyen bir işiniz yok.</div>`);
   const {hello,light}=localLight();
   const progress=monthly.length?`${countPaid} / ${monthly.length} daire ödedi`:'Bu ay için aidat tanımlanmadı';
-  const sub=admin?progress:!balance?'Ödenmemiş aidat yok':overdue.length?'Geciken tutar '+amountLabel(sum(overdue)):'Son ödeme '+day(pending[0].due);
+  const sub=admin?progress:!balance?'Ödenmemiş aidat yok':carried.length?'Devreden borç '+amountLabel(sum(carried)):overdue.length?'Geciken tutar '+amountLabel(sum(overdue)):'Son ödeme '+day(pending[0].due);
   const context=admin?'Tahsil edilen aidat':'Aidat borcum · Tüm dönemler';
   const amount=amountLabel(admin?paid:balance);
   const hero=finance?`<button type="button" class="board-hero" ${goMonth}>
@@ -648,7 +653,7 @@ document.addEventListener('change',filterRoster);
 const billParams=new URLSearchParams(location.search);
 const duesView={type:billParams.get('odemetur')==='central'?'central':'dues',
   month:billParams.has('open')?'':data.billingStatus?.length?focusMonth:admin&&data.charges.some(r=>r.period===period)?period:'',status:'all',search:''};
-const duesMonth=key=>key==='2026-12-devir'?'Geçmiş dönem borcu':key?new Date(key+'-15T12:00:00Z').toLocaleDateString('tr-TR',{month:'long',year:'numeric',timeZone:'Europe/Istanbul'}):'Tüm dönemler';
+const duesMonth=key=>key==='2026-12-devir'?'Geçmiş dönemden devreden borç':key?new Date(key+'-15T12:00:00Z').toLocaleDateString('tr-TR',{month:'long',year:'numeric',timeZone:'Europe/Istanbul'}):'Tüm dönemler';
 function replaceBills(fresh){
   for(const key of ['charges','central','billingStatus','exemptions'])data[key]=fresh[key]||[];
 }
@@ -677,13 +682,13 @@ function duesOverview(){
 
   const sum=xs=>xs.reduce((s,r)=>s+Number(r.cents),0);
   const total=sum(rows),paid=sum(rows.filter(r=>r.paid)),balance=total-paid;
-  const today=todayISO(),late=sum(rows.filter(r=>!r.paid&&r.due<today));
+  const today=todayISO(),late=sum(rows.filter(r=>!r.paid&&!isOpeningBalance(r)&&r.due<today));
   const pct=total?Math.min(balance?99:100,Math.round(100*paid/total)):0;
   const caption=admin?(total?'%'+pct+' tahsil edildi':'Kayıt yok'):'Daire '+h(user.unit);
   return `<div class="du-top"><span>${admin?(scope?scope+' · Tahsil edilen':'Tahsil edilen'):'Ödenecek tutar'}</span>
     <strong>${money(admin?paid:balance)}</strong><span>${caption}</span></div>
     ${admin&&total?`<progress value="${paid}" max="${total}" aria-label="Tahsilat oranı"></progress>`:''}
-    <div class="du-totals"><span>${admin?(duesView.type==='central'?'Fatura toplamı':'Toplam aidat'):'Ödenen'}<b>${money(admin?total:paid)}</b></span>
+    <div class="du-totals"><span>${admin?(duesView.type==='central'?'Fatura toplamı':duesView.month==='2026-12-devir'?'Devreden borç':'Toplam aidat'):'Ödenen'}<b>${money(admin?total:paid)}</b></span>
     <span${!admin&&late?' class="du-late"':''}>${admin?'Kalan':'Geciken'}<b>${money(admin?balance:late)}</b></span></div>`;
 }
 
@@ -726,8 +731,8 @@ function dues(){
     return a.paid?b.period.localeCompare(a.period):a.due.localeCompare(b.due);
   });
   const records=ordered.map(r=>{
-    const state=r.paid?'paid':r.due<today?'late':'waiting';
-    const status=r.paid?'Borçsuz':state==='late'?'Borçlu · Gecikti':'Borçlu';
+    const state=r.paid?'paid':isOpeningBalance(r)?'carry':r.due<today?'late':'waiting';
+    const status=r.paid?'Borçsuz':state==='carry'?'Borçlu · Devir':state==='late'?'Borçlu · Gecikti':'Borçlu';
     const residents=names.get(r.unit)||[];
     const query=[r.unit,...residents].map(name=>rosterKey(name)).join(' ');
     const visible=duesMatches(r.period,state,query);
