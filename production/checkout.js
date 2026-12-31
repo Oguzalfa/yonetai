@@ -37,7 +37,7 @@ function showReceipt(r,type){
  const date=new Date(r.issued).toLocaleString('tr-TR',{timeZone:'Europe/Istanbul'});
  dialog.innerHTML=`<small>PIST | Yönetir</small><h2>${central?'Merkezi sistem':'Aidat'} tahsilat makbuzu</h2>
  <p>${h(r.building)} · Daire ${h(r.unit)}</p><h2>${money(r.cents)}</h2>
- <dl>${[['Makbuz no','YT-'+String(r.number).padStart(8,'0')],[central?'Fatura dönemi':'Aidat dönemi',r.period],['Kayıt zamanı',date],['Ödeme yöntemi','Kart · iyzico'],['Ödeme no',r.payment]].map(([k,v])=>`<dt>${k}</dt><dd>${h(v)}</dd>`).join('')}</dl>
+ <dl>${[['Makbuz no','YT-'+String(r.number).padStart(8,'0')],[central?'Fatura dönemi':'Aidat dönemi',r.period==='2026-12-devir'?'Geçmiş dönem borcu':r.period],['Kayıt zamanı',date],['Ödeme yöntemi','Kart · iyzico'],['Ödeme no',r.payment]].map(([k,v])=>`<dt>${k}</dt><dd>${h(v)}</dd>`).join('')}</dl>
  <p>Ödeme doğrulandı. Bu belge apartman yönetiminin tahsilat kaydıdır.</p>
  <button class="p-btn primary">Yazdır / PDF kaydet</button> <button class="p-btn">Kapat</button>`;
  dialog.querySelector('button').onclick=()=>window.print();

@@ -59,6 +59,7 @@ function login(){
   document.title='Giriş · PIST Yönetir';
   app.innerHTML=`<main class="p-entry"><section><div class="p-photo">${logo}<strong>Arslan Apartmanı</strong></div><form class="p-form">
     <div><small>Yönetici ve sakin girişi</small><h1>Hoş geldiniz</h1></div>
+    <a href="/gizlilik.html" target="_blank" rel="noopener" style="font-size:14px;color:#144584;text-decoration:underline">KVKK, gizlilik ve kullanım koşulları</a>
     ${tel}${passwordField('password','Şifre','maxlength="128" autocomplete="current-password"')}
     <div role="alert"></div>${submit('Giriş yap')}
     <small>İlk girişte kayıtlı telefon numaranızı ve yönetimin paylaştığı şifreyi kullanın. Şifrenizi Hesabım bölümünden değiştirebilirsiniz.</small>

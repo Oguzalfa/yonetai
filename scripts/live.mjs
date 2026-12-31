@@ -100,3 +100,5 @@ import {startup} from './startup.mjs';
 // Rebuild hashed assets from scratch so repeated builds cannot serve old examples.
 await rm('dist/static',{force:true,recursive:true});
 await startup(html);
+
+await cp('production/gizlilik.html','dist/gizlilik.html');

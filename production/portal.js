@@ -421,6 +421,7 @@ const exempt=(unit,month)=>exemptionsAt(month).some(e=>e.unit===unit);
 const byCode=(a,b)=>a.unit.localeCompare(b.unit,'tr',{numeric:true});
 const billDate=iso=>new Date(iso+'T12:00:00Z').toLocaleDateString('tr-TR',{day:'numeric',month:'long',year:'numeric',timeZone:'Europe/Istanbul'});
 function billWindow(month,rows,type){
+  if(month==='2026-12-devir')return '31 Aralık 2026 itibarıyla devreden bakiye';
   if(!rows.length)return type==='central'?'Kesimden sonra 2 gün':'';
   if(type==='dues'&&month==='2027-01'&&rows.every(r=>r.due==='2027-01-05'))return '1–5 Ocak 2027';
   const dates=new Set(rows.map(r=>r.due));
@@ -493,7 +494,7 @@ let focusMonth=period==='2026-12'&&(data.billingStatus||[]).some(s=>s.period==='
   data.charges.map(c=>c.period).filter(p=>p>=period).sort()[0]||period;
 function home(){
   const today=todayISO();
-  const periods=billMonths();
+  const periods=billMonths().filter(p=>p!=='2026-12-devir');
   if(!periods.includes(focusMonth))focusMonth=period;
   const monthly=data.charges.filter(c=>c.period===focusMonth);
   const sum=rows=>rows.reduce((s,c)=>s+Number(c.cents),0);
@@ -647,7 +648,7 @@ document.addEventListener('change',filterRoster);
 const billParams=new URLSearchParams(location.search);
 const duesView={type:billParams.get('odemetur')==='central'?'central':'dues',
   month:billParams.has('open')?'':data.billingStatus?.length?focusMonth:admin&&data.charges.some(r=>r.period===period)?period:'',status:'all',search:''};
-const duesMonth=key=>key?new Date(key+'-15T12:00:00Z').toLocaleDateString('tr-TR',{month:'long',year:'numeric',timeZone:'Europe/Istanbul'}):'Tüm dönemler';
+const duesMonth=key=>key==='2026-12-devir'?'Geçmiş dönem borcu':key?new Date(key+'-15T12:00:00Z').toLocaleDateString('tr-TR',{month:'long',year:'numeric',timeZone:'Europe/Istanbul'}):'Tüm dönemler';
 function replaceBills(fresh){
   for(const key of ['charges','central','billingStatus','exemptions'])data[key]=fresh[key]||[];
 }
@@ -657,7 +658,7 @@ function canLeaveInvoice(){
 }
 function duesConfirm(id){
   const r=billRows().find(x=>x.id===id);
-  return r?'Daire '+r.unit+' · '+duesMonth(r.period)+'\n'+money(r.cents)+' tutarındaki '+(r.charge_type==='central'?'merkezi sistem ödemesini':'aidatı')+' tahsil ettiğinizi onaylıyor musunuz?':'Bu ödemeyi aldığınızı onaylıyor musunuz?';
+  return r?'Daire '+r.unit+' · '+duesMonth(r.period)+'\n'+money(r.cents)+' tutarındaki '+(r.period==='2026-12-devir'?'geçmiş dönem borcunu':r.charge_type==='central'?'merkezi sistem ödemesini':'aidatı')+' tahsil ettiğinizi onaylıyor musunuz?':'Bu ödemeyi aldığınızı onaylıyor musunuz?';
 }
 const duesSearchMatch=query=>(/^[A-ZÇĞİÖŞÜ]+-\d+$/i.test(duesView.search.trim())
     ?query.split(' ')[0]===rosterKey(duesView.search):query.includes(rosterKey(duesView.search)));
@@ -709,7 +710,7 @@ function dues(){
     names.set(m.unit,residents);
   }
   const units=[...names.keys()].sort((a,b)=>a.localeCompare(b,'tr',{numeric:true}));
-  const months=billMonths();
+  const months=billMonths().filter(p=>duesView.type==='dues'||p!=='2026-12-devir');
   const options=(items,chosen)=>items.map(([key,label])=>`<option value="${h(key)}"${chosen===key?' selected':''}>${h(label)}</option>`).join('');
   const central=duesView.type==='central';
   const create=admin&&central?invoiceEditor(units):admin?card('Aidat tanımla',units.length?form('charge',`<label>Daire<select name="unit"><option value="">Tüm uygun daireler</option>${options(units.map(u=>[u,u]),'')}</select></label>`+
@@ -737,7 +738,7 @@ function dues(){
       ${admin?`<div class="du-detail"><strong>Daire ${h(r.unit)}</strong>${residents.length?`<span>${h(residents.join(', '))}</span>`:''}</div>`:''}
       <div class="du-when">${admin?`<span>${duesMonth(r.period)}</span>`:`<strong>${duesMonth(r.period)}</strong>`}
         ${central&&r.invoice_date?'<small>Kesim · '+h(day(r.invoice_date))+'</small>':''}
-        <small>${r.paid?'Ödendi':'Son ödeme'} · ${h(stamp)}</small></div>
+        <small>${r.paid?'Ödendi':r.period==='2026-12-devir'?'Devir tarihi':'Son ödeme'} · ${h(stamp)}</small></div>
       <div class="du-amount"><strong>${money(r.cents)}</strong><span>${icon(r.paid?'check':state==='late'?'alert':'clock',14)} ${status}</span></div>
       ${r.disputed?'<b class="du-dispute">Kart ödemesini iyzico panelinde inceleyin.</b>':''}
       ${admin&&!r.paid&&!r.card?`<button type="button" class="p-btn du-take" data-op="paid" data-id="${h(r.id)}" aria-label="Tahsilatı kaydet · ${h(label)} · ${money(r.cents)}">Tahsilatı kaydet</button>`:''}
@@ -782,7 +783,7 @@ function filterDues(event){
     ledger.querySelector('[data-billing-info]').innerHTML=billInfo();
     const editor=document.querySelector('form[data-api="central"]');
     if(editor&&![...editor.querySelectorAll('[data-amount-unit]')].some(x=>x.value)){
-      editor.elements.period.value=duesView.month||focusMonth;invoicePreview(editor);
+      editor.elements.period.value=duesView.month==='2026-12-devir'?focusMonth:duesView.month||focusMonth;invoicePreview(editor);
     }
   }
   let count=0;
@@ -824,7 +825,7 @@ function tickets(){
 function content(){
   if(admin&&state.page==='bank')return bankPage();
   if(state.page==='alerts')return notificationPage();
-  if(state.page==='account')return card(user.name,`<p>${admin?'Yönetici':labels[user.kind]+' · Daire '+h(user.unit)} · ${h(user.site)}</p>${op('logout','','Oturumu kapat')}`)+card('Şifre değiştir',form('password',input('old',user.initial?'Mevcut şifre (başlangıç şifresi)':'Mevcut şifre','password','','maxlength="128" autocomplete="current-password"')+input('password','Yeni şifre · En az 10 karakter','password','','minlength="10" maxlength="128" autocomplete="new-password"'),'Değiştir ve diğer oturumları kapat'));
+  if(state.page==='account')return card('Gizlilik ve başvurular',`<a href="/gizlilik.html" target="_blank" rel="noopener" style="font-size:14px;color:#144584;text-decoration:underline">KVKK, gizlilik ve kullanım koşulları</a>`)+card(user.name,`<p>${admin?'Yönetici':labels[user.kind]+' · Daire '+h(user.unit)} · ${h(user.site)}</p>${op('logout','','Oturumu kapat')}`)+card('Şifre değiştir',form('password',input('old',user.initial?'Mevcut şifre (başlangıç şifresi)':'Mevcut şifre','password','','maxlength="128" autocomplete="current-password"')+input('password','Yeni şifre · En az 10 karakter','password','','minlength="10" maxlength="128" autocomplete="new-password"'),'Değiştir ve diğer oturumları kapat'));
   if(state.page==='home')return home();
   if(state.page==='tickets')return tickets();
   if(state.page==='dues')return dues();
