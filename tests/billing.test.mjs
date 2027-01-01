@@ -48,7 +48,7 @@ test('dues waivers, separate central bills and unit-scoped payment data',async t
     await pg.query(`insert into people(building,role,name,kind,unit,phone,secret)
       values ('arslan',$1,$2,$3,$4,$5,$6)`,
       [unit?'resident':'admin','Test '+index,kind,unit,phone,fixtureSecret(password)]);
-    return (await call('','login',{privacy:'2027-01-01.3',password,phone})).auth;
+    return (await call('','login',{privacy:'2027-01-01.4',password,phone})).auth;
   }
   await pg.exec('set role yonetir_app');
   const admin=await account('family',null),owner=await account('owner','A-05');
@@ -69,12 +69,37 @@ test('dues waivers, separate central bills and unit-scoped payment data',async t
     await call(admin,'central',{...central,invoice_date},400);
   for(const items of [[],[{unit:'A-05',cents:-1}],[{unit:'A-05',cents:1.25}],Array(2).fill(central.items[0])])
     await call(admin,'central',{...central,items},400);
+  const totals=async(login,view)=>(await call(login,'unitBalances',{person:view.user.id})).data;
+  const unit=(snapshot,id)=>snapshot.units.find(row=>row.unit===id);
+  const ownView=await load(owner);
+  const tenantView=await load(tenant);
+  const manager=await load(admin);
+  const relative=await load(family);
+  await call(family,'unitBalances',{person:relative.user.id},403);
+  await call(owner,'unitBalances',{person:tenantView.user.id},403);
+  await call('','unitBalances',{person:ownView.user.id},401);
+  const released=await totals(owner,ownView);
+  assert.equal(released.units.length,4);
+  assert.equal(unit(released,'A-05').cents,'0');
+  assert.equal(unit(released,'A-01').cents,'140000');
+  assert.equal(unit(released,'A-04'),undefined);
+  assert.ok(Number.isFinite(Date.parse(released.asOf)));
+  assert.ok(!('units' in ownView));
   const result=await call(admin,'central',{...central,due:'2024-03-28'});
   assert.deepEqual(result.data,{ok:true,count:2,due:'2024-03-01'});
   // A single duplicate, inactive or absent unit must roll back the entire batch.
   for(const unit of ['A-05','A-04','B-99'])
     await call(admin,'central',{...central,items:[{unit:'B-01',cents:500},{unit,cents:2500}]},409);
 
+  const posted=await totals(owner,ownView);
+  assert.equal(unit(posted,'A-05').cents,'31550');
+  assert.equal(unit(posted,'A-01').cents,'169400');
+  for(const row of posted.units)assert.deepEqual(Object.keys(row).sort(),['cents','unit']);
+  assert.deepEqual((await totals(admin,manager)).units,posted.units);
+  const asTenant=await totals(tenant,tenantView);
+  assert.equal(unit(asTenant,'A-01').cents,'169400');
+  assert.equal(unit(asTenant,'A-05').cents,'31550');
+  assert.deepEqual(asTenant.units,posted.units);
   const managerView=await load(admin);
   assert.equal(managerView.central.length,2);
   assert.equal(managerView.charges.filter(c=>c.period==='2027-01').length,2);
@@ -116,4 +141,7 @@ test('dues waivers, separate central bills and unit-scoped payment data',async t
   assert.ok(!banked.exemptions.length);
   const rollover=await call(admin,'central',{period:'2024-12',invoice_date:'2024-12-31',items:[{unit:'A-06',cents:67000}]});
   assert.equal(rollover.data.due,'2025-01-02');
+  assert.equal(unit(await totals(owner,ownView),'A-05').cents,'0');
+  await pg.query("insert into charges(building,unit,period,due,cents) values('arslan','A-01','2026-12-devir','2026-12-31',125011)");
+  assert.equal(unit(await totals(owner,ownView),'A-01').cents,'294411');
 });

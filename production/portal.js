@@ -566,6 +566,99 @@ function billStrip(month){
   }
   return `<div class="billing-strip">${entry('dues','Aidat')}${entry('central','Merkezi sistem')}</div>`;
 }
+// A private, on-demand table. No shared amounts in bootstrap, storage or period filters.
+function unitBalanceLink(){
+  return finance&&(admin||user.unit)?`<button type="button" class="ub-trigger" data-unit-balances aria-haspopup="dialog">
+    <span class="ub-symbol">${icon('building',19)}</span><span><b>Güncel borç durumu</b><small>Tüm daireler · Tüm dönemler</small></span>${icon('chevron',17)}
+  </button>`:'';
+}
+function unitBalanceDialog(){
+  if(!finance||document.querySelector('[data-unit-dialog]'))return;
+  const dlg=document.createElement('dialog');
+  dlg.dataset.unitDialog='';
+  dlg.setAttribute('aria-labelledby','ub-heading');
+  dlg.innerHTML=`<div class="ub-head">
+    <div><h2 id="ub-heading">Güncel borç durumu</h2><p>${h(user.site)}</p></div>
+    <button type="button" aria-label="Kapat" data-unit-close autofocus>${icon('close',20)}</button>
+  </div>
+  <p class="ub-help">Tüm dönemlerin ödenmemiş aidat, devir ve merkezi sistem borçları dahildir.</p>
+  <div class="ub-tools">
+    <label class="ub-query">${icon('search',16)}<input type="search" aria-label="Blok veya daire ara" placeholder="Blok veya daire ara" data-unit-query autocomplete="off"></label>
+    <label class="ub-filter"><input type="checkbox" data-unit-debt> Borçlular</label>
+  </div>
+  <div class="ub-meta"><span role="status" data-unit-count></span><button type="button" data-unit-refresh>${icon('refresh',15)} Yenile</button></div>
+  <div class="ub-scroll" tabindex="0" aria-label="Daire borç tablosu">
+    <table aria-label="Dairelere göre güncel borçlar">
+      <thead><tr><th scope="col">Blok</th><th scope="col">Daire</th><th scope="col">Borç tutarı</th></tr></thead><tbody></tbody>
+    </table>
+    <p class="ub-blank" hidden></p>
+  </div>
+  <div class="ub-foot">${icon('shield',15)}<span>Bu liste yalnızca bina içindir. Üçüncü kişilerle paylaşmayın.</span></div>`;
+  const get=key=>dlg.querySelector(key);
+  const body=get('tbody'),note=get('.ub-blank'),count=get('[data-unit-count]'),search=get('[data-unit-query]'),debt=get('[data-unit-debt]'),refresh=get('[data-unit-refresh]');
+  let rows=null,stamp='';
+  function clear(message){
+    rows=null;stamp='';body.replaceChildren();count.textContent='';note.hidden=false;note.textContent=message;
+  }
+  const key=value=>normalizeTerm(value).replace(/[^a-z0-9]/g,'');
+  function paint(){
+    if(!rows)return;
+    const needle=key(search.value),match=rows.filter(x=>(!debt.checked||x.cents>0)&&(!needle||key(x.unit).includes(needle)||key(x.block+x.door.replace(/^0+/, '')).includes(needle)));
+    body.innerHTML=match.map(x=>`<tr data-unit-row ${x.unit===user.unit?'data-mine':''}>
+      <td>${h(x.block)}</td><td>${h(x.door)}${x.unit===user.unit?'<small>Dairem</small>':''}</td>
+      <td class="${x.cents?'':'ub-zero'}">${h(amountLabel(x.cents))}</td>
+    </tr>`).join('');
+    count.textContent=match.length+' daire · '+stamp;
+    note.hidden=!!match.length;
+    note.textContent=rows.length?'Filtreye uygun daire yok.':'Kayıtlı daire bulunmuyor.';
+    get('.ub-scroll').scrollTop=0;
+  }
+  async function read(){
+    if(refresh.disabled)return;
+    refresh.disabled=true;clear('Güncel tutarlar alınıyor…');
+    dlg.setAttribute('aria-busy','true');
+    try{
+      const snapshot=await api('unitBalances',{person:user.id});
+      if(!dlg.open)return;
+      if(!Array.isArray(snapshot.units)||!Number.isFinite(Date.parse(snapshot.asOf)))throw Error();
+      stamp=new Date(snapshot.asOf).toLocaleString('tr-TR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',timeZone:'Europe/Istanbul'});
+      rows=snapshot.units.map(({unit,cents})=>{
+        if(typeof unit!=='string'||typeof cents!=='string'||!/^\d+$/.test(cents)||!Number.isSafeInteger(Number(cents)))throw Error();
+        const parts=/^(.+?)[ -]+(\d+[a-zçğıöşü]?)$/iu.exec(unit);
+        return {unit,block:parts?parts[1]:'—',door:parts?parts[2]:unit,cents:Number(cents)};
+      }).sort(byCode);
+      paint();
+    }catch(err){
+      if(!dlg.open)return;
+      if(err.status===401||err.status===403){
+        dlg.close();location.replace(paths.home);return;
+      }
+      clear('Liste alınamadı. Yenile düğmesiyle tekrar deneyin.');
+    }finally{
+      dlg.setAttribute('aria-busy','false');refresh.disabled=false;
+    }
+  }
+  const close=()=>dlg.close();
+  const conceal=()=>{if(document.hidden)close()};
+  dlg.addEventListener('close',()=>{
+    clear('');dlg.remove();
+    document.removeEventListener('visibilitychange',conceal);
+    window.removeEventListener('pagehide',close);
+    window.removeEventListener('popstate',close);
+  },{once:true});
+  document.addEventListener('visibilitychange',conceal);
+  window.addEventListener('pagehide',close);
+  window.addEventListener('popstate',close);
+  search.oninput=paint;debt.onchange=paint;refresh.onclick=read;get('[data-unit-close]').onclick=close;
+  dlg.onclick=e=>{
+    if(e.target!==dlg)return;
+    const r=dlg.getBoundingClientRect();
+    if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)close();
+  };
+  document.body.append(dlg);dlg.showModal();read();
+}
+
+
 function billInfo(){
   const month=duesView.month||focusMonth,type=duesView.type;
   const rows=billRows().filter(r=>r.period===month);
@@ -1070,6 +1163,7 @@ function dues(){
         <select aria-label="Ödeme dönemi" data-du-month>${options(['',...months].map(k=>[k,duesMonth(k)]),duesView.month)}</select></div>
       <div class="du-figures" aria-live="polite">${duesOverview()}</div>
       <div data-billing-info>${billInfo()}</div>
+      ${unitBalanceLink()}
     </div>
     <div class="du-list">
       <div class="du-caption"><h2>${central?(admin?'Fatura kayıtları':'Faturalarım'):admin?'Aidat kayıtları':'Aidat kayıtlarım'}</h2><span role="status" data-du-count>${count} kayıt</span></div>
@@ -1386,6 +1480,7 @@ function drawDeviceGuide(){
 if(deviceGuide)deviceGuide.update=drawDeviceGuide;
 
 function render(){
+  document.querySelector('[data-unit-dialog]')?.close();
   const sideScroll=document.querySelector('.p-side')?.scrollTop||0;
   if(state.page==='home'||platform&&state.page==='building')state.governancePeriod=period;
   state.units=currentUnits();
@@ -1642,6 +1737,7 @@ document.addEventListener('submit',async e=>{
   handlers[formId.split('-')[1]]?.submit(formId,v);
 });
 document.addEventListener('click',async e=>{
+  if(e.target.closest('[data-unit-balances]')){unitBalanceDialog();return}
   const tab=e.target.closest('[data-bill-tab]'), refresh=e.target.closest('[data-bill-refresh]');
   if(tab||refresh){
     if(tab&&duesView.type===tab.dataset.billTab)return;
@@ -1880,6 +1976,7 @@ function adminHome(){
   <div class="ya-lower">
    <section class="ya-card ya-table"><div class="ya-cap"><h2>Dairelere göre tahsilat</h2><div class="ya-table-tools"><label>${icon('search',15)}<input type="search" placeholder="Daire ara" aria-label="Daire ara" data-ya-q></label><button type="button" data-ya-filters>${icon('filter',16)} Filtrele</button></div></div>
     <p class="ya-hint">Toplam borca yalnızca ödenmemiş aidat, devir ve merkezi sistem tutarları dahildir.</p>
+    ${unitBalanceLink()}
     <div class="ya-active" hidden></div><div class="ya-rows">${yaRows(m,opts)}</div>
    </section>
    <section class="ya-card ya-payments"><div class="ya-cap"><h2>Son tahsilatlar</h2><button data-ya-all>Tümü ${icon('chevron',15)}</button></div>${latest.map(receipt).join('')||'<div class="ya-empty">Bu dönemde ödeme yok.</div>'}</section>
@@ -2108,7 +2205,7 @@ function residentHome(){
         return row(action,'receipt',isOpeningBalance(r)?'Devreden borç':duesMonth(r.period)+(type==='central'?' · Merkezi sistem':' · Aidat'),dateLabel(r.paid,true)+(receipt?' · Makbuzu aç':' · Ödendi'),amountLabel(r.cents),'yr-paid');
       }).join('')||'<p class="yr-blank">Henüz bir ödeme kaydı yok.</p>'}
     </section>`;
-    return [top,dueList+carry+history];
+    return [top,dueList+carry+unitBalanceLink()+history];
   }
   const [hero,accounts]=financePanel();
   return `<div class="yr-home">

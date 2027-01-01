@@ -81,7 +81,7 @@ const mark=name=>window.performance?.mark?.('yonetir:'+name);
 const h=x=>String(x??'').replace(/[&<>"']/g,k=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[k]));
 async function api(action,body={}){
   const controller=new AbortController();
-  const timer=['login','load','feed','logout','password'].includes(action)?setTimeout(()=>controller.abort(),15000):null;
+  const timer=['login','load','feed','logout','password','unitBalances'].includes(action)?setTimeout(()=>controller.abort(),15000):null;
   try{
   const r=await fetch('/api/portal',{method:'POST',headers:{'Content-Type':'application/json','X-Yonetir':'1'},body:JSON.stringify({...body,action}),cache:'no-store',signal:controller.signal});
   const json=await r.json().catch(()=>({error:'Bağlantıyı kontrol edin.'}));
@@ -279,7 +279,7 @@ function login(){
         </button>
       </div>
       <label class="read-notice">
-        <input type="checkbox" name="privacy" value="2027-01-01.3" required autocomplete="off">
+        <input type="checkbox" name="privacy" value="2027-01-01.4" required autocomplete="off">
         <span><a href="/gizlilik.html#aydinlatma" target="_blank" rel="noopener">KVKK Aydınlatma Metni</a>’ni okudum.</span>
       </label>
       <div role="alert"></div>
