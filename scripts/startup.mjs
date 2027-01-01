@@ -31,6 +31,7 @@ export async function startup(html){
    +('\n@media(max-width:650px){.p-entry{--entry-photo:url('+compact+')}}');
  const files={
    logo,
+   garden:await emit('garden',await readFile('production/garden.js')),
    core:await emit('portal',await combine([...core,'app.js'])),
    workspace:await emit('management',await combine(admin)),
    decisions:await emit('vote',await combine(resident.reverse())),

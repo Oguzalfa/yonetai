@@ -48,6 +48,11 @@ const legacy=location.hash.slice(1);
 if(location.pathname===paths.activation||legacy==='activation'||/^(davet|kod)=/.test(legacy))history.replaceState(null,'',paths.home);
 else if(Object.hasOwn(paths,legacy))history.replaceState(null,'',paths[legacy]+location.search);
 const entryIcon=paths=>`<svg width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" fill="none" aria-hidden="true">${paths}</svg>`;
+// Art is optional. Never delay the form or its handlers for the scene.
+function entryGarden(){
+  if(files.garden)asset('garden').catch(()=>{});
+  return `<div class="p-photo">${logo}<strong>Arslan Apartmanı</strong><yonetir-garden aria-hidden="true"></yonetir-garden></div>`;
+}
 function bindVisibility(f){
   for(const toggle of f.querySelectorAll('[data-reveal]')){
     const field=document.getElementById(toggle.dataset.reveal);
@@ -64,7 +69,7 @@ function waitingForManager(){
   markSession(false);
   document.title='Onay bekleniyor · PİST Yönetir';
   app.innerHTML=`<main class="p-entry"><section aria-labelledby="pending-title">
-    <div class="p-photo">${logo}<strong>Arslan Apartmanı</strong></div>
+    ${entryGarden()}
     <div class="p-form" data-awaiting-approval>
       <header role="status"><h1 id="pending-title">Yönetim onayı bekleniyor</h1>
         <p>Yönetim ilk girişinizi onayladıktan sonra telefon numaranız ve yeni şifrenizle giriş yapabilirsiniz.</p></header>
@@ -83,7 +88,7 @@ function firstPassword(managerApproval=false){
       ${entryIcon('<path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3.2"/><path class="eye-line" d="m4 4 16 16"/>')}
     </button></div>`;
   app.innerHTML=`<main class="p-entry"><section aria-labelledby="first-title">
-    <div class="p-photo">${logo}<strong>Arslan Apartmanı</strong></div>
+    ${entryGarden()}
     <form class="p-form" data-first-password>
       <header><h1 id="first-title">Şifrenizi oluşturun</h1><p>En az 10 karakterli, size özel bir şifre belirleyin.${managerApproval?' İlk girişinizi yönetim onaylayacak.':''}</p></header>
       ${field('old','Başlangıç şifresi',true)}
@@ -132,7 +137,7 @@ function firstPassword(managerApproval=false){
 function login(){
   document.title='Giriş · PİST Yönetir';
   app.innerHTML=`<main class="p-entry"><section aria-labelledby="login-title">
-    <div class="p-photo">${logo}<strong>Arslan Apartmanı</strong></div>
+    ${entryGarden()}
     <form class="p-form">
       <header><h1 id="login-title">Hoş geldiniz</h1><p>Yönetici ve sakin girişi</p></header>
       <div class="entry-field">
