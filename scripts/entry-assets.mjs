@@ -23,7 +23,7 @@ export async function entryImages(emit){
  // Both layouts show the roofline on a light background.
  const [residence,compact]=await Promise.all([
    scale(photo,768,'webp',73).then(x=>emit('residence',x,'webp')),
-   scale(photo,480,'webp',77).then(x=>emit('residence-mobile',x,'webp'))
+   scale(photo,704,'webp',78).then(x=>emit('residence-mobile',x,'webp'))
  ]);
  return {logo,residence,compact};
 }
@@ -35,6 +35,8 @@ export function entryStyles(css){
  root.walkComments(c=>c.remove());
  root.walkRules(r=>{
    if(r.parent.name==='keyframes')return;
+   // Ignore signed-in overrides that mention a nested input or button.
+   if(/^\.(?:bank|n-push|p-(?:shell|item|side|card))\b/.test(r.selector)&&!r.selector.includes('.p-entry'))return r.remove();
    if(!/(?:^body$|^:root$|^::selection$|\.p-(?:entry|form|photo|btn|logo|wait)\b)/.test(r.selector))r.remove();
  });
  root.walkAtRules(a=>{if(!a.nodes?.length)a.remove()});
