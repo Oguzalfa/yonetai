@@ -19,11 +19,11 @@ export async function entryImages(emit){
  const embedded=svg.match(/href="data:image\/png;base64,([a-zA-Z0-9+/=]+)"/);
  // Future vector logos can be used as-is.
  const logo=embedded?await emit('lockup',await scale(Buffer.from(embedded[1],'base64'),480,'webp',92),'webp'):'/logo-lockup.svg';
- const photo=await readFile('dist/assets/yonetir-residence.webp');
+ const photo=await readFile('production/residence-garden.webp');
  // Both layouts show the roofline on a light background.
  const [residence,compact]=await Promise.all([
-   scale(photo,768,'webp',73).then(x=>emit('residence',x,'webp')),
-   scale(photo,704,'webp',78).then(x=>emit('residence-mobile',x,'webp'))
+   scale(photo,1284,'webp',77).then(x=>emit('residence',x,'webp')),
+   scale(photo,1020,'webp',76).then(x=>emit('residence-mobile',x,'webp'))
  ]);
  return {logo,residence,compact};
 }

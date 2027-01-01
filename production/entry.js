@@ -11,7 +11,7 @@ async function api(action,body={}){
   const r=await fetch('/api/portal',{method:'POST',headers:{'Content-Type':'application/json','X-Yonetir':'1'},body:JSON.stringify({...body,action}),cache:'no-store',signal:controller.signal});
   const json=await r.json().catch(()=>({error:'Bağlantıyı kontrol edin.'}));
   if(!r.ok)throw Object.assign(Error(json.error||'İşlem başarısız.'),{status:r.status});
-  if(action==='logout')markSession(false);
+  if(action==='logout'){markSession(false);clearPanel()}
   return json;
   } finally {clearTimeout(timer)}
 }
@@ -222,6 +222,24 @@ function markSession(yes){
       localStorage.setItem(publicVisit,'1');
     }}catch{}
 }
+// Reuse the existing sign-in hint solely to dismiss stale views in other tabs.
+// It never grants access. The server still authenticates every private request.
+function clearPanel(){
+  try{
+    sessionStorage.removeItem('bank-result');
+    sessionStorage.removeItem('checkout-charge');
+  }catch{}
+  document.querySelectorAll('dialog').forEach(dialog=>dialog.remove());
+  document.getElementById('toast')?.replaceChildren();
+  document.title='PİST Yönetir';
+  app.innerHTML='<section class="p-wait" role="status"><strong>Oturum kapatıldı.</strong><a href="/">Girişe dön</a></section>';
+}
+window.addEventListener('storage',event=>{
+  if(event.key!==hint||event.newValue!==null||event.oldValue!=='1')return;
+  if(!app.querySelector('.p-shell,[data-first-password]'))return;
+  clearPanel();
+  location.replace(paths.home);
+});
 async function start(){
  try{
    mark('load-start');
