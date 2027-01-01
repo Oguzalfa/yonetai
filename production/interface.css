@@ -1650,6 +1650,7 @@ dialog.ya-dialog.ya-doc{max-width:min(758px,95vw);width:min(758px,95vw)}
 #app .sy .sy-heading,#app .sy .sy-cap{justify-content:space-between}
 #app .sy h1{font-size:clamp(22px,2.2vw,30px);letter-spacing:-.04em;line-height:1.25}
 #app .sy .sy-heading p{font-size:13px;margin-top:4px}
+#app .sy .sy-heading time::before{content:" · "}
 #app .sy h2{font-size:16px;letter-spacing:-.02em}
 #app .sy .sy-link{border:1px solid #cfdaea;background:white;padding:7px 13px;flex:none}
 #app .sy .sy-link:hover{background:#edf4ff;border-color:#b4c7e1}
@@ -1719,7 +1720,10 @@ dialog.ya-dialog.ya-doc{max-width:min(758px,95vw);width:min(758px,95vw)}
  #app .sy :is(.sy-metrics,.sy-split){gap:10px}
  #app .sy .sy-split{grid-template-columns:1fr}
  #app .sy .sy-metrics button{padding:12px;font-size:12px;gap:4px}
- #app .sy .sy-metrics span{flex-wrap:wrap;gap:4px}
+ #app .sy .sy-metrics span{gap:4px}
+ #app .sy .sy-metrics button{grid-template-rows:1fr auto auto}
+ #app .sy .sy-heading time{display:block;margin-top:2px;font-size:12px}
+ #app .sy .sy-heading time::before{content:none}
  #app .sy .sy-metrics strong{font-size:23px}
  #app .sy .sy-metrics small{font-size:11px;gap:0}
  #app .sy .sy-metrics small svg{display:none}
@@ -1749,7 +1753,6 @@ dialog.ya-dialog.ya-doc{max-width:min(758px,95vw);width:min(758px,95vw)}
  #app .sy .sy-metrics button:first-child small{gap:6px}
  #app .sy .sy-metrics button:first-child small svg{display:block}
  #app .sy .sy-metrics span{font-size:12px}
- #app .sy .sy-metrics button:not(:first-child) small{display:none}
  #app .sy .sy-site>div{gap:6px}
  #app .sy .sy-site .sy-link{padding-inline:9px}
 }

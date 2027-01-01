@@ -699,11 +699,15 @@ function systemQuickFilters(accounts){
     </button>`;
   }).join('');
 }
+function sessionCount(account){
+  const count=Number(account.sessions);
+  return account.active&&account.enrolled&&!account.initial&&Number.isSafeInteger(count)&&count>0?count:0;
+}
 function systemRows(accounts){
   const words=normalizeTerm(systemFilter.query).split(/\s+/).filter(Boolean);
   const mode=systemFilter.status;
   const rows=accounts.filter(a=>{
-    if(mode==='active'&&!a.active||mode==='online'&&!(a.sessions>0)||mode==='pending'&&(!a.active||a.enrolled&&!a.initial)||mode==='inactive'&&a.active)return false;
+    if(mode==='active'&&!a.active||mode==='online'&&!sessionCount(a)||mode==='pending'&&(!a.active||a.enrolled&&!a.initial)||mode==='inactive'&&a.active)return false;
     const signal=systemSignals.find(([key])=>mode===key||mode==='no-'+key);
     if(signal&&systemActivity(a)[signal[0]]!==(mode===signal[0]))return false;
     const text=normalizeTerm([a.name,a.unit,systemName(a),systemStatus(a)].join(' '));
@@ -713,7 +717,7 @@ function systemRows(accounts){
   const formatter=new Intl.DateTimeFormat('tr-TR',{timeZone:'Europe/Istanbul',day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
   const html=rows.map(a=>{
     const resident=a.role==='resident'&&memberIds.has(a.id);
-    const openedSessions=Number(a.sessions)||0;
+    const openedSessions=sessionCount(a);
     const {last,login,installed,opened,home,devices,activated}=systemActivity(a);
     const date=v=>h(formatter.format(new Date(v)));
     const missing=known=>known===null?'Bilgi alınamadı':'Kayıt yok';
@@ -729,7 +733,7 @@ function systemRows(accounts){
         <small>${h([a.unit,systemName(a)].filter(Boolean).join(' · '))}</small>
         <span class="sy-status" data-tone="${a.active?badge==='Etkin'?'ok':'wait':'off'}">${badge}</span>
       </div>
-      <div class="sy-evidence"><small>Son giriş</small><div>${last?date(last):missing(login)}<small class="sy-sessions">${openedSessions} açık oturum</small></div></div>
+      <div class="sy-evidence"><small>Son giriş</small><div>${last?date(last):missing(login)}<small class="sy-sessions">${openedSessions?openedSessions+' oturum kaydı':'Açık oturum yok'}</small></div></div>
       <div class="sy-evidence"><small>Ana ekran</small><div>${evidence||missing(home)}</div></div>
       <div class="sy-evidence"><small>Bildirim</small><div class="${devices>0?'sy-subscribed':''}">${subscription}${activated?`<small>İlk kayıt · ${date(activated)}</small>`:""}</div></div>
       <div class="sy-actions">
@@ -745,21 +749,23 @@ function systemHome(){
   if(!Array.isArray(system?.accounts))return '<div class="sy"><section class="sy-card" role="alert">Sistem verileri alınamadı. <button data-op="reload" type="button">Yeniden dene</button></section></div>';
   const {accounts,sites,manager}=system;
   const active=accounts.filter(a=>a.active).length;
-  const open=accounts.reduce((sum,a)=>sum+(Number(a.sessions)||0),0);
+  const open=accounts.map(sessionCount).filter(count=>count>0);
+  const records=open.reduce((sum,count)=>sum+count,0);
+  const updated=Number.isFinite(Date.parse(system.asOf))?new Date(system.asOf).toLocaleString('tr-TR',{timeZone:'Europe/Istanbul',hour:'2-digit',minute:'2-digit',day:'numeric',month:'short'}):'';
   const cases=data.requests.filter(r=>isSupport(r)&&r.status!=='Tamamlandı').slice(0,3);
   const current=sites.find(s=>s.id===user.building)||sites.find(s=>s.name===user.site);
-  const options=[['','Tüm hesaplar'],['active','Aktif hesaplar'],['online','Açık oturumu olanlar'],['pending','İlk giriş bekleyenler'],['inactive','Pasif hesaplar'],
+  const options=[['','Tüm hesaplar'],['active','Aktif hesaplar'],['online','Oturumu açık hesaplar'],['pending','İlk giriş bekleyenler'],['inactive','Pasif hesaplar'],
     ...systemSignals.flatMap(([key,,positive,negative])=>[[key,positive],['no-'+key,negative]])];
   const rows=systemRows(accounts);
   return `<div class="sy">
     <div class="sy-heading">
-      <div><h1>Sistem paneli</h1><p>Sistem admini · ${h(user.name)}</p></div>
+      <div><h1>Sistem paneli</h1><p>Sistem admini · ${h(user.name)}${updated?'<time datetime="'+h(system.asOf)+'">Son güncelleme '+h(updated)+'</time>':''}</p></div>
       <button class="sy-link" type="button" data-sys-refresh>${icon('refresh',16)} Yenile</button>
     </div>
     <div class="sy-metrics">
       <button type="button" data-go="support"><span>${icon('headset',18)} Teknik destek</span><strong>${system.openSupport}</strong><small>Açık talep ${icon('chevron',14)}</small></button>
       <button type="button" data-sys-filter="active"><span>${icon('users',18)} Aktif hesaplar</span><strong>${active}</strong><small>${accounts.length} hesap içinde ${icon('chevron',14)}</small></button>
-      <button type="button" data-sys-filter="online"><span>${icon('history',18)} Açık oturumlar</span><strong>${open}</strong><small>Hesapları gör ${icon('chevron',14)}</small></button>
+      <button type="button" data-sys-filter="online"><span>${icon('history',18)} Oturumu açık hesaplar</span><strong>${open.length}</strong><small>${records} oturum kaydı ${icon('chevron',14)}</small></button>
     </div>
     <div class="sy-split">
       <section class="sy-card">
@@ -791,7 +797,8 @@ function systemHome(){
       <div class="sy-quick" role="group" aria-label="Hesapları kullanıma göre filtrele">${systemQuickFilters(accounts)}</div>
       <details class="sy-explain">
         <summary>Bu kayıtlar ne anlama geliyor?</summary>
-        <p>Sayılar tüm hesapları kapsar. Son giriş, başarılı telefon ve şifre doğrulamasını gösterir. Açık oturum, kişinin şu an çevrimiçi olduğu anlamına gelmez.</p>
+        <p>Son giriş, başarılı telefon ve şifre doğrulamasını gösterir. Oturumu açık hesaplarda siz de dahil her hesap bir kez sayılır. Geçici kurulum oturumları ve pasif hesaplar bu sayıya girmez.</p>
+        <p>Bir hesapta birden fazla oturum kaydı olabilir. Uygulama kapalıyken de oturum 14 güne kadar açık kalabilir. Bu sayı anlık çevrimiçi kullanıcı sayısını göstermez.</p>
         <p>Ana ekran sütununda ilk kurulum onayı ve uygulamanın kendi penceresinde ilk açılışı gösterilir. Önceki kurulumlar görünmeyebilir. Kayıt, uygulamanın hâlâ yüklü olduğunu göstermez.</p>
         <p>Bildirim sayısı, etkin aboneliği olan hesapları gösterir. İlk kayıt tarihi, abonelik sonlanınca da görünür. Bir hesabın birden çok kayıtlı cihazı olabilir. Telefonun anlık izin durumu ve bildirim teslimi ayrıca doğrulanamaz. Saatler Türkiye saatidir.</p>
       </details>
@@ -837,7 +844,7 @@ function wireSystem(){
     if(systemBusy||(!id&&!button.hasAttribute('data-sys-refresh')))return;
     if(id){
       const account=data.system.accounts.find(a=>a.id===id);
-      if(!account||account.id===user.id||!account.sessions)return;
+      if(!account||account.id===user.id||!sessionCount(account))return;
       if(!confirm([account.name,account.unit].filter(Boolean).join(' · ')+' için tüm açık oturumlar kapatılsın mı? Kullanıcının tekrar giriş yapması gerekecek.'))return;
     }
     systemBusy=true;pending(true);
@@ -1625,12 +1632,14 @@ document.addEventListener('submit',async e=>{
     return;
   }
   if(!admin)return;
-  if(f.id==='form-voting-publish'){
+  // A named field such as the annual work item's "id" can mask HTMLFormElement.id.
+  const formId=f.getAttribute('id')||'';
+  if(formId==='form-voting-publish'){
     const end=f.querySelector('[data-ballot-end]');
     if(end.value&&new Date(end.value+'T09:00:00+03:00')<=new Date()){toast('İleri bir kapanış tarihi seçin.');return;}
   }
-  if(f.id.startsWith('form-gov-'))return submitGovernanceForm(f.id,v);
-  handlers[f.id.split('-')[1]]?.submit(f.id,v);
+  if(formId.startsWith('form-gov-'))return submitGovernanceForm(formId,v);
+  handlers[formId.split('-')[1]]?.submit(formId,v);
 });
 document.addEventListener('click',async e=>{
   const tab=e.target.closest('[data-bill-tab]'), refresh=e.target.closest('[data-bill-refresh]');

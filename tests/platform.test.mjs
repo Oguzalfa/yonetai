@@ -95,6 +95,8 @@ test('One sign-in, separate platform setup, personal credentials and scoped admi
  assert.equal((await system('load')).system.openSupport,0);
  await system('endSessions',{id:external},403);
  await system('endSessions',{id:platform},403);
+ await pg.query("insert into sessions(token,person,expires) values($1,$2,now()-interval '1 second')",[randomUUID(),resident]);
+ assert.equal((await system('load')).system.accounts.find(a=>a.id===resident).sessions,1);
  const ended=await system('endSessions',{id:resident});
  assert.equal(ended.ended,1);
  await home('load',{},401);
@@ -103,6 +105,17 @@ test('One sign-in, separate platform setup, personal credentials and scoped admi
  await pg.exec('reset role;grant select on activity to yonetir_app;set role yonetir_app;');
  assert.equal(dashboard.system.accounts.find(a=>a.id===primary).loginKnown,false);
  const activityFor=async person=>(await system('load')).system.accounts.find(a=>a.id===person);
+ // Replacing a cookie in a browser must not inflate the count, while another
+ // browser has its own session and may log out without affecting the first.
+ assert.equal((await activityFor(primary)).sessions,1);
+ await login(manager,1,password);
+ assert.equal((await activityFor(primary)).sessions,1);
+ const secondBrowser=client();
+ await login(secondBrowser,1,password);
+ assert.equal((await activityFor(primary)).sessions,2);
+ await secondBrowser('logout');
+ assert.equal((await activityFor(primary)).sessions,1);
+ assert.equal((await manager('load')).members.length,1);
  assert.ok((await activityFor(platform)).lastLogin);
  assert.equal((await activityFor(resident)).homeOpenedAt,null);
  await home('homeScreen',{person:resident,event:'opened'},401);
@@ -144,6 +157,14 @@ test('One sign-in, separate platform setup, personal credentials and scoped admi
  const replacement=await activityFor(resident);
  for(const key of ['lastLogin','homeOpenedAt','homeInstalledAt','pushActivatedAt'])assert.equal(replacement[key],null);
  assert.equal(replacement.pushDevices,0);
+ assert.equal(replacement.initial,true);
+ // Valid time alone does not make a first-time setup or inactive account signed in.
+ await pg.query(`insert into sessions(token,person,expires) values
+   ($1,$2,now()+interval '5 minutes'),($3,$4,now()-interval '1 second')`,[randomUUID(),resident,randomUUID(),primary]);
+ assert.equal((await activityFor(resident)).sessions,0);
+ assert.equal((await activityFor(primary)).sessions,1);
+ await pg.query('update people set initial_password=false,active=false where id=$1',[resident]);
+ assert.equal((await activityFor(resident)).sessions,0);
 });
 test('Sign-in has one shared phone form; system capabilities come from the server',async()=>{
  const entry=await readFile('production/entry.js','utf8');
