@@ -55,7 +55,16 @@ test('phone login, role-specific loads and logout with the real schema and app g
      values('arslan',$1,$2,$3,'Test',$4,$5)`,
      [isAdmin?'admin':'resident',isAdmin?'family':kind,isAdmin?null:'1',phone,fixtureSecret(password)]);
    await pg.exec('set role yonetir_app');
-   const login=await submit('login',{phone,password});
+   if(isAdmin){
+     assert.equal((await submit('login',{phone,password})).code,400);
+     assert.equal((await submit('login',{phone,password,privacy:'outdated'})).code,400);
+   }
+   if(kind==='owner'){
+     const wrong=await submit('login',{privacy:'2027-01-01.1',phone,password,adminEntry:true});
+     assert.equal(wrong.code,401);
+     assert.equal(wrong.headers['Set-Cookie'],undefined);
+   }
+   const login=await submit('login',{privacy:'2027-01-01.1',phone,password,adminEntry:isAdmin});
    assert.equal(login.code,200);
    assert.equal(calls,6);
    const cookie=login.headers['Set-Cookie'].split(';')[0];
@@ -76,6 +85,7 @@ test('phone login, role-specific loads and logout with the real schema and app g
    await pg.exec('reset role');
  }
  assert.equal((await pg.query("select * from activity where action='login'")).rows.length,4);
+ assert.equal((await pg.query("select * from activity where action='notice-read:2027-01-01.1'")).rows.length,4);
  assert.equal((await pg.query("select * from sessions where token='expired'")).rows.length,0);
  assert.equal((await pg.query('select * from attempts')).rows.length,1);
 });
@@ -100,4 +110,55 @@ test('Turkish URLs are routable for both sessions and signed-out visitors withou
   for(const path of ['/api/portal','/static/app.js','/bilinmeyen','/sw.js'])
     assert.ok(!config.rewrites.some(rule=>matches(rule,path)));
   assert.doesNotMatch(portal,/Davet et|Davet oluşturulmadı/i);
+});
+
+test('Technical support stays separate from building requests and replies reach the requesting account only',async t=>{
+ const pg=new PGlite();
+ t.after(()=>pg.close());
+ await pg.exec('create role yonetir_app');
+ for(const file of ['schema','notifications','bank','checkout','billing'])await pg.exec(await readFile('production/'+file+'.sql','utf8'));
+ const password=randomUUID();
+ await pg.query(`insert into people(building,role,name,kind,unit,phone,secret) values
+  ('arslan','admin','Yetkili','family',null,'5000000000',$1),
+  ('arslan','resident','Örnek A','owner','X-01','5000000001',$1),
+  ('arslan','resident','Örnek B','tenant','X-01','5000000002',$1)`,[fixtureSecret(password)]);
+ await pg.exec('set role yonetir_app');
+ const handle=handler({connect:async()=>({query:pg.query.bind(pg),release(){}})});
+ async function client(phone){
+   let cookie='';
+   const api=async(action,body={},expected=200)=>{
+     const res={setHeader(k,v){if(k==='Set-Cookie')cookie=v.split(';')[0]},status(s){this.code=s;return this},json(data){this.data=data}};
+     await handle({method:'POST',headers:{cookie,'x-yonetir':'1','content-type':'application/json'},body:{action,...body}},res);
+     assert.equal(res.code,expected,action+' '+res.data?.error);
+     return res.data;
+   };
+   await api('login',{phone,password,privacy:'2027-01-01.1',adminEntry:phone==='5000000000'});
+   return api;
+ }
+ const admin=await client('5000000000'),owner=await client('5000000001'),other=await client('5000000002');
+ const category='Bildirimler',body='Uygulamada izin ayarını göremedim.';
+ await owner('request',{category:'',body},400);
+ await owner('request',{category,body});
+ await other('request',{body:'Asansör bakımı'});
+ const manager=await admin('load');
+ assert.equal(manager.requests.length,2);
+ const request=manager.requests.find(row=>row.body==='[Teknik destek] '+category+'\n'+body);
+ assert.ok(request);
+ assert.equal(request.requester,manager.members.find(m=>m.kind==='owner').id);
+ assert.ok(manager.feed.mine.some(n=>n.route==='support'&&n.topic==='request'&&!n.body.includes(body)));
+ assert.ok(manager.feed.mine.some(n=>n.route==='tickets'));
+ assert.equal((await other('load')).requests.length,1);
+ const reply={id:request.id,reply:'Ayarlarınızı güncelleyebilirsiniz.',status:'İşlemde'};
+ await owner('reply',reply,403);
+ await admin('reply',reply);
+ const refreshed=await owner('load');
+ assert.equal(refreshed.requests.length,1);
+ assert.equal(refreshed.requests[0].requester,null);
+ assert.equal(refreshed.requests[0].reply,reply.reply);
+ assert.equal(refreshed.requests[0].status,reply.status);
+ assert.ok(refreshed.feed.mine.some(n=>n.route==='support'&&n.topic==='reply'));
+ assert.equal((await other('load')).feed.mine.some(n=>n.route==='support'),false);
+ await admin('reply',{...reply,status:'Tamamlandı'});
+ assert.equal((await owner('load')).requests[0].status,'Tamamlandı');
+ assert.equal((await admin('load')).charges.length,0);
 });

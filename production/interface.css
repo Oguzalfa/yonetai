@@ -1594,3 +1594,45 @@ dialog.ya-dialog.ya-doc{max-width:min(758px,95vw);width:min(758px,95vw)}
 @media(max-width:560px){
   .yr-home .yr-note-nav>button { width:40px; height:40px }
 }
+
+/* Opt-in prompts sit below the greeting and stay out of the navigation. */
+#app .device-guide{display:flex;align-items:center;gap:10px 16px;flex-wrap:wrap;border:1px solid #d7e3f2;color:#102e59;background:#fff;padding:12px 16px;border-radius:12px;line-height:1.45}
+#app .yr-home .device-guide,#app .n-center .device-guide{margin-bottom:var(--yr-gap,16px)}
+#app .device-guide .dg-copy{flex:1 1 240px;display:flex;gap:10px;align-items:center}
+#app .device-guide svg{flex:none;color:#234e82}
+#app .device-guide b{display:block;font-weight:750;font-size:14px;letter-spacing:-.015em}
+#app .device-guide span,#app #dg-steps{display:block;font-size:12px;color:#476180;font-weight:500;margin-top:2px}
+#app #dg-steps{width:100%;border-top:1px solid #dce6f2;padding-top:10px;font-size:13px}
+#app #dg-steps[hidden]{display:none}
+#app .device-guide .dg-actions{display:flex;gap:6px;flex-wrap:wrap}
+#app .device-guide button{background:#eff5fd;border-radius:8px;color:#143967;font:650 12px/1.35 "Yonetir Sans",sans-serif;min-height:40px;padding:6px 12px;cursor:pointer;text-align:center}
+#app .device-guide button:first-child{background:#123467;color:#fff}
+#app .device-guide [data-dg-later]{background:none}
+#app .device-guide button:hover{box-shadow:inset 0 0 0 2px #87a7ca}
+#app .device-guide button:focus-visible{outline:3px solid #5386bd;outline-offset:2px}
+#app .device-guide button:disabled{opacity:.65;cursor:wait}
+@container(max-width:560px){
+  #app .device-guide{padding:11px 12px}
+  #app .device-guide .dg-actions{flex:1 1 100%}
+  #app .device-guide button{padding:6px 8px;flex:1 1 80px}
+}
+@media print{#app .device-guide{display:none}}
+
+/* The support inbox shares the standard request editor and status badges. */
+#app .p-shell .support-link,.page-support .support-tools button{
+  display:flex;min-width:0;align-items:center;gap:9px;background:#f2f6fb;border:1px solid #dce6f1;
+  color:#193f70;border-radius:9px;min-height:44px;padding:9px 12px;font:650 13px/1.4 "Yonetir Sans",system-ui,sans-serif;text-align:left
+}
+#app .p-shell .support-link{width:100%;margin-block:12px}
+#app .p-shell .support-link span{flex:1}
+#app .p-shell .support-link small{font:600 12px/1.4 "Yonetir Sans",system-ui;color:#365987}
+#app .yr-home .support-link{margin:0;border:0;border-top:1px solid #e0e7f0;border-radius:0;padding:12px var(--yr-gutter)}
+#app .p-shell .support-link:hover,.page-support .support-tools button:hover{background:#e6eef8}
+.page-support .support-tools{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.page-support .support-tools select{border-radius:8px;border:1px solid var(--line);padding:9px 7px;font:550 14px/1.4 "Yonetir Sans",system-ui;background:white;color:var(--ink);min-height:44px;max-width:100%}
+.page-support .p-item p{white-space:pre-wrap}
+.page-support .p-form textarea[name=body]{min-height:120px;resize:vertical}
+@media(max-width:420px){
+  .page-support .support-tools button,.page-support .support-tools select{flex:1 1 100%;justify-content:center}
+  .page-support .support-tools select{font-size:16px}
+}

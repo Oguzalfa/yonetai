@@ -2,6 +2,41 @@
 'use strict';
 const app=document.querySelector('#app');
 const files=JSON.parse(document.currentScript.dataset.files);
+// Capture a one-use system prompt even when it arrives before sign-in.
+// This browser preference contains no account or subscription data.
+const installGuide=(()=>{
+  const mode=window.matchMedia?.('(display-mode: standalone)')||{matches:false};
+  const key='yonetir-setup-after-v1';
+  let deferred=null,offered=false,installed=false,after=0;
+  try{after=Number(localStorage.getItem(key))||0}catch{}
+  const guide={
+    update(){},
+    get standalone(){return installed||mode.matches||!!navigator.standalone||!!window.matchMedia?.('(display-mode: fullscreen), (display-mode: minimal-ui), (display-mode: window-controls-overlay)')?.matches},
+    get offered(){return offered},
+    get native(){return !!deferred},
+    get paused(){return Date.now()<after},
+    later(){
+      after=Date.now()+30*86400000;
+      try{localStorage.setItem(key,String(after))}catch{}
+    },
+    async prompt(){
+      const event=deferred;
+      deferred=null;
+      const result=await event.prompt();
+      const choice=result||await event.userChoice;
+      if(choice?.outcome==='accepted')installed=true;
+      return installed;
+    }
+  };
+  window.addEventListener('beforeinstallprompt',event=>{
+    if(guide.standalone||typeof event.prompt!=='function')return;
+    event.preventDefault();offered=true;deferred=event;guide.update();
+  });
+  window.addEventListener('appinstalled',()=>{installed=true;deferred=null;guide.update()});
+  mode.addEventListener?.('change',()=>guide.update());
+  return guide;
+})();
+
 const mark=name=>window.performance?.mark?.('yonetir:'+name);
 const h=x=>String(x??'').replace(/[&<>"']/g,k=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[k]));
 async function api(action,body={}){
@@ -22,6 +57,7 @@ const logo=`<img class="p-logo" width="2038" height="316" src="${h(files.logo)}"
 // Preserve panel bookmarks. Discard obsolete setup links without sending their contents.
 const paths=Object.freeze({
   "home": "/",
+  "adminLogin": "/admin",
   "members": "/sakinler",
   "dues": "/aidatlar",
   "central": "/merkezi-sistem",
@@ -29,6 +65,7 @@ const paths=Object.freeze({
   "bank": "/banka-hareketleri",
   "expenses": "/masraflar",
   "tickets": "/talepler",
+  "support": "/teknik-destek",
   "news": "/duyurular",
   "annual": "/yillik-is-plani",
   "studio": "/yonetim-merkezi",
@@ -139,7 +176,25 @@ function login(){
   app.innerHTML=`<main class="p-entry"><section aria-labelledby="login-title">
     ${entryGarden()}
     <form class="p-form">
-      <header><h1 id="login-title">Hoş geldiniz</h1><p>Yönetici ve sakin girişi</p></header>
+      <style>
+        .p-entry .p-form .entry-switch{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+        .entry-switch button{display:flex;align-items:center;gap:5px;min-height:40px;background:none;border:0;color:var(--ink);padding:4px 0 4px 5px;font-size:13px;font-weight:650}
+        .p-entry .p-form .read-notice{display:flex;align-items:center;gap:10px;margin:0;min-height:34px;cursor:pointer;font-weight:450;font-size:13px;line-height:1.45}
+        .p-entry .p-form .read-notice input{appearance:auto;accent-color:var(--ink);cursor:pointer;width:20px;min-height:20px;height:20px;flex:none;margin:0;padding:0}
+        .p-entry .p-form .read-notice input:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+        .read-notice a{text-underline-offset:3px;font-weight:600}
+        .p-entry .p-form:has(.read-notice){gap:14px}
+        .p-entry .p-form:has(.read-notice) header{margin-bottom:0}
+        .p-entry .p-form #login-title{margin-bottom:0}
+        @media(max-width:740px){.p-entry .p-form:has(.read-notice){gap:11px}.p-entry .p-form .entry-switch{font-size:13px}}
+        @media(max-width:365px),(max-height:690px){.p-entry .p-form:has(.read-notice){gap:8px;padding-block:16px}.p-entry .p-form .entry-switch,.entry-switch button{font-size:12px}}
+        @media(max-height:600px) and (max-width:365px){.p-entry .p-form:has(.read-notice){gap:6px;padding-top:10px}}
+      </style>
+      <header><h1 id="login-title">Hoş geldiniz</h1>
+        <p class="entry-switch"><span>Yönetici ve sakin girişi</span>
+          <button type="button" data-admin-entry aria-pressed="false">${entryIcon('<path d="M12 3 4 6v6c0 5 5.8 8.3 8 9 2.2-.7 8-4 8-9V6Z"/><path d="m9 12 2 2 4-4"/>')}<span>Admin girişi</span></button>
+        </p>
+      </header>
       <div class="entry-field">
         <label for="entry-phone">Cep telefonu</label>
         <input id="entry-phone" type="tel" inputmode="tel" name="phone" placeholder="05XX XXX XX XX" autocomplete="username" maxlength="24" autocapitalize="none" spellcheck="false" required>
@@ -153,6 +208,10 @@ function login(){
           ${entryIcon('<path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3.2"/><path class="eye-line" d="m4 4 16 16"/>')}
         </button>
       </div>
+      <label class="read-notice">
+        <input type="checkbox" name="privacy" value="2027-01-01.1" required autocomplete="off">
+        <span><a href="/gizlilik.html#aydinlatma" target="_blank" rel="noopener">KVKK Aydınlatma Metni</a>’ni okudum.</span>
+      </label>
       <div role="alert"></div>
       <button type="submit" class="p-btn primary"><span>Giriş yap</span>${entryIcon('<path d="M4 12h16m-6-6 6 6-6 6"/>')}</button>
       <details><summary>${entryIcon('<circle cx="12" cy="12" r="9"/><path d="M9.3 9a2.8 2.8 0 1 1 4.1 2.5Q12 12.2 12 14m0 2.5v.1"/>')}Giriş yapamıyorum${entryIcon('<path d="m6 9 6 6 6-6"/>')}</summary>
@@ -163,9 +222,33 @@ function login(){
   mark('login-ready');
   const f=app.querySelector('form');
   bindVisibility(f);
+  const mode=f.querySelector('[data-admin-entry]'),notice=f.elements.privacy;
+  notice.checked=false;
+  notice.oninvalid=()=>notice.setCustomValidity('Devam etmek için aydınlatma metnini okuduğunuzu belirtin.');
+  notice.onchange=()=>notice.setCustomValidity('');
+  let adminEntry=false;
+  function setMode(value){
+    if(f.querySelector('[type=submit]').disabled)return;
+    adminEntry=value;
+    document.title=adminEntry?'Admin girişi · PİST Yönetir':'Giriş · PİST Yönetir';
+    mode.setAttribute('aria-pressed',String(adminEntry));
+    mode.querySelector('span').textContent=adminEntry?'Geri dön':'Admin girişi';
+    f.querySelector('#login-title').textContent=adminEntry?'Admin girişi':'Hoş geldiniz';
+    f.querySelector('.entry-switch>span').textContent=adminEntry?'Yetkili hesapla giriş':'Yönetici ve sakin girişi';
+    f.querySelector('[role=alert]').textContent='';
+    if(f.querySelector('[data-reveal]').getAttribute('aria-pressed')==='true')f.querySelector('[data-reveal]').click();
+    notice.checked=false;
+    notice.setCustomValidity('');
+  }
+  if(location.pathname===paths.adminLogin)setMode(true);
+  mode.onclick=()=>{
+    setMode(!adminEntry);
+    if(!adminEntry&&location.pathname===paths.adminLogin)history.replaceState(null,'',paths.home);
+  };
   f.oninput=()=>{f.querySelector('[role=alert]').textContent='';};
   f.onsubmit=async e=>{
-    e.preventDefault();const v=Object.fromEntries(new FormData(f));
+    e.preventDefault();if(!f.reportValidity())return;
+    const v={...Object.fromEntries(new FormData(f)),adminEntry};
     const btn=f.querySelector('[type=submit]'),text=btn.querySelector('span'),title=text.textContent;
     if(btn.disabled)return;
     const alert=f.querySelector('[role=alert]');
@@ -256,7 +339,7 @@ async function start(){
    if(data.pendingApproval===true){waitingForManager();return}
    if(data.requirePassword===true){firstPassword(data.managerApproval===true);return}
    await Promise.all([asset('css'),asset('core')]);
-   await window.openYonetir({app,h,api,input,tel,submit,logo,data,asset,paths});
+   await window.openYonetir({installGuide,app,h,api,input,tel,submit,logo,data,asset,paths});
    mark('panel-ready');
  }catch(e){
    if(e.status===401){markSession(false);login();return}

@@ -38,7 +38,7 @@ test('Management requires explicit approval, retains the owner view and ends on 
     assert.equal(res.code,status,action);
     return res;
   }
-  const manager=await send('login',{phone:'5000000000',password:primary});
+  const manager=await send('login',{privacy:'2027-01-01.1',phone:'5000000000',password:primary});
   const load=async session=>(await send('load',{},session)).data;
   const roster=async state=>{
     const data=await load(manager);
@@ -47,7 +47,7 @@ test('Management requires explicit approval, retains the owner view and ends on 
     assert.equal(member.management,state);
     return member;
   };
-  const initial=await send('login',{phone,password:starter});
+  const initial=await send('login',{privacy:'2027-01-01.1',phone,password:starter});
   assert.deepEqual(await load(initial),{requirePassword:true,managerApproval:true});
   assert.equal((await send('password',{old:starter,password:personal},initial)).data.pendingApproval,true);
   const {approvalId}=await roster('pending');
@@ -57,7 +57,7 @@ test('Management requires explicit approval, retains the owner view and ends on 
   assert.equal((await roster('pending')).approvalId,approvalId);
   await send('firstDecision',{...decision,confirmManagement:true},manager);
   await roster('active');
-  const owner=await send('login',{phone,password:personal});
+  const owner=await send('login',{privacy:'2027-01-01.1',phone,password:personal});
   const view=await load(owner);
   assert.equal(view.user.management,true);
   assert.equal(view.user.role,'resident');
