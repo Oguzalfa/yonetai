@@ -142,18 +142,18 @@ test('managers provision direct phone login and residents control their password
   assert.equal((await login(foreign,randomUUID())).status,401);
 });
 
-test('shared onboarding requires approval from the building manager and never asks for an OTP',async t=>{
+test('other buildings retain manager review for a shared starter',async t=>{
   const pg=new PGlite();
   t.after(()=>pg.close());
   await pg.exec('create role yonetir_app');
   for(const f of ['schema','notifications','bank','checkout','billing'])await pg.exec(await readFile('production/'+f+'.sql','utf8'));
   const admin=randomUUID(),other=randomUUID(),id=randomUUID(),neighbor=randomUUID();
   const adminPassword=randomUUID(),starter=randomUUID(),personal=randomUUID();
-  await pg.exec("insert into buildings values ('extra','Test',true)");
+  await pg.exec("insert into buildings values ('extra','Test',true),('reviewed','Test 2',true)");
   await pg.query(`insert into people(id,building,role,unit,name,phone,secret,initial_password) values
-    ($1,'arslan','admin',null,'Yönetici','5000000000',$2,false),
-    ($3,'arslan','resident','X-01','Sakin','5000000001',$4,true),
-    ($5,'arslan','resident','X-02','Komşu','5000000002',$6,true),
+    ($1,'reviewed','admin',null,'Yönetici','5000000000',$2,false),
+    ($3,'reviewed','resident','X-01','Sakin','5000000001',$4,true),
+    ($5,'reviewed','resident','X-02','Komşu','5000000002',$6,true),
     ($7,'extra','admin',null,'Başka yönetici','5000000003',$2,false)`,
     [admin,fixtureSecret(adminPassword),id,'shared.'+fixtureSecret(starter),neighbor,'shared.'+fixtureSecret(starter),other]);
   await pg.exec("set role yonetir_app");
@@ -224,4 +224,46 @@ test('shared onboarding requires approval from the building manager and never as
   assert.equal((await decide(fresh,'approve',ready)).status,403);
   const row=(await pg.query('select initial_password,invite,deadline from people where id=$1',[id])).rows[0];
   assert.deepEqual(row,{initial_password:false,invite:null,deadline:null});
+});
+
+test('Arslan self-registration uses the active roster and replaces the starter only for the matched resident',async t=>{
+  const pg=new PGlite();
+  t.after(()=>pg.close());
+  await pg.exec('create role yonetir_app');
+  for(const f of ['schema','notifications','bank','checkout','billing'])await pg.exec(await readFile('production/'+f+'.sql','utf8'));
+  const starter=randomUUID(),personal=randomUUID(),first=randomUUID(),next=randomUUID();
+  await pg.query(`insert into people (id,building,role,kind,name,unit,phone,initial_password,active,secret)
+    values ($1,'arslan','resident','tenant','Bir','A-01','5000000001',true,true,$3),
+           ($2,'arslan','resident','owner','İki','B-02','5000000002',true,true,$4),
+           (gen_random_uuid(),'arslan','resident','owner','Pasif','A-03','5000000003',true,false,$5)`,
+    [first,next,'shared.'+fixtureSecret(starter),'shared.'+fixtureSecret(starter),'shared.'+fixtureSecret(starter)]);
+  await pg.exec("set role yonetir_app");
+  const handle=handler({connect:async()=>({query:pg.query.bind(pg),release(){}})});
+  async function call(action,body={},cookie=''){
+    const res={setHeader(k,v){if(k==='Set-Cookie')this.cookie=v.split(';')[0]},status(n){this.code=n;return this},json(data){this.data=data}};
+    await handle({method:'POST',headers:{cookie,'content-type':'application/json','x-yonetir':'1'},body:{action,...body}},res);
+    return res;
+  }
+  const login=(phone,password=starter)=>call('login',{privacy:'2027-01-01.5',phone,password});
+  const unknown=await login('05000000099'),inactive=await login('05000000003');
+  assert.equal(unknown.code,401);
+  assert.equal(inactive.code,401);
+  assert.deepEqual(unknown.data,inactive.data);
+  const initial=await login('0 500 000 00 01');
+  assert.equal(initial.code,200);
+  assert.deepEqual((await call('load',{},initial.cookie)).data,{requirePassword:true});
+  const saved=await call('password',{old:starter,password:personal},initial.cookie);
+  assert.equal(saved.code,200);
+  assert.deepEqual(saved.data,{ok:true});
+  const mine=(await call('load',{},saved.cookie)).data;
+  assert.equal(mine.user.unit,'A-01');
+  assert.equal(mine.user.role,'resident');
+  assert.equal(mine.user.management,false);
+  assert.equal(mine.user.initial,false);
+  assert.equal((await login('5000000001')).code,401);
+  assert.equal((await login('5000000001',personal)).code,200);
+  const rows=(await pg.query('select id,initial_password,invite,deadline from people order by phone')).rows;
+  assert.equal(rows.length,3);
+  assert.deepEqual(rows[0],{id:first,initial_password:false,invite:null,deadline:null});
+  assert.deepEqual(rows[1],{id:next,initial_password:true,invite:null,deadline:null});
 });

@@ -1402,10 +1402,12 @@ const rosterKey=value=>String(value??'').toLocaleLowerCase('tr').normalize('NFD'
 const phoneInput=n=>n.startsWith('+')?n:'0'+n;
 const displayPhone=n=>n?.startsWith('+')?n:n?'0'+n.replace(/^(\d{3})(\d{3})(\d{2})(\d{2})$/,'$1 $2 $3 $4'):'Telefon bekleniyor';
 const initialField=()=>input('password','Başlangıç şifresi · En az 10 karakter','password','','minlength="10" maxlength="128" autocomplete="new-password"');
+const canConfirmManagement=r=>r?.active&&r.enrolled&&!r.initial&&r.kind==='owner'&&r.management==='pending';
 function rosterSummary(active){
   const units=new Set(active.map(m=>m.unit)),missing=active.filter(m=>!m.phone);
   const waiting=active.filter(m=>m.approvalId).length;
-  return `<b>${units.size} daire</b><span>${active.length} sakin</span>${waiting?'<span>'+waiting+' ilk giriş onayı bekliyor</span>':''}${missing.length?'<span>'+missing.length+' eksik telefon</span>':''}`;
+  const roles=active.filter(canConfirmManagement).length;
+  return `<b>${units.size} daire</b><span>${active.length} sakin</span>${waiting?'<span>'+waiting+' ilk giriş onayı bekliyor</span>':''}${roles?'<span>'+roles+' yönetim yetkisi onay bekliyor</span>':''}${missing.length?'<span>'+missing.length+' eksik telefon</span>':''}`;
 }
 function members(){
   const active=data.members.filter(m=>m.active);
@@ -1415,7 +1417,9 @@ function members(){
     <div class="roster-tools p-form"><label>Daire, isim veya telefon<input type="search" data-roster-search autocomplete="off" placeholder="Daire veya kişi ara"></label>
     <label>Filtre<select data-roster-filter><option value="">Tüm kayıtlar</option>
     ${blocks.map(b=>`<option value="${h(b)}">${h(b)} Blok · ${[...units].filter(u=>u.startsWith(b+'-')).length} daire</option>`).join('')}
-    <option value="missing">Telefon eksik</option><option value="noPassword">Şifre yok</option><option value="initial">İlk giriş bekleniyor</option><option value="approval">Onay bekleyenler</option>
+    <option value="missing">Telefon eksik</option><option value="noPassword">Şifre yok</option><option value="initial">İlk giriş bekleniyor</option>
+    ${active.some(m=>m.approvalId)?'<option value="approval">İlk giriş onayı bekleyenler</option>':''}
+    <option value="managementPending">Bekleyen yönetim yetkileri</option>
     <option value="owner">Kat malikleri</option><option value="tenant">Kiracılar</option></select></label></div>
     <p role="status" data-roster-result hidden></p>`;
   return card('Sakin ekle',form('addResident',input('name','Ad soyad')+tel+kindsSelect()+input('unit','Daire numarası veya kodu','text','','maxlength="32"')+
@@ -1436,9 +1440,10 @@ function memberItem(r){
           <div role="alert"></div>
         </form>`:''}
         ${form('resetResident',initialField()+'<small>Yeni şifreyi yalnızca bu sakinle paylaşın. Eski şifre ve açık oturumlar iptal edilir.</small>',!r.active?'Erişimi yeniden aç':r.enrolled?'Şifreyi sıfırla':'İlk şifreyi belirle',r.id)}
+        ${canConfirmManagement(r)?op('approveManagement',r.id,'Yönetim erişimini onayla'):''}
         ${r.management?op('revokeManagement',r.id,'Yönetim erişimini kaldır'):''}
         ${r.active?op('disable',r.id,'Erişimi kapat'):''}</details>`;
-      return `<div class="member-id"><span class="unit-mark">${h(r.unit)}</span><span><strong>${h(r.name)}</strong><small>${labels[r.kind]} · ${h(displayPhone(r.phone))}</small>${r.management?'<small class="management-status">'+(r.management==='pending'?'Yönetim erişimi · İlk giriş onayı bekleniyor':'Yönetim erişimi etkin')+'</small>':''}</span>
+      return `<div class="member-id"><span class="unit-mark">${h(r.unit)}</span><span><strong>${h(r.name)}</strong><small>${labels[r.kind]} · ${h(displayPhone(r.phone))}</small>${r.management?'<small class="management-status">'+(r.management==='pending'?(r.initial?'Yönetim yetkisi · Kişisel şifre bekleniyor':'Yönetim yetkisi · Onay bekliyor'):'Yönetim erişimi etkin')+'</small>':''}</span>
         ${status?`<em data-stage="${r.active&&r.enrolled?'active':'missing'}">${status}</em>`:''}</div>
         ${edit}<details><summary>Hesap türünü düzenle</summary>${form('kind',kindsSelect(r.kind),'Kaydet',r.id)}</details>${access}`;
 
@@ -1451,7 +1456,7 @@ function filterRoster(e){
   document.querySelectorAll('.page-members .p-item').forEach((item,i)=>{
     const r=data.members[i];
     const match=!mode||(mode==='missing'?r.active&&!r.phone:mode==='noPassword'?r.active&&r.phone&&!r.enrolled:mode==='initial'?r.active&&r.enrolled&&r.initial:mode==='approval'?r.active&&!!r.approvalId:
-      ['owner','tenant'].includes(mode)?mode===r.kind:r.unit.startsWith(mode+'-'));
+      mode==='managementPending'?r.active&&r.management==='pending':['owner','tenant'].includes(mode)?mode===r.kind:r.unit.startsWith(mode+'-'));
     item.hidden=!match||![r.unit,r.name,displayPhone(r.phone)].some(v=>rosterKey(v).includes(key));
     if(!item.hidden)count++;
   });
@@ -1969,9 +1974,9 @@ async function go(k,replace=false){
 }
 function openModal(type,extra){state.modal={type,...extra};render()}
 // Roster edits have already been committed when this starts. A retry only reads.
-const rosterEdits=new Set(['revokeManagement','contact','kind','resetResident','disable','addResident','firstDecision']);
+const rosterEdits=new Set(['approveManagement','revokeManagement','contact','kind','resetResident','disable','addResident','firstDecision']);
 async function refreshRoster(actionName,id){
-  const locate=()=>[...app.querySelectorAll('.page-members form[data-api],.page-members [data-op="disable"]')]
+  const locate=()=>[...app.querySelectorAll('.page-members form[data-api],.page-members [data-op]')]
     .find(f=>(f.dataset.api||f.dataset.op)===actionName&&f.dataset.id===(id||''));
   const current=locate();
   if(current){
@@ -2261,6 +2266,12 @@ document.addEventListener('click',async e=>{
   if(cmd){
     if(cmd==='management'){await showManagement(managementView?.month);return;}
     if(cmd==='reload'){await queue;location.reload();return;}
+    if(cmd==='approveManagement'){
+      const person=data.members?.find(m=>m.id===id);
+      if(!canConfirmManagement(person)||!confirm(person.unit+' · '+person.name+'\nKayıtlı numaradan kimliği doğruladıysanız salt okunur yönetim erişimini onaylayın. Bu yetki diğer dairelerin borçlarını da gösterir.'))return;
+      try{b.disabled=true;await action(cmd,{id,confirmManagement:true})}catch(err){toast(err.message)}finally{b.disabled=false}
+      return;
+    }
     const prompts={revokeManagement:'Yönetim paneli erişimi kaldırılsın mı? Sakin hesabı açık kalacak.',remind:'Uygun kişilere telefon hatırlatması gönderilsin mi?',disable:'Sakin erişimi ve tüm oturumları kapatılsın mı?',paid:cmd==='paid'?duesConfirm(id):''};
     if(prompts[cmd]&&!confirm(prompts[cmd]))return;
     try{b.disabled=true;await action(cmd,{id});b.disabled=false}catch(err){toast(err.message);b.disabled=false;}
