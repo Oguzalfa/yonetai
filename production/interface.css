@@ -1984,25 +1984,20 @@ dialog[data-transfer-dialog]::backdrop{background:rgba(9,27,53,.45)}
 #app .page-dues .pm-saved p{margin-top:8px}
 
 /* Minyatür • the labels carry the accessible names, the artwork is decorative. */
-i.ym-mini.ym-system{--sheet:url(/assets/miniatures-system.webp);--cols:100%;--step:0%}
-i.ym-mini.ym-home{--sheet:url(/assets/miniatures.webp);--cols:300%;--step:50%}
-i.ym-mini.ym-office{--sheet:url(/assets/miniatures-office.webp);--cols:400%;--step:33.333333%}
+.ym-system{--ym-sheet:url(/assets/miniatures-system.webp);--ym-cols:100%;--ym-step:0%}
+.ym-home{--ym-sheet:url(/assets/miniatures.webp);--ym-cols:300%;--ym-step:50%}
+.ym-notices{--ym-sheet:url(/assets/miniatures-notices.webp);--ym-cols:300%;--ym-step:50%}
+.ym-office{--ym-sheet:url(/assets/miniatures-office.webp);--ym-cols:400%;--ym-step:33.333333%}
+.ym-finance{--ym-sheet:url(/assets/miniatures-finance.webp)}
+.ym-actions{--ym-sheet:url(/assets/miniatures-actions.webp)}
+.ym-finance,.ym-actions{--ym-cols:416%;--ym-step:32.1%;--ym-inset:2%}
+.ym-x1{--ym-col:1}.ym-x2{--ym-col:2}.ym-x3{--ym-col:3}
+.ym-y1{--ym-row:1}.ym-y2{--ym-row:2}.ym-y3{--ym-row:3}
 .p-shell i.ym-mini,dialog i.ym-mini{
   display:block;flex:none;pointer-events:none;width:var(--ym-size,26px);height:var(--ym-size,26px);
-  background:var(--sheet) calc(var(--col,0)*var(--step)) calc(var(--row,0)*var(--step)) / var(--cols) var(--cols) no-repeat;
+  background:var(--ym-sheet) calc(var(--ym-inset,0%) + var(--ym-col,0)*var(--ym-step)) calc(var(--ym-inset,0%) + var(--ym-row,0)*var(--ym-step)) / var(--ym-cols) var(--ym-cols) no-repeat;
   mix-blend-mode:multiply;border-radius:0
 }
-.ym-home:is(.ym-cell-1,.ym-cell-4,.ym-cell-7),
-.ym-office:is(.ym-cell-1,.ym-cell-5,.ym-cell-9,.ym-cell-13){--col:1}
-.ym-home:is(.ym-cell-2,.ym-cell-5,.ym-cell-8),
-.ym-office:is(.ym-cell-2,.ym-cell-6,.ym-cell-10,.ym-cell-14){--col:2}
-.ym-office:is(.ym-cell-3,.ym-cell-7,.ym-cell-11,.ym-cell-15){--col:3}
-.ym-home:is(.ym-cell-3,.ym-cell-4,.ym-cell-5),
-.ym-office:is(.ym-cell-4,.ym-cell-5,.ym-cell-6,.ym-cell-7){--row:1}
-.ym-home:is(.ym-cell-6,.ym-cell-7,.ym-cell-8),
-.ym-office:is(.ym-cell-8,.ym-cell-9,.ym-cell-10,.ym-cell-11){--row:2}
-.ym-office:is(.ym-cell-12,.ym-cell-13,.ym-cell-14,.ym-cell-15){--row:3}
-
 #app .yportal .p-foot button{--ym-size:30px;gap:4px;padding-block:5px}
 #app .yportal .p-foot button.chosen{background:transparent;color:#12366d}
 #app .yportal .p-foot button.chosen:before{top:-6px;width:30px;height:3px;border-radius:0 0 4px 4px}
@@ -2032,4 +2027,50 @@ i.ym-mini.ym-office{--sheet:url(/assets/miniatures-office.webp);--cols:400%;--st
 @media(max-height:480px) and (orientation:landscape){
   #app .yportal .p-foot button{--ym-size:24px}
   #app .yportal .p-foot button.chosen:before{top:-3px}
+}
+
+/* Keep the technical channel accessible below the building inbox. */
+#app .p-shell .support-link[data-go="support"]{
+  --ym-size:20px;margin:0;min-height:44px;padding:8px 13px;gap:7px;
+  background:transparent;border:0;border-radius:0;border-top:1px solid #e1e8f0;
+  color:#4a6482;font-size:12px;font-weight:550;line-height:1.35;text-align:left
+}
+#app .p-shell .support-link[data-go="support"] span{flex:1;min-width:0}
+#app .p-shell .support-link[data-go="support"] small{font-size:11px;white-space:nowrap}
+#app .p-shell .support-link[data-go="support"]:hover{background:#f1f6fc;color:#123d75}
+#app .p-shell main.page-tickets>.support-link[data-go="support"]{
+  grid-column:1/-1;width:auto;justify-self:start;align-self:start;max-width:100%;
+  border:0;border-radius:9px;margin-top:5px;min-width:0
+}
+#app .p-shell .ya-work .support-link[data-go="support"]{padding:7px 0 0}
+#app .p-shell .yr-building-request{
+  --ym-size:28px;min-height:54px;width:100%;gap:10px;padding:10px var(--yr-gutter);
+  border-radius:0;font-size:14px;font-weight:700;background:#f2f6fc;color:#153b6c;text-align:left
+}
+#app .p-shell .yr-building-request span{flex:1}
+#app .p-shell .yr-building-request:hover{background:#e6effb}
+#app .p-shell .page-tickets .p-item p{overflow-wrap:anywhere;white-space:pre-wrap}
+#app .p-shell .page-tickets .support-tools{--ym-size:22px}
+#app .p-shell .page-tickets h2{overflow-wrap:anywhere}
+#app .p-shell .dir-options .dir-link[data-go="support"]:not(.chosen){
+  --ym-size:21px;font-size:12px;color:#526a85;font-weight:550
+}
+#app .p-shell .dir-options .dir-link[data-go="tickets"]{font-weight:700}
+#app .sy .sy-case>span:first-child{min-width:0}
+#app .sy .sy-case b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#app .sy .sy-case.sy-technical{font-size:12px;color:#4a6380;padding-block:6px}
+#app .sy .sy-metrics button:first-child .ym-mini{mix-blend-mode:normal;border-radius:7px}
+#app .sy .sy-quick,#app .sy .sy-link{--ym-size:22px}
+#app .p-shell .page-alerts .n-sign,#app .p-shell .page-news .news-icon{--ym-size:24px}
+#app .p-shell .h-bell{--ym-size:24px}
+#app .p-shell .pm-file .ym-mini{mix-blend-mode:normal;border-radius:5px}
+@media(min-width:851px){
+  #app .yportal .p-head .ys-site i.ym-mini{
+    background:var(--ym-sheet) 0 0/var(--ym-cols) var(--ym-cols) no-repeat;
+    border:0;width:25px;height:25px;border-radius:0
+  }
+}
+@media(max-width:850px){
+  #app .yportal .p-head .ys-site i.ym-mini{display:none!important}
+  #app .sy .sy-metrics{--ym-size:22px}
 }

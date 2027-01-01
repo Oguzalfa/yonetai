@@ -12,9 +12,9 @@
     var voteFields=['eligibleVotes','presentVotes','yesVotes','noVotes','abstainVotes'];
     var statusNames={draft:'Hazırlık taslağı',reviewed:'Taslak kontrol edildi',decision_confirmed:'Toplantı sonucu beyan edildi',signed_copy_recorded:'İmzalı nüsha referansı var',book_reference_recorded:'Defter referansı var'};
     var intents=[
-      ['meeting_pack','Toplantı yapacağız','Çağrı, gündem, teslim çizelgesi, hazirun ve karar taslağı.','calendar'],
-      ['manager_election','Yönetici seçeceğiz','Seçim gündemi, aday ve dönem, gerçek sonuçlar, imza alanları.','users'],
-      ['house_rules','Bina kurallarını düzenleyeceğiz','Kullanım kuralları önerisi, görüşme ve karar hazırlığı.','building']
+      ['meeting_pack','Toplantı yapacağız','Çağrı, gündem, teslim çizelgesi, hazirun ve karar taslağı.','uiMeeting'],
+      ['manager_election','Yönetici seçeceğiz','Seçim gündemi, aday ve dönem, gerçek sonuçlar, imza alanları.','uiElection'],
+      ['house_rules','Bina kurallarını düzenleyeceğiz','Kullanım kuralları önerisi, görüşme ve karar hazırlığı.','shield']
     ];
     function context() {var plan=host.plan();return {tenantId:'demo-yonetir',buildingId:'cinar-park',role:host.state().role,actorName:host.actor(),planCode:plan.planCode,planVersion:plan.planVersion};}
     function allowed() {return roles.includes(host.state().role);}
@@ -38,14 +38,14 @@
     function lockedNotice() {
       if(canWrite())return '';
       var plan=context(), entitled=root.YonetirPlans.hasFeature(plan.planCode,'documents.guided_preparation',plan.planVersion);
-      return '<div class="doc-notice">'+icon('shield',18)+'<div><strong>'+(!entitled?'Evrak hazırlığı güncel Pro / Premium kapsamındadır.':'Bu hesap evrakları inceleyebilir.')+'</strong><p>'+(!entitled?'Önceki evrakları ve çıktılarını incelemeye devam edebilirsiniz. Yönetici demo paket kapsamını güncelleyebilir.':'Hazırlığı yönetici veya danışman, karar ve fiziksel kayıt beyanlarını yönetici yapar.')+'</p>'+(!entitled?'<button class="btn" type="button" data-go="premium">Paket kapsamını incele</button>':'')+'</div></div>';
+      return '<div class="doc-notice">'+icon('uiLock',18)+'<div><strong>'+(!entitled?'Evrak hazırlığı güncel Pro / Premium kapsamındadır.':'Bu hesap evrakları inceleyebilir.')+'</strong><p>'+(!entitled?'Önceki evrakları ve çıktılarını incelemeye devam edebilirsiniz. Yönetici demo paket kapsamını güncelleyebilir.':'Hazırlığı yönetici veya danışman, karar ve fiziksel kayıt beyanlarını yönetici yapar.')+'</p>'+(!entitled?'<button class="btn" type="button" data-go="premium">Paket kapsamını incele</button>':'')+'</div></div>';
     }
     function introduction() {
       return '<section class="doc-hero"><span class="doc-kicker">PRO · EVRAK VE DEFTER</span><h2>Ne yapmanız gerektiğini bilin.<br>İmzalanacak evrakı birlikte hazırlayın.</h2><p>Binanın yönetim planını ve yapılacak işi kaydedin. Asistan eksik bilgileri gösterir; çağrı, gündem ve karar hazırlığını çıktı alınabilir bir pakete dönüştürür.</p><ol class="doc-steps"><li><b>1</b> Bilgileri tamamla</li><li><b>2</b> Taslağı kontrol et</li><li><b>3</b> Yazdır ve imzala</li><li><b>4</b> Defter izini kaydet</li></ol></section>';
     }
     function list() {
       var rows=records().slice().reverse();
-      return '<section class="doc-panel"><div class="doc-section-head"><div><h2>Evrak dosyaları</h2><p>Hazırlık, gerçek toplantı sonucu ve fiziksel kayıt izleri.</p></div><span class="doc-count">'+rows.length+'</span></div>'+(rows.length?'<div class="doc-records">'+rows.map(function(record){return '<button type="button" class="doc-record" data-action="docSelect" data-id="'+h(record.id)+'"><span class="doc-icon">'+icon('file',20)+'</span><span><strong>'+h(record.title)+'</strong><small>'+h(record.fields.buildingName||'Bina bilgisi bekleniyor')+' · İçerik '+record.revision+'</small></span><span class="doc-status">'+h(statusLabel(record))+'</span>'+icon('chevron',16)+'</button>';}).join('')+'</div>':'<div class="doc-empty">'+icon('file',30)+'<h3>İlk evrak dosyanızı hazırlayın</h3><p>Yukarıdan yapılacak işi seçin. Bilmediğiniz alanları boş bırakıp hazırlığa devam edebilirsiniz.</p></div>')+'</section>';
+      return '<section class="doc-panel"><div class="doc-section-head"><div><h2>Evrak dosyaları</h2><p>Hazırlık, gerçek toplantı sonucu ve fiziksel kayıt izleri.</p></div><span class="doc-count">'+rows.length+'</span></div>'+(rows.length?'<div class="doc-records">'+rows.map(function(record){return '<button type="button" class="doc-record" data-action="docSelect" data-id="'+h(record.id)+'"><span class="doc-icon">'+icon('file',20)+'</span><span><strong>'+h(record.title)+'</strong><small>'+h(record.fields.buildingName||'Bina bilgisi bekleniyor')+' · İçerik '+record.revision+'</small></span><span class="doc-status">'+h(statusLabel(record))+'</span>'+icon('chevron',16)+'</button>';}).join('')+'</div>':'<div class="doc-empty">'+icon('uiFolder',30)+'<h3>İlk evrak dosyanızı hazırlayın</h3><p>Yukarıdan yapılacak işi seçin. Bilmediğiniz alanları boş bırakıp hazırlığa devam edebilirsiniz.</p></div>')+'</section>';
     }
     function home() {
       return introduction()+lockedNotice()+'<div class="doc-intents">'+intents.map(function(intent){return '<button type="button" data-action="docNew" data-id="'+intent[0]+'"'+(!canWrite()?' disabled':'')+'><span class="doc-icon">'+icon(intent[3],22)+'</span><h3>'+h(intent[1])+'</h3><p>'+h(intent[2])+'</p><span class="doc-start">Hazırlığa başla '+icon('arrow',16)+'</span></button>';}).join('')+'</div>'+(editor?'<p class="doc-resume">Kaydedilmemiş formunuz bu oturumda duruyor. '+actionButton('Hazırlığa dön','docResume')+'</p>':'')+list();
@@ -72,7 +72,7 @@
     }
     function guidance(record) {
       var ready=domain.readiness(record);
-      return '<section class="doc-panel doc-guidance"><h3>'+icon('spark',20)+' Sıradaki hazırlık</h3>'+(ready.missingFields.length?'<p>Kontrolden önce tamamlanacak bilgiler:</p><ul>'+ready.missingFields.map(function(item){return '<li>'+h(item.label)+'</li>';}).join('')+'</ul>':'<p>Şablonun temel alanları tamam. Yönetici taslağı ve dayanaklarını kontrol edebilir.</p>')+(ready.warnings.length?'<details open><summary>Bu dosyada dikkat edilecekler</summary><ul>'+ready.warnings.map(function(item){return '<li>'+h(item.message)+'</li>';}).join('')+'</ul></details>':'')+'<p class="doc-help">Kaynak: 634 sayılı KMK m.28–36. Kontrol tarihi: 10 Aralık 2026. Hukuki geçerlilik ve belge gerçekliği otomatik değerlendirilmez.</p></section>';
+      return '<section class="doc-panel doc-guidance"><h3>'+icon('checklist',20)+' Sıradaki hazırlık</h3>'+(ready.missingFields.length?'<p>Kontrolden önce tamamlanacak bilgiler:</p><ul>'+ready.missingFields.map(function(item){return '<li>'+h(item.label)+'</li>';}).join('')+'</ul>':'<p>Şablonun temel alanları tamam. Yönetici taslağı ve dayanaklarını kontrol edebilir.</p>')+(ready.warnings.length?'<details open><summary>Bu dosyada dikkat edilecekler</summary><ul>'+ready.warnings.map(function(item){return '<li>'+h(item.message)+'</li>';}).join('')+'</ul></details>':'')+'<p class="doc-help">Kaynak: 634 sayılı KMK m.28–36. Kontrol tarihi: 10 Aralık 2026. Hukuki geçerlilik ve belge gerçekliği otomatik değerlendirilmez.</p></section>';
     }
     function reviewForms(record) {
       if(!canApprove())return '';

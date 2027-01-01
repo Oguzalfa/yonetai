@@ -37,15 +37,15 @@
     function actions(item,ctx) {
       if (!included(ctx) || item.stage === 'closed') return [];
       var list = [], role = ctx.role, stage = item.stage, debt = item.topic === 'debt';
-      if (role === 'advisor' && ['intake','reconciliation','reminder'].includes(stage)) list.push(['Kontrolü ' + (item.reviewedAt ? 'güncelle' : 'tamamla'),'svcReview','file']);
+      if (role === 'advisor' && ['intake','reconciliation','reminder'].includes(stage)) list.push(['Kontrolü ' + (item.reviewedAt ? 'güncelle' : 'tamamla'),'svcReview','uiAudit']);
       if (role === 'advisor' && debt && item.balanceCents > 0 && item.reviewedAt && ['reconciliation','reminder'].includes(stage)) list.push([item.reminderDraft ? 'Taslağı düzenle' : 'Ödeme iletişimi taslağı','svcReminder','message']);
-      if (['advisor','lawyer'].includes(role) && item.reviewedAt && !['closed','outcome'].includes(stage)) list.push([item.costProposal ? 'Masraf önerisini güncelle' : 'Masraf önerisi oluştur','svcCost','wallet']);
+      if (['advisor','lawyer'].includes(role) && item.reviewedAt && !['closed','outcome'].includes(stage)) list.push([item.costProposal ? 'Masraf önerisini güncelle' : 'Masraf önerisi oluştur','svcCost','uiBudget']);
       if (role === 'admin' && item.reviewedAt && item.costProposal && !item.legalScopeApproved && ['reconciliation','reminder','legal_review','notice','enforcement'].includes(stage) && (!debt || item.balanceCents > 0)) list.unshift(['Kapsam ve bütçeyi onayla','svcApprove','check']);
-      if (role === 'lawyer' && item.legalScopeApproved && ['legal_review','notice','enforcement'].includes(stage)) list.unshift([item.legalReview ? 'Hukuki incelemeyi güncelle' : 'Hukuki inceleme yap','svcLegal','shield']);
-      if (role === 'lawyer' && legalReady(item) && ['legal_review','notice','enforcement'].includes(stage)) list.push(['Dış işlem referansı ekle','svcExternal','file']);
-      if (role === 'admin' && debt && item.balanceCents > 0) list.push(['Tahsilat kaydı ekle','svcPayment','credit']);
-      if (['advisor','lawyer'].includes(role)) list.push(['Takip notu ekle','svcNote','message']);
-      if ((!debt || item.balanceCents === 0) && role === (hasLegalHistory(item) ? 'lawyer' : 'advisor')) list.unshift(['Dosyayı sonuçlandır','svcClose','check']);
+      if (role === 'lawyer' && item.legalScopeApproved && ['legal_review','notice','enforcement'].includes(stage)) list.unshift([item.legalReview ? 'Hukuki incelemeyi güncelle' : 'Hukuki inceleme yap','svcLegal','uiScales']);
+      if (role === 'lawyer' && legalReady(item) && ['legal_review','notice','enforcement'].includes(stage)) list.push(['Dış işlem referansı ekle','svcExternal','uiLink']);
+      if (role === 'admin' && debt && item.balanceCents > 0) list.push(['Tahsilat kaydı ekle','svcPayment','wallet']);
+      if (['advisor','lawyer'].includes(role)) list.push(['Takip notu ekle','svcNote','pen']);
+      if ((!debt || item.balanceCents === 0) && role === (hasLegalHistory(item) ? 'lawyer' : 'advisor')) list.unshift(['Dosyayı sonuçlandır','svcClose','uiArchive']);
       return list;
     }
     function nextStep(item) {
@@ -64,15 +64,15 @@
       var catalog=plans.listPlans(ctx.planVersion);
       var rows=[['Mali kayıt ve denetçi erişimi','audit.evidence_access'],['Atanmış danışman','advisory.assigned_advisor'],['Ödeme takibi ve bildirim koordinasyonu','collections.operational_followup'],['Avukata aktarım ve hukuk takibi','legal.case_handoff'],['Aylık mali kontrol','audit.monthly_control']];
       return '<section class="svc-scope"><div class="svc-scope-copy"><span class="svc-kicker">' + h(plan.displayName.toLocaleUpperCase('tr-TR')) + '</span><h2>Yönetim Danışmanlığı<br>ve Süreç Takibi</h2><p>Yönetici, danışman ve avukatın sorumlulukları aynı dosyada. Her aşamanın dayanağı, onayı ve sıradaki işi görünür.</p><div class="svc-scope-tags"><span>Danışman takibi</span><span>Yönetici onayı</span><span>Avukat incelemesi</span></div></div><div class="svc-scope-price"><span>' + (plan.unitAmountCents === null ? 'Hizmet kapsamına göre' : 'Bağımsız bölüm / ay') + '</span><strong>' + (plan.unitAmountCents === null ? 'Özel teklif' : money(plan.unitAmountCents)) + '</strong><p>Avukatlık ve dış işlem giderleri yönetici onaylı ayrı masraf bütçesiyle takip edilir. Vergi niteliği sözleşmede belirlenir.</p><button type="button" class="btn" data-go="premium">Paket hesabı ve kontroller ' + icon('arrow',15) + '</button></div></section>' +
-        '<details class="svc-packages"><summary><span>' + icon('building',18) + ' Paket kapsamını karşılaştır</span><span>Temel · Premium · Kurumsal ' + icon('chevron',16) + '</span></summary><div class="svc-package-table"><table><caption>Paket başına yönetim hizmeti kapsamı</caption><thead><tr><th scope="col">Hizmet</th>' + catalog.map(function(p){return '<th scope="col">' + h(p.name) + '<small>' + (p.unitAmountCents === null ? 'Özel kapsam' : money(p.unitAmountCents) + ' / bölüm / ay') + '</small></th>';}).join('') + '</tr></thead><tbody>' + rows.map(function(row){return '<tr><th scope="row">' + h(row[0]) + '</th>' + catalog.map(function(p){return '<td>' + (plans.hasFeature(p.code,row[1],p.version) ? 'Dahil' : 'Premium kapsamında') + '</td>';}).join('') + '</tr>';}).join('') + '<tr><th scope="row">Avukatlık, noter, tebligat ve harçlar</th><td>Ayrı kapsam</td><td>Onaylı ayrı masraf</td><td>Onaylı ayrı masraf</td></tr></tbody></table></div><p>Kapsam sürümü ' + h(plan.version) + '. Premium 250 TL danışmanlık, ödeme takibi, hukuk koordinasyonu ve aylık mali kontrolü içerir. Ekip ve saha kapasitesi sözleşmede tanımlanır.</p></details>' +
-        (!available ? '<div class="svc-plan-notice">' + icon('shield',18) + '<span>Seçili paket: <strong>' + h(plan.name) + '</strong>. Önceki dosyalar incelemeye açıktır. Yeni danışmanlık işlemleri için Premium kapsamı gerekir.</span></div>' : '');
+        '<details class="svc-packages"><summary><span>' + icon('uiLayers',18) + ' Paket kapsamını karşılaştır</span><span>Temel · Premium · Kurumsal ' + icon('chevron',16) + '</span></summary><div class="svc-package-table"><table><caption>Paket başına yönetim hizmeti kapsamı</caption><thead><tr><th scope="col">Hizmet</th>' + catalog.map(function(p){return '<th scope="col">' + h(p.name) + '<small>' + (p.unitAmountCents === null ? 'Özel kapsam' : money(p.unitAmountCents) + ' / bölüm / ay') + '</small></th>';}).join('') + '</tr></thead><tbody>' + rows.map(function(row){return '<tr><th scope="row">' + h(row[0]) + '</th>' + catalog.map(function(p){return '<td>' + (plans.hasFeature(p.code,row[1],p.version) ? 'Dahil' : 'Premium kapsamında') + '</td>';}).join('') + '</tr>';}).join('') + '<tr><th scope="row">Avukatlık, noter, tebligat ve harçlar</th><td>Ayrı kapsam</td><td>Onaylı ayrı masraf</td><td>Onaylı ayrı masraf</td></tr></tbody></table></div><p>Kapsam sürümü ' + h(plan.version) + '. Premium 250 TL danışmanlık, ödeme takibi, hukuk koordinasyonu ve aylık mali kontrolü içerir. Ekip ve saha kapasitesi sözleşmede tanımlanır.</p></details>' +
+        (!available ? '<div class="svc-plan-notice">' + icon('uiLock',18) + '<span>Seçili paket: <strong>' + h(plan.name) + '</strong>. Önceki dosyalar incelemeye açıktır. Yeni danışmanlık işlemleri için Premium kapsamı gerekir.</span></div>' : '');
     }
     function metrics(summary) {
       return '<div class="svc-metrics">' + [
-        ['Açık dosya',summary.openCount,'Danışmanlık ve ödeme takibi','file'],
-        ['Kalan dosya borcu',money(summary.totalBalanceCents),'Örnek ödeme kayıtlarına göre','wallet'],
+        ['Açık dosya',summary.openCount,'Danışmanlık ve ödeme takibi','uiFolder'],
+        ['Kalan dosya borcu',money(summary.totalBalanceCents),'Örnek ödeme kayıtlarına göre','uiCalculator'],
         ['Yönetici değerlendirmesi',summary.pendingApproval,'Kapsam / masraf onayı bekliyor','clock'],
-        ['Hukuki süreç',summary.legalCount,'Avukatla takip edilen dosyalar','shield']
+        ['Hukuki süreç',summary.legalCount,'Avukatla takip edilen dosyalar','uiScales']
       ].map(function (m) {return '<div class="svc-metric"><span>' + h(m[0]) + icon(m[3],17) + '</span><strong>' + h(m[1]) + '</strong><small>' + h(m[2]) + '</small></div>';}).join('') + '</div>';
     }
     function progress(item) {
@@ -109,7 +109,7 @@
     }
     function legalRecords(item) {
       var review = item.legalReview, external = item.externalRecords || [];
-      var content = review ? '<div class="svc-review-result"><span>' + icon('shield',19) + '</span><div><strong>' + (review.route === 'notice' ? 'İhtar / tebligat yönü' : review.route === 'enforcement' ? 'İcra / dava yönü' : 'Danışmana geri iletildi') + '</strong><p>' + h(review.note) + '</p></div></div>' : '<p class="svc-empty-copy">' + (item.legalScopeApproved ? 'Yönetici onayı alındı. Atanmış avukatın incelemesi bekleniyor.' : 'Gerekli görüldüğünde yönetici onayından sonra avukat incelemesi açılır.') + '</p>';
+      var content = review ? '<div class="svc-review-result"><span>' + icon('uiScales',19) + '</span><div><strong>' + (review.route === 'notice' ? 'İhtar / tebligat yönü' : review.route === 'enforcement' ? 'İcra / dava yönü' : 'Danışmana geri iletildi') + '</strong><p>' + h(review.note) + '</p></div></div>' : '<p class="svc-empty-copy">' + (item.legalScopeApproved ? 'Yönetici onayı alındı. Atanmış avukatın incelemesi bekleniyor.' : 'Gerekli görüldüğünde yönetici onayından sonra avukat incelemesi açılır.') + '</p>';
       if (external.length) content += '<ol class="svc-external-list">' + external.map(function (record) {return '<li><div>' + badge(externalKinds[record.kind] || record.kind,'legal') + '<time>' + date(record.date) + '</time></div><strong>' + h(record.reference) + '</strong><p>' + h(record.note) + '</p><small>' + h(record.recordedBy) + ' · ' + time(record.recordedAt) + '</small></li>';}).join('') + '</ol>';
       content += '<p class="svc-small-note">Dış işlem, yetkili kişi tarafından ilgili kanalda yürütülür. Uygulama referansı ve takip notunu saklar; tebligat göndermez, icra veya dava başlatmaz.</p>';
       return section('Hukuki inceleme ve dış kayıtlar','Avukat değerlendirmesi ve dışarıda yürütülen işlemlerin izi.',content);
@@ -122,13 +122,13 @@
     function notesAndHistory(item,events) {
       var notes = item.notes || [], relevant = events.filter(function (event) {return (event.caseId || event.entityId) === item.id;}).slice().reverse();
       var content = notes.length ? '<div class="svc-notes">' + notes.slice().reverse().map(function (note) {return '<article><p>' + h(note.message) + '</p><small>' + h(note.actorName) + ' · ' + time(note.createdAt) + '</small></article>';}).join('') + '</div>' : '<p class="svc-empty-copy">Danışman veya avukatın takip notları burada görünecek.</p>';
-      content += '<details class="svc-history"><summary>İşlem geçmişi <span>' + relevant.length + ' kayıt</span>' + icon('chevron',15) + '</summary><ol>' + relevant.map(function (event) {return '<li><span>' + icon('file',14) + '</span><div><strong>' + h(event.summary) + '</strong><small>' + h(event.actorName) + ' · ' + time(event.createdAt) + '</small></div></li>';}).join('') + '</ol></details>';
+      content += '<details class="svc-history"><summary>İşlem geçmişi <span>' + relevant.length + ' kayıt</span>' + icon('chevron',15) + '</summary><ol>' + relevant.map(function (event) {return '<li><span>' + icon('history',14) + '</span><div><strong>' + h(event.summary) + '</strong><small>' + h(event.actorName) + ' · ' + time(event.createdAt) + '</small></div></li>';}).join('') + '</ol></details>';
       return section('Takip notları','Dosyanın gelişimi ve sorumluların açıklamaları.',content);
     }
     function caseDetail(item,events,ctx) {
       var next = nextStep(item), controls = actions(item,ctx), closed = item.stage === 'closed';
       var html = '<article class="svc-case-detail" id="svc-case-detail" data-stage="' + h(item.stage) + '" tabindex="-1"><header class="svc-detail-header"><div><span class="svc-kicker">' + h(item.unit) + ' · ' + (item.topic === 'debt' ? 'ÖDEME VE BORÇ TAKİBİ' : 'YÖNETİM DANIŞMANLIĞI') + '</span><h2>' + h(item.title) + '</h2></div>' + stageBadge(item) + '</header>' + progress(item);
-      if (closed) html += '<section class="svc-closed"><span>' + icon('check',23) + '</span><div><h3>Dosya sonuçlandırıldı</h3><p>' + h(item.closureNote) + '</p></div></section>';
+      if (closed) html += '<section class="svc-closed"><span>' + icon('uiArchive',23) + '</span><div><h3>Dosya sonuçlandırıldı</h3><p>' + h(item.closureNote) + '</p></div></section>';
       else html += '<section class="svc-next"><span class="svc-next-icon">' + icon('arrow',20) + '</span><div><span>SIRADAKİ ADIM · ' + h(next.owner.toLocaleUpperCase('tr-TR')) + '</span><p>' + h(item.nextAction || next.text) + '</p>' + (item.nextDueOn ? '<small>Manuel takip tarihi: ' + date(item.nextDueOn) + '</small>' : '') + '</div></section>';
       if (controls.length) html += '<div class="svc-case-actions" aria-label="Dosya işlemleri">' + controls.map(function (control,index) {return button(control[0],control[1],item.id,index === 0,control[2]);}).join('') + '</div>';
       if (item.topic === 'debt') html += '<div class="svc-balance"><div><span>Başlangıç borcu</span><strong>' + money(item.principalCents) + '</strong></div><div><span>Kaydedilen tahsilat</span><strong>' + money(item.paidCents) + '</strong></div><div><span>Kalan dosya borcu</span><strong data-svc-balance data-cents="' + item.balanceCents + '">' + money(item.balanceCents) + '</strong></div></div>';
@@ -144,7 +144,7 @@
       var canCreate = included(ctx) && ['admin','advisor'].includes(ctx.role);
       var heading = helpers.title('YÖNETİM HİZMETLERİ','Danışmanlık merkezi',roleNames[ctx.role] + ' çalışma alanı · Yönetim, ödeme takibi ve hukuki koordinasyon',canCreate ? button('Yeni dosya','svcNewCase',null,true,'plus') : '');
       var html = '<div class="svc-workspace">' + heading + scopeCard(ctx) + metrics(summary);
-      if (!selected) html += '<section class="svc-empty"><span>' + icon('file',30) + '</span><h2>İlk dosyaya hazır</h2><p>Bir yönetim danışmanlığı konusu veya ödeme takip dosyası oluşturun. Sorumlular ve dayanaklar aynı akışta toplansın.</p>' + (canCreate ? button('Yeni dosya oluştur','svcNewCase',null,true,'plus') : '') + '</section>';
+      if (!selected) html += '<section class="svc-empty"><span>' + icon('uiFolder',30) + '</span><h2>İlk dosyaya hazır</h2><p>Bir yönetim danışmanlığı konusu veya ödeme takip dosyası oluşturun. Sorumlular ve dayanaklar aynı akışta toplansın.</p>' + (canCreate ? button('Yeni dosya oluştur','svcNewCase',null,true,'plus') : '') + '</section>';
       else html += '<div class="svc-case-layout">' + casePicker(data.cases,selected) + caseDetail(selected,data.events,ctx) + '</div>';
       return html + '<footer class="svc-demo-footer">' + badge('DEMO') + '<span>Örnek kayıtlar ve rol akışları. Gerçek ödeme, mesaj gönderimi veya hukuki başvuru yapılmaz.</span></footer></div>';
     }

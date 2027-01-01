@@ -11,7 +11,7 @@ function updateBadge(){
   const n=unread(),el=document.querySelector('.h-bell');
   if(el){
     el.setAttribute('aria-label','Bildirimler · '+n+' okunmamış');
-    el.innerHTML=icon('bell',21)+(n?`<b>${n>99?'99+':n}</b>`:'');
+    el.innerHTML=miniature('alerts')+(n?`<b>${n>99?'99+':n}</b>`:'');
   }
   for(const count of document.querySelectorAll('[data-unread-number]'))count.textContent=n;
   const row=document.querySelector('[data-inbox-row]'),empty=document.querySelector('[data-tasks-empty]');
@@ -57,9 +57,9 @@ async function allowPush(){
   render();
 }
 const inboxKinds={
-  decision:['Karar','file'],vote:['Oylama','check'],result:['Sonuç','chart'],meeting:['Toplantı','users'],
-  charge:['Aidat','wallet'],due:['Hatırlatma','clock'],plan:['İş planı','calendar'],rule:['Kural','shield'],
-  incident:['Daire','building'],notice:['Duyuru','mail'],reply:['Yanıt','message'],request:['Talep','tool'],report:['Giderler','chart']
+  decision:['Karar','governance'],vote:['Oylama','decisions'],result:['Sonuç','voteResult'],meeting:['Toplantı','meeting'],
+  charge:['Aidat','dues'],due:['Hatırlatma','clock'],plan:['İş planı','annual'],rule:['Kural','rules'],
+  incident:['Daire','incident'],notice:['Duyuru','news'],reply:['Yanıt','reply'],request:['Talep','tickets'],report:['Giderler','outflow']
 };
 const inboxGroups={board:['decision','vote','result','meeting'],money:['charge','due']};
 let unreadOnly=false, sentGroup='all';
@@ -68,7 +68,9 @@ function inboxGroup(r){
 }
 const centralNotice=r=>['charge','due'].includes(r.topic)&&r.title.startsWith('Merkezi sistem');
 function inboxSummary(r,track){
-  const [kind,sign]=inboxKinds[r.topic]||['Bildirim','bell'];
+  const [kind,sign]=centralNotice(r)?['Merkezi sistem','central']:
+    r.route==='support'?(r.topic==='reply'?['Teknik destek yanıtı','techReply']:['Uygulama teknik desteği','support']):
+    inboxKinds[r.topic]||['Bildirim','alerts'];
   let status=r.seen?'Okundu':'Yeni',caption='';
   if(track){
     const people=r.recipients, read=people.filter(x=>x.seen).length;
@@ -77,8 +79,8 @@ function inboxSummary(r,track){
     if(r.topic==='vote')status+=' · '+people.filter(x=>x.voted).length+' oy';
   }
   return `<summary>
-    <i class="n-sign" data-topic="${h(r.topic)}">${icon(sign,20)}</i>
-    <span class="n-info"><small>${centralNotice(r)?"Merkezi sistem":kind}<time>${stamp(r.created)}</time></small>
+    <i class="n-sign" data-topic="${h(r.topic)}">${miniature(sign)}</i>
+    <span class="n-info"><small>${kind}<time>${stamp(r.created)}</time></small>
       <b>${h(r.title)}</b>${caption?`<span class="n-caption">${caption}</span>`:''}</span>
     <span class="n-state">${status}</span>${icon('chevron',17)}
   </summary>`;

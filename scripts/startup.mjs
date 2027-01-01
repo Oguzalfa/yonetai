@@ -27,7 +27,7 @@ export async function startup(html){
    stylesText=stylesText.replaceAll(uri,image);
  }
  // Panel-only icon sheets stay independently cacheable across app updates.
- for(const name of ['miniatures','miniatures-office','miniatures-system']){
+ for(const name of ['miniatures','miniatures-office','miniatures-system','miniatures-finance','miniatures-actions','miniatures-notices']){
    const url=await emit(name,await readFile('production/'+name+'.webp'),'webp');
    stylesText=stylesText.replaceAll('/assets/'+name+'.webp',url);
  }

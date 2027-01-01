@@ -106,7 +106,7 @@ function ownersAction(name){
   documentController.action('docNew',templates[name]);
 }
 function advisoryTeaser() {
-  return '<section class="gov-teaser"><span class="gov-teaser-icon">'+icon('users',22)+'</span><div><strong>Yönetim danışmanlığı ve süreç takibi</strong><p>Danışman, yönetici ve avukatla ödeme ve süreç takibi.</p></div><button type="button" class="btn" data-go="advisory">Dosya merkezini aç '+icon('arrow',15)+'</button></section>';
+  return '<section class="gov-teaser"><span class="gov-teaser-icon">'+miniature('advisory')+'</span><div><strong>Yönetim danışmanlığı ve süreç takibi</strong><p>Danışman, yönetici ve avukatla ödeme ve süreç takibi.</p></div><button type="button" class="btn" data-go="advisory">Dosya merkezini aç '+icon('arrow',15)+'</button></section>';
 }
 function governanceTeaser() {
   if (!governanceStore || governanceStorageError) return '';
@@ -122,7 +122,7 @@ function governanceSearch(query) {
   var term = String(query || '').trim().toLocaleLowerCase('tr-TR');
   if (!term) return '<div class="empty">İncelemek istediğiniz gider veya tedarikçiyi yazın.</div>';
   var rows = governanceDomain.select(governanceStore,governanceContext()).expenses.filter(function(e){return (e.title + ' ' + e.supplier).toLocaleLowerCase('tr-TR').includes(term);});
-  return rows.length ? '<div class="records-list search-results">' + rows.map(function(e){return '<button type="button" class="record-row result-row" data-action="govDetail" data-id="' + esc(e.id) + '"><span class="record-icon">' + icon('file',18) + '</span><span class="record-main"><strong>' + esc(e.title) + '</strong><small>' + esc(e.supplier) + ' · ' + governanceUI.money(e.amountCents) + '</small></span>' + icon('arrow',15) + '</button>';}).join('') + '</div>' : '<div class="empty">Seçili dönemde eşleşen gider yok.</div>';
+  return rows.length ? '<div class="records-list search-results">' + rows.map(function(e){return '<button type="button" class="record-row result-row" data-action="govDetail" data-id="' + esc(e.id) + '"><span class="record-icon">' + miniature('expenses') + '</span><span class="record-main"><strong>' + esc(e.title) + '</strong><small>' + esc(e.supplier) + ' · ' + governanceUI.money(e.amountCents) + '</small></span>' + icon('arrow',15) + '</button>';}).join('') + '</div>' : '<div class="empty">Seçili dönemde eşleşen gider yok.</div>';
 }
 function changeGovernancePeriod(value) {
   if (!['admin','auditor'].includes(state.role)) return;

@@ -16,9 +16,9 @@
     ['Defter izini kaydet', 'İmzalı nüsha ve fiziksel defter referansını birlikte saklayın.']
   ];
   var INTENTS = [
-    {title: 'Toplantı yapacağız', publicTitle: 'Toplantı hazırlığı', description: 'Çağrı, gündem, katılım çizelgesi ve karar taslağı.', symbol: 'calendar', action: 'ownerMeeting'},
-    {title: 'Yönetici seçeceğiz', publicTitle: 'Yönetici seçimi', description: 'Aday, görev dönemi, seçim gündemi ve imza alanları.', symbol: 'users', action: 'ownerElection'},
-    {title: 'Bina kurallarını düzenleyeceğiz', publicTitle: 'Bina kuralları', description: 'Ortak alan kullanımı için gerekçeli kural önerileri.', symbol: 'building', action: 'ownerRules'}
+    {title: 'Toplantı yapacağız', publicTitle: 'Toplantı hazırlığı', description: 'Çağrı, gündem, katılım çizelgesi ve karar taslağı.', symbol: 'uiMeeting', action: 'ownerMeeting'},
+    {title: 'Yönetici seçeceğiz', publicTitle: 'Yönetici seçimi', description: 'Aday, görev dönemi, seçim gündemi ve imza alanları.', symbol: 'uiElection', action: 'ownerElection'},
+    {title: 'Bina kurallarını düzenleyeceğiz', publicTitle: 'Bina kuralları', description: 'Ortak alan kullanımı için gerekçeli kural önerileri.', symbol: 'shield', action: 'ownerRules'}
   ];
   var FALLBACK_RULES = [
     {id:'plan', title:'Binanın yönetim planı', body:'Hazırlık sırasında binaya ait kayıtlı yönetim planını ve ilgili hükümleri inceleyin.', article:'Dayanak hazırlığı'},
@@ -53,15 +53,15 @@
     }
 
     function preparation() {
-      return '<section class="owners-panel owners-preparation"><div class="owners-section-head"><div><h2>Başlamadan önce</h2><p>Binanızın dayanaklarını bir araya getirin.</p></div>' + icon('file', 21) + '</div><ol class="owners-preparation-list">' + PREPARATION.map(function (item, index) {
+      return '<section class="owners-panel owners-preparation"><div class="owners-section-head"><div><h2>Başlamadan önce</h2><p>Binanızın dayanaklarını bir araya getirin.</p></div>' + icon('checklist', 21) + '</div><ol class="owners-preparation-list">' + PREPARATION.map(function (item, index) {
         return '<li><span class="owners-preparation-number">' + (index + 1) + '</span><div><h3>' + h(item[0]) + '</h3><p>' + h(item[1]) + '</p></div></li>';
       }).join('') + '</ol></section>';
     }
 
     function workflow() {
-      return '<section class="owners-panel owners-workflow"><div class="owners-section-head"><div><h2>Karar ve evrak akışı</h2><p>Her aşamanın kaydı ayrı tutulur.</p></div>' + icon('print', 21) + '</div><ol class="owners-steps">' + STEPS.map(function (step, index) {
+      return '<section class="owners-panel owners-workflow"><div class="owners-section-head"><div><h2>Karar ve evrak akışı</h2><p>Her aşamanın kaydı ayrı tutulur.</p></div>' + icon('uiFlow', 21) + '</div><ol class="owners-steps">' + STEPS.map(function (step, index) {
         return '<li><span>' + (index + 1) + '</span><h3>' + h(step[0]) + '</h3><p>' + h(step[1]) + '</p></li>';
-      }).join('') + '</ol><div class="owners-workflow-note">' + icon('file', 16) + '<p>Karar taslağı, toplantıda alınan karar ve imzalı nüsha ayrı aşamalardır. Çıktı almak, toplantının veya imzanın gerçekleştiğini doğrulamaz.</p></div></section>';
+      }).join('') + '</ol><div class="owners-workflow-note">' + icon('uiInfo', 16) + '<p>Karar taslağı, toplantıda alınan karar ve imzalı nüsha ayrı aşamalardır. Çıktı almak, toplantının veya imzanın gerçekleştiğini doğrulamaz.</p></div></section>';
     }
 
     function rulesSection(options) {
@@ -76,12 +76,12 @@
 
     function shortcuts(role) {
       var items = [];
-      if (role !== 'field') items.push(linkButton('Oylama ve tutanak', 'decisions', 'users'));
-      if (['admin','auditor'].includes(role)) items.push(linkButton('Kararlar ve defter', 'governance', 'file'));
-      if (role === 'admin') items.push(linkButton('Masraf takibi', 'expenses', 'wallet'));
+      if (role !== 'field') items.push(linkButton('Oylama ve tutanak', 'decisions', 'poll'));
+      if (['admin','auditor'].includes(role)) items.push(linkButton('Kararlar ve defter', 'governance', 'uiBook'));
+      if (role === 'admin') items.push(linkButton('Masraf takibi', 'expenses', 'uiOutgoing'));
       if (['admin','resident','field'].includes(role)) items.push(linkButton('Yıllık iş planı', 'annual', 'calendar'));
-      if (['admin','advisor','auditor','lawyer'].includes(role)) items.push(linkButton('Evrak Asistanı', 'paperwork', 'file'));
-      if (['admin','resident'].includes(role)) items.push(linkButton('Paylaşılan belgeler', 'documents', 'building'));
+      if (['admin','advisor','auditor','lawyer'].includes(role)) items.push(linkButton('Evrak Asistanı', 'paperwork', 'pen'));
+      if (['admin','resident'].includes(role)) items.push(linkButton('Paylaşılan belgeler', 'documents', 'uiShare'));
       if (!items.length) return '';
       return '<section class="owners-related"><div class="owners-section-head"><div><h2>İlgili çalışma alanları</h2><p>Hazırlığınızı kayıtlarınızla birlikte takip edin.</p></div></div><div class="owners-shortcuts">' + items.join('') + '</div></section>';
     }
@@ -96,7 +96,7 @@
       // setupHtml is produced by the host's trusted setup renderer, never from an input field.
       var setup = typeof options.setupHtml === 'string' && options.setupHtml ? '<div class="owners-setup-slot">' + options.setupHtml + '</div>' : '';
       var voting = options.role === 'field' ? '' : '<section class="owners-panel owners-voting-callout"><div><h2>Oylamadan imzalı tutanağa</h2><p>Katılımı, oy dağılımını ve imza kayıtlarını aynı dosyada takip edin.</p></div><button type="button" class="btn primary" data-go="decisions">'+(canPrepare?'Oylama ve tutanakları aç':'Oylamaları gör')+' '+icon('arrow',16)+'</button></section>';
-      var context = '<div class="owners-context"><span>' + icon('building', 18) + h(buildingName || 'Bina yönetimi rehberi') + '</span><span>' + icon('file', 16) + ' Yönetim planı ve kanun dayanakları</span></div>';
+      var context = '<div class="owners-context"><span>' + icon('building', 18) + h(buildingName || 'Bina yönetimi rehberi') + '</span><span>' + icon('uiScales', 16) + ' Yönetim planı ve kanun dayanakları</span></div>';
       return '<div class="owners-guide' + (publicView ? ' owners-public' : '') + '">' + header + setup + context + intentCards(canPrepare) + voting + '<div class="owners-preparation-grid">' + preparation() + workflow() + '</div>' + rulesSection(options) + shortcuts(options.role) + '</div>';
     }
 

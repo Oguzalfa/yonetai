@@ -8,7 +8,7 @@ function bankPage(){
  const b=bankState;
  const history=b.history===null?'<button class="p-btn" data-bank="history">Aktarım geçmişini göster</button>':list(b.history,x=>`<strong>${h(x.unit?bankDebtLabel(x):x.category)}</strong><p>${h(x.account)} · ${day(x.date)} · ${money(x.cents)}</p>`);
  const picker=`<div class="p-form"><label>Hesap adı<input id="bank-account" maxlength="64" value="${h(b.account)}" placeholder="Örn. Apartman TL hesabı"></label>
- <label class="bank-file">${icon('file',24)}Excel veya CSV seç<input id="bank-file" type="file" accept=".xlsx,.csv,.txt,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"></label>
+ <label class="bank-file">${miniature('statement')}Excel veya CSV seç<input id="bank-file" type="file" accept=".xlsx,.csv,.txt,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"></label>
  <small>TL hesap ekstresi · XLSX veya CSV · En fazla 5 MB ve 500 hareket. Eski XLS dosyalarını XLSX olarak kaydedin.</small>
  <small>Dosya cihazda okunur. Önizlemede eşleştirme için seçilen sütunlar sunucuya iletilir. Hesap adı olarak IBAN yazmayın.</small></div>`;
  return `<div class="bank"><h1>Banka hareketleri</h1><div class="bank-top">${card('Ekstre yükle',picker)}${card('Son 100 kayıt',`<div class="bank-history">${history}</div>`)}</div>
