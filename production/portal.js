@@ -108,14 +108,15 @@ const glyph=k=>glyphs[k]||pages[k][1];
 // order of the cells, left to right, in each of the two WebP sheets.
 const miniatures=new Map();
 for(const [sheet,names] of [
-  ['home',['home','dues','tickets','news','menu','central','balance','bank','receipt']],
+  ['home',['building','dues','tickets','news','menu','central','balance','bank','receipt']],
   ['office',['members','support','alerts','account','wallet','clock','decisions','key',
              'studio','annual','rules','paperwork','advisory','audit','phone','governance']]
 ]){
   names.forEach((name,index)=>miniatures.set(name,'ym-'+sheet+' ym-cell-'+index));
 }
+miniatures.set('system','ym-system');
 const miniAliases={
-  building:'home',expenses:'receipt',arrears:'clock',owners:'key',finance:'wallet',
+  home:platform?'system':'building',expenses:'receipt',arrears:'clock',owners:'key',finance:'wallet',
   messages:'phone',documents:'menu',droplet:'central',message:'tickets',history:'balance',
   headset:'support',file:'menu',outflow:'receipt',calendar:'annual',poll:'decisions'
 };
