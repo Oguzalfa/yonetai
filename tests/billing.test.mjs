@@ -48,7 +48,7 @@ test('dues waivers, separate central bills and unit-scoped payment data',async t
     await pg.query(`insert into people(building,role,name,kind,unit,phone,secret)
       values ('arslan',$1,$2,$3,$4,$5,$6)`,
       [unit?'resident':'admin','Test '+index,kind,unit,phone,fixtureSecret(password)]);
-    return (await call('','login',{privacy:'2027-01-01.2',password,phone})).auth;
+    return (await call('','login',{privacy:'2027-01-01.3',password,phone})).auth;
   }
   await pg.exec('set role yonetir_app');
   const admin=await account('family',null),owner=await account('owner','A-05');

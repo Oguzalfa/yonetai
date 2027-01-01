@@ -35,7 +35,7 @@ test('One sign-in, separate platform setup, personal credentials and scoped admi
    return res.data;
   };
  }
- const login=(c,n,p,code=200)=>c('login',{phone:'500000000'+n,password:p,privacy:'2027-01-01.2'},code);
+ const login=(c,n,p,code=200)=>c('login',{phone:'500000000'+n,password:p,privacy:'2027-01-01.3'},code);
  const setup=client(),manager=client(),home=client(),another=client();
  await login(manager,1,password);
  await login(home,2,password);
@@ -49,6 +49,7 @@ test('One sign-in, separate platform setup, personal credentials and scoped admi
  await login(another,3,starter);
  assert.deepEqual(await setup('load'),{requirePassword:true,platformSetup:true});
  await setup('feed',{},403);
+ await setup('homeScreen',{person:platform,event:'opened'},403);
  await setup('endSessions',{id:primary},403);
  await setup('password',{old:starter,password:'smallphrase'},400);
  const pending=await setup('password',{old:starter,password:personal});
@@ -100,7 +101,49 @@ test('One sign-in, separate platform setup, personal credentials and scoped admi
  assert.equal((await system('load')).system.accounts.find(a=>a.id===resident).sessions,0);
  assert.equal((await manager('load')).members.length,1);
  await pg.exec('reset role;grant select on activity to yonetir_app;set role yonetir_app;');
- assert.ok((await system('load')).system.accounts.find(a=>a.id===platform).lastLogin);
+ assert.equal(dashboard.system.accounts.find(a=>a.id===primary).loginKnown,false);
+ const activityFor=async person=>(await system('load')).system.accounts.find(a=>a.id===person);
+ assert.ok((await activityFor(platform)).lastLogin);
+ assert.equal((await activityFor(resident)).homeOpenedAt,null);
+ await home('homeScreen',{person:resident,event:'opened'},401);
+ await login(home,2,password);
+ await home('homeScreen',{person:primary,event:'installed'},403);
+ await home('homeScreen',{person:resident,event:'prompt'},400);
+ await home('homeScreen',{person:resident,event:'installed'});
+ await home('homeScreen',{person:resident,event:'opened'});
+ const recorded=await activityFor(resident);
+ assert.ok(recorded.homeOpenedAt && recorded.homeInstalledAt && recorded.lastLogin);
+ assert.equal(recorded.pushDevices,0);
+ assert.equal(recorded.pushActivatedAt,null);
+ assert.equal((await activityFor(primary)).homeInstalledAt,null);
+ const sample=id=>({subscription:{endpoint:'https://fcm.googleapis.com/test-'+id,keys:{p256dh:'a'.repeat(87),auth:'b'.repeat(22)}}});
+ await home('subscribe',{subscription:{endpoint:'invalid'}},400);
+ assert.equal((await activityFor(resident)).pushActivatedAt,null);
+ for(const id of [1,1,2])await home('subscribe',sample(id));
+ await home('homeScreen',{person:resident,event:'opened'});
+ const registered=await activityFor(resident);
+ assert.equal(registered.pushDevices,2);
+ assert.deepEqual(registered.homeOpenedAt,recorded.homeOpenedAt);
+ assert.ok(registered.pushActivatedAt);
+ assert.ok(!JSON.stringify(registered).includes('googleapis'));
+ for(const view of [await manager('load'),await home('load')]){
+   assert.equal(view.system,undefined);
+   assert.doesNotMatch(JSON.stringify(view),/homeOpenedAt|homeInstalledAt|pushDevices|pushActivatedAt|lastLogin/);
+ }
+ await home('unsubscribe',sample(1));
+ assert.equal((await activityFor(resident)).pushDevices,1);
+ await home('unsubscribe',sample(2));
+ const removed=await activityFor(resident);
+ assert.equal(removed.pushDevices,0);
+ assert.deepEqual(removed.pushActivatedAt,registered.pushActivatedAt);
+ const observations=await pg.query(`select count(*)::int as n from activity where person=$1 and action in ('homeOpened','homeInstalled','pushActivated')`,[resident]);
+ assert.equal(observations.rows[0].n,3);
+ // A replacement occupant keeps no previous login or device history.
+ await manager('resetResident',{id:resident,password:randomUUID()});
+ await manager('contact',{id:resident,name:'Yeni kişi',phone:'5000000079',previousName:'Örnek sakin',previousPhone:'5000000002'});
+ const replacement=await activityFor(resident);
+ for(const key of ['lastLogin','homeOpenedAt','homeInstalledAt','pushActivatedAt'])assert.equal(replacement[key],null);
+ assert.equal(replacement.pushDevices,0);
 });
 test('Sign-in has one shared phone form; system capabilities come from the server',async()=>{
  const entry=await readFile('production/entry.js','utf8');

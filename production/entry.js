@@ -6,12 +6,30 @@ const files=JSON.parse(document.currentScript.dataset.files);
 // This browser preference contains no account or subscription data.
 const installGuide=(()=>{
   const mode=window.matchMedia?.('(display-mode: standalone)')||{matches:false};
+  // Only a standalone launch counts as an open. Fullscreen, a guide view
+  // or accepting the installation prompt do not confirm that the app ran.
+  const openedStandalone=mode.matches||navigator.standalone===true;
+  const reported=new Set();
+  let person=null;
+  function report(event){
+    if(!person||reported.has(event))return;
+    reported.add(event);
+    // Best effort. The API also checks the signed-in account against person
+    // so that a cookie change in a different tab cannot reassign this event.
+    api('homeScreen',{event,person}).catch(()=>{});
+  }
   const key='yonetir-setup-after-v1';
   const routedLaunch=!!(location.search||location.hash);
   let deferred=null,offered=false,installed=false,after=0;
   try{after=Number(localStorage.getItem(key))||0}catch{}
   const guide={
     update(){},
+    panelReady(id){
+      if(id!==person)reported.clear();
+      person=id;
+      if(openedStandalone)report('opened');
+    },
+    disconnect(){person=null;reported.clear();guide.update=()=>{};},
     get standalone(){return installed||mode.matches||!!navigator.standalone||!!window.matchMedia?.('(display-mode: fullscreen), (display-mode: minimal-ui), (display-mode: window-controls-overlay)')?.matches},
     get offered(){return offered},
     get native(){return !!deferred},
@@ -43,7 +61,11 @@ const installGuide=(()=>{
     if(guide.standalone||typeof event.prompt!=='function')return;
     event.preventDefault();offered=true;deferred=event;guide.update();
   });
-  window.addEventListener('appinstalled',()=>{installed=true;deferred=null;guide.update()});
+  window.addEventListener('appinstalled',()=>{
+    installed=true;deferred=null;
+    report('installed');
+    guide.update();
+  });
   mode.addEventListener?.('change',()=>guide.update());
   return guide;
 })();
@@ -250,7 +272,7 @@ function login(){
         </button>
       </div>
       <label class="read-notice">
-        <input type="checkbox" name="privacy" value="2027-01-01.2" required autocomplete="off">
+        <input type="checkbox" name="privacy" value="2027-01-01.3" required autocomplete="off">
         <span><a href="/gizlilik.html#aydinlatma" target="_blank" rel="noopener">KVKK Aydınlatma Metni</a>’ni okudum.</span>
       </label>
       <div role="alert"></div>
@@ -335,6 +357,7 @@ function markSession(yes){
 // Reuse the existing sign-in hint solely to dismiss stale views in other tabs.
 // It never grants access. The server still authenticates every private request.
 function clearPanel(){
+  installGuide.disconnect();
   try{
     sessionStorage.removeItem('bank-result');
     sessionStorage.removeItem('checkout-charge');
@@ -363,6 +386,7 @@ async function start(){
    await Promise.all([asset('css'),asset('core')]);
    await window.openYonetir({installGuide,app,h,api,input,tel,submit,logo,data,asset,paths});
    mark('panel-ready');
+   installGuide.panelReady(data.user.id);
  }catch(e){
    if(e.status===401){markSession(false);login();return}
    app.innerHTML='<section class="p-wait" role="alert"><strong>PIST | Yönetir</strong><span>Bağlantı kurulamadı.</span><a href="">Yeniden dene</a></section>';

@@ -672,11 +672,40 @@ const systemFilter={query:'',status:''};
 let systemBusy=false;
 const systemName=a=>a.id===user.id||a.role==='platform'?'Sistem admini':a.role==='admin'?'Bina yöneticisi':labels[a.kind]||'Sakin';
 const systemStatus=a=>!a.active?'Pasif':!a.enrolled?'Giriş tanımsız':a.initial?'İlk giriş':'Etkin';
+// A missing observation is not evidence of a rejected permission or an uninstall.
+function systemActivity(a){
+  const recorded=v=>typeof v==='string'&&Number.isFinite(Date.parse(v))?v:null;
+  const last=recorded(a.lastLogin),installed=recorded(a.homeInstalledAt),opened=recorded(a.homeOpenedAt);
+  const devices=Number.isSafeInteger(a.pushDevices)&&a.pushDevices>=0?a.pushDevices:null;
+  return {
+    last,installed,opened,devices,activated:recorded(a.pushActivatedAt),
+    login:last?true:a.loginKnown===false?null:false,
+    home:installed||opened?true:(a.homeKnown??a.loginKnown)===false?null:false,
+    push:devices===null?null:devices>0
+  };
+}
+const systemSignals=[
+  ['login','history','Giriş yapanlar','Giriş kaydı olmayanlar'],
+  ['home','home','Ana ekran kaydı','Ana ekran kaydı olmayanlar'],
+  ['push','bell','Bildirim aboneleri','Bildirim aboneliği olmayanlar']
+];
+function systemQuickFilters(accounts){
+  const activity=accounts.map(systemActivity);
+  return systemSignals.map(([key,glyph,label])=>{
+    const available=activity.some(r=>r[key]!==null);
+    const count=activity.filter(r=>r[key]===true).length;
+    return `<button type="button" data-sys-filter="${key}" aria-pressed="${systemFilter.status===key}" ${available?'':'disabled'}>
+      ${icon(glyph,17)}<span>${label}</span><strong>${available?count:'—'}</strong>
+    </button>`;
+  }).join('');
+}
 function systemRows(accounts){
   const words=normalizeTerm(systemFilter.query).split(/\s+/).filter(Boolean);
   const mode=systemFilter.status;
   const rows=accounts.filter(a=>{
     if(mode==='active'&&!a.active||mode==='online'&&!(a.sessions>0)||mode==='pending'&&(!a.active||a.enrolled&&!a.initial)||mode==='inactive'&&a.active)return false;
+    const signal=systemSignals.find(([key])=>mode===key||mode==='no-'+key);
+    if(signal&&systemActivity(a)[signal[0]]!==(mode===signal[0]))return false;
     const text=normalizeTerm([a.name,a.unit,systemName(a),systemStatus(a)].join(' '));
     return words.every(word=>text.includes(word));
   });
@@ -684,19 +713,28 @@ function systemRows(accounts){
   const formatter=new Intl.DateTimeFormat('tr-TR',{timeZone:'Europe/Istanbul',day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
   const html=rows.map(a=>{
     const resident=a.role==='resident'&&memberIds.has(a.id);
-    const opened=Number(a.sessions)||0;
-    const last=a.lastLogin&&Number.isFinite(Date.parse(a.lastLogin))?formatter.format(new Date(a.lastLogin)):'Giriş kaydı yok';
+    const openedSessions=Number(a.sessions)||0;
+    const {last,login,installed,opened,home,devices,activated}=systemActivity(a);
+    const date=v=>h(formatter.format(new Date(v)));
+    const missing=known=>known===null?'Bilgi alınamadı':'Kayıt yok';
+    const evidence=(opened?`<span>Açılış · ${date(opened)}</span>`:'')+
+      (installed?`<span>Kurulum onayı · ${date(installed)}</span>`:'');
+    const subscription=devices===null?'Bilgi alınamadı':devices===0?'Abonelik yok':devices+' cihaz kayıtlı';
     const badge=systemStatus(a);
     const owner=a.id===user.id;
     const display=h(a.name);
     return `<li class="sy-row">
-      <div class="sy-account"><strong>${display}${owner?' (siz)':''}</strong><small>${h([a.unit,systemName(a)].filter(Boolean).join(' · '))}</small></div>
-      <span class="sy-status" data-tone="${a.active?badge==='Etkin'?'ok':'wait':'off'}">${badge}</span>
-      <div class="sy-history"><small>Son giriş</small>${h(last)}</div>
-      <div class="sy-sessions">${icon('history',14)} ${opened} açık oturum</div>
+      <div class="sy-account">
+        <strong>${display}${owner?' (siz)':''}</strong>
+        <small>${h([a.unit,systemName(a)].filter(Boolean).join(' · '))}</small>
+        <span class="sy-status" data-tone="${a.active?badge==='Etkin'?'ok':'wait':'off'}">${badge}</span>
+      </div>
+      <div class="sy-evidence"><small>Son giriş</small><div>${last?date(last):missing(login)}<small class="sy-sessions">${openedSessions} açık oturum</small></div></div>
+      <div class="sy-evidence"><small>Ana ekran</small><div>${evidence||missing(home)}</div></div>
+      <div class="sy-evidence"><small>Bildirim</small><div class="${devices>0?'sy-subscribed':''}">${subscription}${activated?`<small>İlk kayıt · ${date(activated)}</small>`:""}</div></div>
       <div class="sy-actions">
         ${resident?`<button type="button" data-go="members" data-support-member="${h(a.id)}" aria-label="${display} hesabını yönet">Yönet ${icon('chevron',14)}</button>`:''}
-        ${!owner&&opened>0?`<button type="button" data-sys-end="${h(a.id)}" aria-label="${display} için oturumları kapat">Oturumları kapat</button>`:''}
+        ${!owner&&openedSessions>0?`<button type="button" data-sys-end="${h(a.id)}" aria-label="${display} için oturumları kapat">Oturumları kapat</button>`:''}
       </div>
     </li>`;
   }).join('');
@@ -710,7 +748,8 @@ function systemHome(){
   const open=accounts.reduce((sum,a)=>sum+(Number(a.sessions)||0),0);
   const cases=data.requests.filter(r=>isSupport(r)&&r.status!=='Tamamlandı').slice(0,3);
   const current=sites.find(s=>s.id===user.building)||sites.find(s=>s.name===user.site);
-  const options=[['','Tüm hesaplar'],['active','Aktif hesaplar'],['online','Açık oturumu olanlar'],['pending','İlk giriş bekleyenler'],['inactive','Pasif hesaplar']];
+  const options=[['','Tüm hesaplar'],['active','Aktif hesaplar'],['online','Açık oturumu olanlar'],['pending','İlk giriş bekleyenler'],['inactive','Pasif hesaplar'],
+    ...systemSignals.flatMap(([key,,positive,negative])=>[[key,positive],['no-'+key,negative]])];
   const rows=systemRows(accounts);
   return `<div class="sy">
     <div class="sy-heading">
@@ -749,6 +788,13 @@ function systemHome(){
           <select data-sys-status aria-label="Hesap durumu">${options.map(([value,label])=>`<option value="${value}" ${value===systemFilter.status?'selected':''}>${label}</option>`).join('')}</select>
         </div>
       </div>
+      <div class="sy-quick" role="group" aria-label="Hesapları kullanıma göre filtrele">${systemQuickFilters(accounts)}</div>
+      <details class="sy-explain">
+        <summary>Bu kayıtlar ne anlama geliyor?</summary>
+        <p>Sayılar tüm hesapları kapsar. Son giriş, başarılı telefon ve şifre doğrulamasını gösterir. Açık oturum, kişinin şu an çevrimiçi olduğu anlamına gelmez.</p>
+        <p>Ana ekran sütununda ilk kurulum onayı ve uygulamanın kendi penceresinde ilk açılışı gösterilir. Önceki kurulumlar görünmeyebilir. Kayıt, uygulamanın hâlâ yüklü olduğunu göstermez.</p>
+        <p>Bildirim sayısı, etkin aboneliği olan hesapları gösterir. İlk kayıt tarihi, abonelik sonlanınca da görünür. Bir hesabın birden çok kayıtlı cihazı olabilir. Telefonun anlık izin durumu ve bildirim teslimi ayrıca doğrulanamaz. Saatler Türkiye saatidir.</p>
+      </details>
       <ul data-sys-rows>${rows.html}</ul>
       <p class="sy-empty" data-sys-empty ${rows.total?'hidden':''}>Eşleşen hesap yok.</p>
     </section>
@@ -768,6 +814,7 @@ function wireSystem(){
     list.innerHTML=result.html;
     root.querySelector('[data-sys-empty]').hidden=result.total>0;
     root.querySelector('[data-sys-count]').textContent=result.total;
+    for(const b of root.querySelectorAll('.sy-quick button'))b.setAttribute('aria-pressed',String(filter.value===b.dataset.sysFilter));
     pending(systemBusy);
   }
   query.oninput=search;filter.onchange=search;
@@ -776,6 +823,11 @@ function wireSystem(){
     const button=e.target.closest('button');
     if(!button)return;
     if(button.hasAttribute('data-sys-filter')){
+      if(button.closest('.sy-quick')){
+        filter.value=filter.value===button.dataset.sysFilter?'':button.dataset.sysFilter;
+        search();
+        return;
+      }
       filter.value=button.dataset.sysFilter;query.value='';search();
       root.querySelector('.sy-directory').scrollIntoView({block:'start'});
       filter.focus({preventScroll:true});
