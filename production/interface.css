@@ -867,7 +867,6 @@ body:has(.yportal){background:#f4f7fb;color:#132f52}
  #app .yportal .p-side .dir-account{border-top:1px solid var(--line);margin:10px 0;padding:10px 0 0}
  #app .yportal .ys-mark{margin-top:auto;padding:20px 8px 0;text-align:center;font-size:13px}
  #app .yportal .ys-mark>div{overflow:hidden;border-radius:8px;position:relative;height:80px;margin:0 auto 8px;max-width:174px}
- #app .yportal .ys-mark img.street{display:block;position:static;width:100%;height:100%;object-fit:cover;filter:grayscale(1) sepia(.5) hue-rotate(177deg) saturate(1.8);opacity:.65;mask-image:linear-gradient(0deg,#000 0%,#000 55%,transparent 97%)}
  #app .yportal .p-foot{display:none}
 }
 @media(min-width:851px) and (max-width:1199px){#app .yportal{--rail:193px;--pad:17px}#app .yportal .p-side{padding-inline:9px}#app .yportal .p-head>div:last-child{gap:10px}#app .yportal .h-person span,#app .yportal .h-person svg{display:none}}
@@ -889,7 +888,6 @@ body:has(.yportal){background:#f4f7fb;color:#132f52}
 @media(max-width:360px){#app .yportal .p-head .h-brand i{display:none}#app .yportal{--pad:11px}}
 #app .yportal .p-side .ys-mark b{color:#264465;display:block;margin-bottom:2px}
 #app .yportal .p-side .ys-mark{position:relative;display:block}
-#app .yportal .ys-mark>div{mask-image:linear-gradient(to bottom,transparent 0%,#000 30%,#000 94%,transparent)}
 #app .yportal .p-head .ys-site i img{display:none}
 #app .yportal .page-home :is(.ya,.yr-home) :is(button,select,summary,input){font-family:"Yonetir Sans",sans-serif}
 @media(max-width:850px){
@@ -1469,4 +1467,32 @@ dialog.ya-dialog.ya-doc{max-width:min(758px,95vw);width:min(758px,95vw)}
 }
 @media print {
   .ya .ya-main,.yr-home .yr-hero { background-image:none }
+}
+
+/* The same Istanbul scene accompanies the heading on small screens and the desktop rail. */
+#app .yportal .ys-scene{overflow:hidden;border-radius:9px;pointer-events:none;flex:none}
+#app .yportal .ys-scene img.street{display:block;position:static;width:100%;height:auto;max-width:100%;filter:saturate(.78);opacity:1}
+#app .yportal .ys-scene:not([data-light=night]){mask-image:linear-gradient(180deg,transparent,#000 32%,#000 96%,#0009)}
+#app .yportal .ys-scene[data-light=night]{background:#122b4e}
+#app .yportal .ys-mark b,.ya .ya-title>div:first-child{min-width:0;overflow-wrap:anywhere}
+#app .yportal .page-home .ys-scene{display:none}
+@media(max-width:850px){
+ #app .yportal .page-home .ys-scene{display:block;width:110px;aspect-ratio:540/248;border-radius:7px}
+ .ya .ya-title>div:first-child,.yr-home .yr-title>div:first-child{flex:1;min-width:0}
+ .yr-home .yr-title{flex-wrap:nowrap}
+}
+@container(max-width:625px){
+ .ya .ya-title p{display:block;margin-top:3px;font-size:12px}
+ .ya .ya-title h1,.yr-home .yr-title h1{font-size:clamp(18px,5.25vw,22px)}
+ #app .yportal .ya-title .ys-scene{width:100px}
+ #app .yportal .yr-title .ys-scene{width:clamp(68px,20vw,98px)}
+ .yr-home .yr-title .yr-new{flex:none}
+}
+@container(max-width:350px){
+ .yr-home .yr-title{display:grid;grid-template-columns:1fr auto;row-gap:6px}
+ .yr-home .yr-title>div{display:contents}
+ .yr-home .yr-title h1{grid-column:1;grid-row:1}
+ .yr-home .yr-title small{grid-column:1;grid-row:2;margin:0}
+ #app .yportal .yr-title .ys-scene{grid-column:2;grid-row:1;justify-self:center;width:85px}
+ .yr-home .yr-title .yr-new{grid-column:2;grid-row:2}
 }

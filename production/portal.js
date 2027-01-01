@@ -266,7 +266,10 @@ let cachedStreet;
 function streetscape(light){
   if(cachedStreet?.light===light)return cachedStreet.markup;
   const repeat=(n,fn)=>Array.from({length:n},(_,i)=>fn(i)).join('');
-  const night=light==='night',sunset=light==='evening';
+  const night=light==='night',sunset=light==='evening',morning=light==='morning';
+  const sky=night?['#10274c','#4c7097']:sunset?['#a6b6d2','#ffcc98']:morning?['#c4deee','#fff0cc']:['#92c8ec','#e7f4ff'];
+  const sun=morning?'#ffc465':sunset?'#ff9556':'#fff8cf';
+  const sunY=morning?107:sunset?126:57;
   const floor=(i,variant)=>{
     const blind=(i+variant)%3===0;
     const left=variant?10:69;
@@ -331,14 +334,16 @@ function streetscape(light){
   const distant=night?'#294866':sunset?'#e4b596':'#a2c8d1';
   const drawing=`<svg viewBox="0 0 540 248" xmlns="http://www.w3.org/2000/svg">
     <defs>
+      <linearGradient id="sky" x2="0" y2="1"><stop stop-color="${sky[0]}"/><stop offset="1" stop-color="${sky[1]}"/></linearGradient>
       <linearGradient id="water"><stop stop-color="${night?'#32608b':sunset?'#e6b08e':'#acd3d5'}" stop-opacity="0"/><stop offset=".34" stop-color="${night?'#32608b':sunset?'#f1ad84':'#9ccbd9'}"/></linearGradient>
       <linearGradient id="hills"><stop stop-color="${distant}" stop-opacity="0"/><stop stop-color="${distant}" offset=".35"/></linearGradient>
     </defs>
+    <rect width="540" height="165" fill="url(#sky)"/>
     ${night?`<g fill="#ffefcc">
       <path d="M151 35A31 31 0 1 0 178 78A31 31 0 0 1 151 35Z"/>
       ${repeat(22,i=>`<circle cx="${42+(i*71)%489}" cy="${17+(i*43)%115}" r="${.8+(i%4)*.26}"/>`)}
     </g>`:`<g>
-      <g fill="${sunset?'#f29354':'#fbc46c'}">
+      <g fill="${sun}" transform="translate(0,${sunY-90})">
        <circle cx="151" cy="90" r="85" opacity=".09"/><circle cx="151" cy="90" r="62" opacity=".18"/><circle cx="151" cy="90" r="43"/>
       </g>
       <path d="M46 96H142Q133 90 125 91Q121 79 108 83Q102 83 98 89H80Q75 92 46 96ZM389 47H542L522 44H503Q493 30 479 35Q466 20 449 37Q431 34 425 41Z" fill="#fffdf4" opacity=".82"/>
@@ -363,8 +368,10 @@ function streetscape(light){
 
     ${cypress(184,1.23)}${cypress(164,.77)}${cypress(491,1.23)}${tree(92,245,.69,'#719e84','#acb986')}
     <g>${block(349,103,4,1)}${block(216,51,6,0)}
-      ${night?'<path fill="#062e55" opacity=".26" d="M216 51L229 39H344L370 56V91H478L504 109V249H216Z"/>':''}
+      ${night||sunset?`<path fill="${night?'#082c55':'#be6448'}" opacity="${night?0.53:0.14}" d="M216 51L229 39H344L370 56V91H478L504 109V249H216Z"/>`:''}
     </g>
+    ${night?[[216,51,6],[349,103,4]].map(([x,y,n],v)=>repeat(n,i=>[10,32,72,92].map((dx,j)=>
+      (i*3+j+v)%5<3&&(v===0||dx>25)?`<path fill="#ffdb94" d="M${x+dx+1} ${y+i*27+9}h5v14h-5zM${x+dx+7} ${y+i*27+9}h5v14h-5z"/>`:'').join(''))).join(''):''}
     ${tree(217,247,1.16,'#518979','#9eb777')}${tree(160,250,.83,'#256365','#529579')}
     ${tree(334,247,.84,'#367667','#80a174')}${cypress(358,.88)}${cypress(372,1.06)}
     ${tree(456,244,.71,'#28665b','#5e9674')}${tree(526,245,1.18,'#15575b','#43846b')}
@@ -378,12 +385,45 @@ function streetscape(light){
   return markup;
 }
 
-function localLight(){
-  const hour=Number(new Date().toLocaleTimeString('tr-TR',{timeZone:'Europe/Istanbul',hour:'2-digit',hourCycle:'h23'}));
-  const light=hour<6||hour>=21?'night':hour>=17?'evening':'day';
-  const hello=(hour>=6&&hour<12?'Günaydın':hour>=17?'İyi akşamlar':'Merhaba')+', '+h(shortName);
-  return {hello,light};
+const buildingClock=new Intl.DateTimeFormat('tr-TR',{
+  timeZone:'Europe/Istanbul',hourCycle:'h23',hour:'2-digit',minute:'2-digit',second:'2-digit'
+});
+const greetings=[
+  [6,'night','İyi geceler'],[12,'morning','Günaydın'],[17,'day','İyi günler'],
+  [21,'evening','İyi akşamlar'],[24,'night','İyi geceler']
+];
+let greetingTimer;
+function syncDaylight(){
+  clearTimeout(greetingTimer);
+  const shell=app.querySelector('.yportal');
+  if(!shell)return;
+  const now=new Date();
+  const {hour,minute,second}=Object.fromEntries(buildingClock.formatToParts(now).map(t=>[t.type,Number(t.value)]));
+  const [until,light,title]=greetings.find(([end])=>hour<end);
+  // Update only the greeting and artwork. Never remount forms or reload records.
+  if(shell.dataset.light!==light){
+    shell.dataset.light=light;
+    const message=shortName?title+', '+shortName:title;
+    for(const node of shell.querySelectorAll('[data-greeting]'))node.textContent=message;
+    const scenes=shell.querySelectorAll('.ys-scene');
+    const source=scenes[0];
+    if(source){
+      source.innerHTML=streetscape(light);
+      for(const scene of scenes){
+        scene.dataset.light=light;
+        if(scene!==source)scene.replaceChildren(source.firstElementChild.cloneNode());
+      }
+    }
+  }
+  if(!document.hidden){
+    const delay=((until-hour)*3600-minute*60-second)*1000-now.getMilliseconds();
+    greetingTimer=setTimeout(syncDaylight,delay+50);
+  }
 }
+document.addEventListener('visibilitychange',syncDaylight);
+window.addEventListener('pageshow',syncDaylight);
+window.addEventListener('focus',syncDaylight);
+
 function previewNews(){
   if(!data.notices.length)return `<div class="board-empty">Henüz duyuru yayımlanmadı.${admin?'<button data-go="news" data-fast="notice">Duyuru yaz</button>':''}</div>`;
   return data.notices.slice(0,3).map((r,i)=>{
@@ -533,23 +573,89 @@ function members(){
     <div class="roster-tools p-form"><label>Daire, isim veya telefon<input type="search" data-roster-search autocomplete="off" placeholder="Daire veya kişi ara"></label>
     <label>Filtre<select data-roster-filter><option value="">Tüm kayıtlar</option>
     ${blocks.map(b=>`<option value="${h(b)}">${h(b)} Blok · ${[...units].filter(u=>u.startsWith(b+'-')).length} daire</option>`).join('')}
-    <option value="missing">Telefon eksik</option>
+    <option value="missing">Telefon eksik</option><option value="noPassword">Şifre yok</option><option value="initial">İlk giriş bekleniyor</option>
     <option value="owner">Kat malikleri</option><option value="tenant">Kiracılar</option></select></label></div>
     <p role="status" data-roster-result hidden></p>`;
   return card('Sakin ekle',form('addResident',input('name','Ad soyad')+tel+kindsSelect()+input('unit','Daire numarası veya kodu','text','','maxlength="32"')+
     initialField()+'<small>Sakin bu telefon ve şifreyle giriş yapabilir. Şifreyi kendisiyle özel olarak paylaşın. Otomatik mesaj gönderilmez.</small>','Kaydet'))+
     card('Daireler ve sakinler',filter+list(data.members,memberItem));
 }
+// Manager-initiated only. Keep the result in the originating row, never in member data.
+const canIssueSetupCode=r=>admin&&r?.active&&r.enrolled&&r.initial&&r.needsCode&&r.phone;
+let setupView=null;
+function clearSetupView(){
+  if(!setupView)return;
+  const {box,timer}=setupView;
+  setupView=null;
+  clearTimeout(timer);
+  box.querySelector('[data-setup-value]').textContent='';
+  box.querySelector('[data-setup-result]').hidden=true;
+  box.querySelector('[data-setup-status]').textContent='';
+}
+if(admin){
+  const resetOnFilter=e=>{if(e.target.matches('[data-roster-filter],[data-roster-search]'))clearSetupView();};
+  document.addEventListener('input',resetOnFilter);
+  document.addEventListener('change',resetOnFilter);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)clearSetupView();});
+  window.addEventListener('pagehide',clearSetupView);
+  app.addEventListener('toggle',e=>{
+    if(setupView&&!e.target.open&&e.target.contains(setupView.box))clearSetupView();
+  },true);
+  app.addEventListener('submit',e=>{
+    if(e.target.closest('.page-members'))clearSetupView();
+  },true);
+  app.addEventListener('click',async e=>{
+    const btn=e.target.closest('.page-members [data-setup-code]');
+    if(e.target.closest('[data-setup-hide],.ysx-member-options,.member-access>summary,.page-members [data-op="disable"]')){
+      clearSetupView();return;
+    }
+    if(!btn||btn.disabled||state.page!=='members')return;
+    const r=data.members.find(member=>String(member.id)===btn.dataset.setupCode);
+    const box=btn.closest('[data-setup-box]');
+    const visible=()=>box.isConnected&&!document.hidden&&box.closest('.member-access')?.open&&!box.closest('[hidden]');
+    if(!canIssueSetupCode(r)||!visible())return;
+    clearSetupView();
+    const view={box};
+    setupView=view;
+    const status=box.querySelector('[data-setup-status]');
+    status.textContent='Kod oluşturuluyor…';
+    btn.disabled=true;
+    try{
+      const result=await api('setupCode',{id:r.id,previousPhone:r.phone});
+      if(setupView!==view||!visible())return;
+      if(typeof result?.code!=='string'||!/^\d{6}$/.test(result.code))throw Error();
+      box.querySelector('[data-setup-value]').textContent=result.code;
+      box.querySelector('[data-setup-result]').hidden=false;
+      status.textContent='Kod oluşturuldu. Bu ekranda 1 dakika gösterilir.';
+      view.timer=setTimeout(()=>{if(setupView===view)clearSetupView();},60000);
+    }catch{
+      if(setupView===view&&visible())status.textContent='Kod alınamadı. Sakin kaydını kontrol edip tekrar deneyin.';
+    }finally{
+      btn.disabled=false;
+    }
+  });
+}
 function memberItem(r){
-      const status=!r.active?'Pasif':!r.phone?'Telefon eksik':r.enrolled?'Etkin':'';
+      const status=!r.active?'Pasif':!r.phone?'Telefon eksik':!r.enrolled?'Şifre yok':r.initial?'İlk giriş bekleniyor':'Etkin';
       const edit=r.active&&(!r.enrolled||r.initial)?`<details><summary>${r.phone?'Ad veya telefon düzelt':'Telefon ekle'}</summary>${form('contact',
         input('name','Ad soyad','text',r.name,'maxlength="90"')+input('phone','Cep telefonu','tel',r.phone?phoneInput(r.phone):'','autocomplete="off" maxlength="24"')+
         (r.phone?'<small>Telefon numarası değişirse açık oturumlar kapatılır.</small>':''),'Kaydet',r.id)}</details>`:'';
       const access=!r.phone?'':`<details class="member-access"><summary>Giriş ayarları</summary>
-        ${form('resetResident',initialField()+'<small>Yeni şifreyi yalnızca bu sakinle paylaşın. Eski şifre ve açık oturumlar iptal edilir.</small>',r.active?'Şifreyi sıfırla':'Erişimi yeniden aç',r.id)}
+        ${canIssueSetupCode(r)?`<div class="p-form" data-setup-box>
+          <strong>İlk giriş kodu</strong>
+          <small>Önce kayıtlı telefonu arayarak sakinin kimliğini doğrulayın. Kodu yalnızca kendisine, başlangıç şifresinden ayrı iletin. Otomatik bildirim gönderilmez.</small>
+          <small>Tek kullanımlık kod 10 dakika geçerlidir. Yeni kod önceki kodu geçersiz kılar.</small>
+          <button type="button" class="p-btn primary" data-setup-code="${h(r.id)}">6 haneli kod oluştur</button>
+          <div role="status" data-setup-status></div>
+          <div data-setup-result hidden>
+            <strong data-setup-value style="display:block;letter-spacing:.18em;font-size:22px;font-variant-numeric:tabular-nums"></strong>
+            <button type="button" class="p-btn" data-setup-hide>Kodu gizle</button>
+          </div>
+        </div>`:''}
+        ${form('resetResident',initialField()+'<small>Yeni şifreyi yalnızca bu sakinle paylaşın. Eski şifre ve açık oturumlar iptal edilir.</small>',!r.active?'Erişimi yeniden aç':r.enrolled?'Şifreyi sıfırla':'İlk şifreyi belirle',r.id)}
         ${r.active?op('disable',r.id,'Erişimi kapat'):''}</details>`;
       return `<div class="member-id"><span class="unit-mark">${h(r.unit)}</span><span><strong>${h(r.name)}</strong><small>${labels[r.kind]} · ${h(displayPhone(r.phone))}</small></span>
-        ${status?`<em data-stage="${r.active&&r.phone?'active':'missing'}">${status}</em>`:''}</div>
+        ${status?`<em data-stage="${r.active&&r.enrolled?'active':'missing'}">${status}</em>`:''}</div>
         ${edit}<details><summary>Hesap türünü düzenle</summary>${form('kind',kindsSelect(r.kind),'Kaydet',r.id)}</details>${access}`;
 
 }
@@ -560,7 +666,7 @@ function filterRoster(e){
   let count=0;
   document.querySelectorAll('.page-members .p-item').forEach((item,i)=>{
     const r=data.members[i];
-    const match=!mode||(mode==='missing'?r.active&&!r.phone:
+    const match=!mode||(mode==='missing'?r.active&&!r.phone:mode==='noPassword'?r.active&&r.phone&&!r.enrolled:mode==='initial'?r.active&&r.enrolled&&r.initial:
       ['owner','tenant'].includes(mode)?mode===r.kind:r.unit.startsWith(mode+'-'));
     item.hidden=!match||![r.unit,r.name,displayPhone(r.phone)].some(v=>rosterKey(v).includes(key));
     if(!item.hidden)count++;
@@ -809,6 +915,7 @@ document.addEventListener('keydown',event=>{
   }
 });
 function render(){
+  clearSetupView();
   const sideScroll=document.querySelector('.p-side')?.scrollTop||0;
   if(state.page==='home')state.governancePeriod=period;
   state.units=currentUnits();
@@ -1226,7 +1333,8 @@ function adminHome(){
  const latest=m.recent.slice(0,5);
  const openCentral=centralLeft.length;
  return `<div class="ya">
-  <div class="ya-title"><div><h1>Yönetim özeti</h1><p>${h(user.site)} · ${m.rows.length} daire</p></div>
+  <div class="ya-title"><div><h1 data-greeting></h1><p>Yönetim özeti · ${m.rows.length} daire</p></div>
+  <span class="ys-scene" aria-hidden="true"></span>
   <div class="ya-tools"><label>${icon('calendar',17)}<select data-board-month aria-label="Özet dönemi">${periodList.map(p=>'<option value="'+p+'" '+(p===mon?'selected':'')+'>'+duesMonth(p)+'</option>').join('')}</select>${icon('down',16)}</label>
   <details class="ya-create"><summary>${icon('plus',17)} Yeni işlem ${icon('down',15)}</summary>
     <div><button ${yaLink(mon,'open')}>${icon('wallet')} Tahsilat kaydet</button><button ${yaLink(mon)} data-fast="charge">${icon('plus')} Aidat tanımla</button><button ${expenseLink} data-fast="govExpense">${icon('receipt')} Masraf ekle</button><button ${expenseLink} data-fast="govScan">${icon('scan')} Fiş oku</button><button data-go="bank">${icon('bank')} Ekstre yükle</button><button data-go="news" data-fast="notice">${icon('horn')} Duyuru yaz</button><button data-go="members" data-fast="addResident">${icon('addPerson')} Sakin ekle</button></div>
@@ -1330,7 +1438,6 @@ function wireAdmin(){
 
 // Render only the signed-in household. The server remains the authority for role and payment eligibility.
 function residentHome(){
-  const {hello}=localLight();
   const dateLabel=(value,year=false)=>new Date(value).toLocaleDateString('tr-TR',{timeZone:'Europe/Istanbul',day:'numeric',month:'long',...(year?{year:'numeric'}:{})});
   const badge=(sign)=>`<span class="yr-glyph">${icon(sign,19)}</span>`;
   const jump=(target,caption)=>`<button type="button" class="yr-link" data-go="${target}">${caption} ${icon('chevron',15)}</button>`;
@@ -1411,7 +1518,8 @@ function residentHome(){
     return top+dueList+carry+history;
   }
   return `<div class="yr-home">
-    <div class="yr-title"><div><h1>${hello}</h1><small>${h(labels[user.kind]||'Sakin')} · Daire ${h(user.unit)}</small></div>
+    <div class="yr-title"><div><h1 data-greeting></h1><small>${h(labels[user.kind]||'Sakin')} · Daire ${h(user.unit)}</small></div>
+      <span class="ys-scene" aria-hidden="true"></span>
       <button type="button" class="yr-new" data-go="tickets" data-fast="request">${icon('plus',18)} Talep oluştur</button>
     </div>
     <div class="yr-grid"><div class="yr-col">${financePanel()}</div><div class="yr-col yr-side">${activity}${finance&&user.unit?building:''}</div></div>
@@ -1653,8 +1761,11 @@ function decorateShell(){
    links.querySelector('[data-go="dues"]').insertAdjacentHTML('afterend','<button class="dir-link '+(central?'chosen':'')+'" data-go="dues" data-charge-type="central" data-month="'+h(focusMonth)+'" '+(central?'aria-current="page"':'')+'>'+icon('droplet',17)+'<span>Merkezi sistem</span></button>');
  }
  const mark=document.createElement('div');mark.className='ys-mark';
- mark.innerHTML='<div>'+streetscape(localLight().light)+'</div><b>'+h(user.site)+'</b><small>'+(admin?'Yönetici paneli':'Sakin paneli')+'</small>';
+ mark.innerHTML='<div class="ys-scene" aria-hidden="true"></div>'+
+   (state.page==='home'?'<b>'+h(user.site)+'</b>':'<b data-greeting></b>')+
+   '<small>'+(admin?'Yönetici paneli':'Sakin paneli')+'</small>';
  side.append(mark);
+ syncDaylight();
  if(admin&&state.page==='home'&&typeof wireAdmin==='function')wireAdmin();
 }
 

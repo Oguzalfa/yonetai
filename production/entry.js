@@ -6,7 +6,7 @@ const mark=name=>window.performance?.mark?.('yonetir:'+name);
 const h=x=>String(x??'').replace(/[&<>"']/g,k=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[k]));
 async function api(action,body={}){
   const controller=new AbortController();
-  const timer=['load','feed'].includes(action)?setTimeout(()=>controller.abort(),15000):null;
+  const timer=['login','load','feed','logout','password'].includes(action)?setTimeout(()=>controller.abort(),15000):null;
   try{
   const r=await fetch('/api/portal',{method:'POST',headers:{'Content-Type':'application/json','X-Yonetir':'1'},body:JSON.stringify({...body,action}),cache:'no-store',signal:controller.signal});
   const json=await r.json().catch(()=>({error:'Bağlantıyı kontrol edin.'}));
@@ -47,37 +47,118 @@ const paths=Object.freeze({
 const legacy=location.hash.slice(1);
 if(location.pathname===paths.activation||legacy==='activation'||/^(davet|kod)=/.test(legacy))history.replaceState(null,'',paths.home);
 else if(Object.hasOwn(paths,legacy))history.replaceState(null,'',paths[legacy]+location.search);
-function passwordField(name,label,extra){
-  const id='entry-'+name;
-  return `<div class="entry-secret"><label for="${id}">${label}</label>
-    <input id="${id}" type="password" name="${name}" required ${extra}>
-    <button type="button" data-reveal="${id}" aria-controls="${id}" aria-label="Şifreyi göster" aria-pressed="false">
-      <svg width="21" height="21" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" fill="none" aria-hidden="true"><path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3.2"/><path class="eye-line" d="m4 4 16 16"/></svg>
-    </button></div>`;
-}
-function login(){
-  document.title='Giriş · PIST Yönetir';
-  app.innerHTML=`<main class="p-entry"><section><div class="p-photo">${logo}<strong>Arslan Apartmanı</strong></div><form class="p-form">
-    <div><small>Yönetici ve sakin girişi</small><h1>Hoş geldiniz</h1></div>
-    <a href="/gizlilik.html" target="_blank" rel="noopener" style="font-size:14px;color:#144584;text-decoration:underline">KVKK, gizlilik ve kullanım koşulları</a>
-    ${tel}${passwordField('password','Şifre','maxlength="128" autocomplete="current-password"')}
-    <div role="alert"></div>${submit('Giriş yap')}
-    <small>İlk girişte kayıtlı telefon numaranızı ve yönetimin paylaştığı şifreyi kullanın. Şifrenizi Hesabım bölümünden değiştirebilirsiniz.</small>
-    </form></section></main>`;
-  mark('login-ready');
-  const f=app.querySelector('form');
+const entryIcon=paths=>`<svg width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" fill="none" aria-hidden="true">${paths}</svg>`;
+function bindVisibility(f){
   for(const toggle of f.querySelectorAll('[data-reveal]')){
     const field=document.getElementById(toggle.dataset.reveal);
     toggle.onclick=()=>{
       const show=field.type==='password';
       field.type=show?'text':'password';
       toggle.setAttribute('aria-pressed',String(show));
+      toggle.setAttribute('aria-label',show?'Şifreyi gizle':'Şifreyi göster');
     };
   }
+}
+// No personal information is loaded before an initial password is replaced.
+function firstPassword(requireCode=false){
+  document.title='İlk giriş · PİST Yönetir';
+  const field=(name,label,current=false)=>`<div class="entry-field">
+    <label for="first-${name}">${label}</label>
+    <input name="${name}" id="first-${name}" type="password" required maxlength="128" ${current?'autocomplete="current-password"':'autocomplete="new-password" minlength="10"'}>
+    ${entryIcon('<rect x="4" y="10" width="16" height="12" rx="2.5"/><path d="M7 10V7a5 5 0 0 1 10 0v3M12 15v2.5"/>')}
+    <button type="button" data-reveal="first-${name}" aria-controls="first-${name}" aria-label="Şifreyi göster" aria-pressed="false">
+      ${entryIcon('<path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3.2"/><path class="eye-line" d="m4 4 16 16"/>')}
+    </button></div>`;
+  app.innerHTML=`<main class="p-entry"><section aria-labelledby="first-title">
+    <div class="p-photo">${logo}<strong>Arslan Apartmanı</strong></div>
+    <form class="p-form" data-first-password>
+      <header><h1 id="first-title">Şifrenizi oluşturun</h1><p>${requireCode?'Yönetimden size özel kodu alın. Kod 10 dakika geçerlidir.':'İlk girişinizde en az 10 karakterli, size özel bir şifre belirleyin.'}</p></header>
+      ${field('old','Başlangıç şifresi',true)}
+      ${requireCode?`<div class="entry-field">
+        <label for="first-code">Tek kullanımlık kod</label>
+        <input id="first-code" name="code" inputmode="numeric" autocomplete="one-time-code" type="text" placeholder="6 haneli kod" required maxlength="6" pattern="[0-9]{6}">
+        ${entryIcon('<path d="M12 2 3.5 5v6q0 7 8.5 11 8.5-4 8.5-11V5Z"/><path d="m8.5 11 2.5 2.5 4.5-4.5"/>')}
+      </div>`:''}
+      ${field('password',requireCode?'Yeni şifre · En az 10 karakter':'Yeni şifre')}${field('confirm','Yeni şifre tekrar')}
+      <div role="alert"></div>
+      ${submit('Kaydet ve devam et')}
+      <button type="button" data-cancel>Girişe dön</button>
+    </form></section></main>`;
+  const form=app.querySelector('[data-first-password]');
+  bindVisibility(form);
+  const alert=form.querySelector('[role=alert]'),cancel=form.querySelector('[data-cancel]'),save=form.querySelector('[type=submit]');
+  form.oninput=event=>{alert.textContent='';event.target.setCustomValidity('')};
+  form.addEventListener('invalid',event=>{
+    const input=event.target;
+    if(input.validity.tooShort)input.setCustomValidity('Yeni şifreniz en az 10 karakter olmalı.');
+    else if(input.name==='code')input.setCustomValidity('Yönetimin verdiği 6 haneli kodu girin.');
+    else if(input.validity.valueMissing)input.setCustomValidity('Bu alanı doldurun.');
+  },true);
+  const reset=()=>{form.reset();markSession(false);login()};
+  const pending=busy=>{save.disabled=cancel.disabled=busy;save.textContent=busy?'Kaydediliyor…':'Kaydet ve devam et'};
+  cancel.onclick=async()=>{
+    cancel.disabled=save.disabled=true;
+    try{await api('logout');reset()}catch{pending(false);alert.textContent='Çıkış yapılamadı. Tekrar deneyin.'}
+  };
+  form.onsubmit=async e=>{
+    e.preventDefault();
+    if(save.disabled)return;
+    for(const button of form.querySelectorAll('[data-reveal][aria-pressed=true]'))button.click();
+    const {old,password,confirm,code}=Object.fromEntries(new FormData(form));
+    if(password.trim().length<10){alert.textContent='Yeni şifreniz en az 10 karakter olmalı.';return}
+    if(old.trim()===password.trim()){alert.textContent='Başlangıç şifresinden farklı bir şifre seçin.';return}
+    if(password!==confirm){alert.textContent='Yeni şifreler eşleşmiyor.';return}
+    pending(true);alert.textContent='';
+    try{
+      await api('password',{old,password,code});
+      form.reset();
+      await start();
+    }catch(err){
+      if(err.status===401){reset();app.querySelector('[role=alert]').textContent='Oturum süresi doldu. Tekrar giriş yapın.';return}
+      pending(false);
+      alert.textContent=err.status?err.message:'Bağlantı kurulamadı. Tekrar deneyin.';
+    }
+  };
+}
+function login(){
+  document.title='Giriş · PİST Yönetir';
+  app.innerHTML=`<main class="p-entry"><section aria-labelledby="login-title">
+    <div class="p-photo">${logo}<strong>Arslan Apartmanı</strong></div>
+    <form class="p-form">
+      <header><h1 id="login-title">Hoş geldiniz</h1><p>Yönetici ve sakin girişi</p></header>
+      <div class="entry-field">
+        <label for="entry-phone">Cep telefonu</label>
+        <input id="entry-phone" type="tel" inputmode="tel" name="phone" placeholder="05XX XXX XX XX" autocomplete="username" maxlength="24" autocapitalize="none" spellcheck="false" required>
+        ${entryIcon('<rect x="5.5" y="2" width="13" height="20" rx="2.5"/><path d="M10.5 18.5h3"/>')}
+      </div>
+      <div class="entry-field">
+        <label for="entry-password">Şifre</label>
+        <input id="entry-password" name="password" type="password" autocomplete="current-password" placeholder="Şifrenizi girin" required maxlength="128">
+        ${entryIcon('<rect x="4" y="10" width="16" height="12" rx="2.5"/><path d="M7 10V7a5 5 0 0 1 10 0v3M12 15v2.5"/>')}
+        <button type="button" data-reveal="entry-password" aria-controls="entry-password" aria-label="Şifreyi göster" aria-pressed="false">
+          ${entryIcon('<path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3.2"/><path class="eye-line" d="m4 4 16 16"/>')}
+        </button>
+      </div>
+      <div role="alert"></div>
+      <button type="submit" class="p-btn primary"><span>Giriş yap</span>${entryIcon('<path d="M4 12h16m-6-6 6 6-6 6"/>')}</button>
+      <details><summary>${entryIcon('<circle cx="12" cy="12" r="9"/><path d="M9.3 9a2.8 2.8 0 1 1 4.1 2.5Q12 12.2 12 14m0 2.5v.1"/>')}Giriş yapamıyorum${entryIcon('<path d="m6 9 6 6 6-6"/>')}</summary>
+        <p>İlk girişte kayıtlı cep telefonunuzu ve yönetimin verdiği başlangıç şifresini kullanın. Şifreniz yoksa veya unuttuysanız apartman yönetimine başvurun.</p>
+      </details>
+      <a class="entry-legal" href="/gizlilik.html" target="_blank" rel="noopener">KVKK, gizlilik ve kullanım koşulları${entryIcon('<path d="M10 5H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5M10 14 21 3m-7 0h7v7"/>')}</a>
+    </form></section></main>`;
+  mark('login-ready');
+  const f=app.querySelector('form');
+  bindVisibility(f);
+  f.oninput=()=>{f.querySelector('[role=alert]').textContent='';};
   f.onsubmit=async e=>{
     e.preventDefault();const v=Object.fromEntries(new FormData(f));
-    const btn=f.querySelector('[type=submit]'),title=btn.textContent;
-    btn.disabled=true;btn.textContent='Giriş yapılıyor…';
+    const btn=f.querySelector('[type=submit]'),text=btn.querySelector('span'),title=text.textContent;
+    if(btn.disabled)return;
+    const alert=f.querySelector('[role=alert]');
+    alert.textContent='';
+    const eye=f.querySelector('[data-reveal]');
+    if(eye.getAttribute('aria-pressed')==='true')eye.click();
+    btn.disabled=true;text.textContent='Giriş yapılıyor…';
     try{
       mark('sign-in');
       const auth=api('login',v);
@@ -87,7 +168,10 @@ function login(){
       f.reset();
       app.innerHTML='<section class="p-wait" role="status"><strong>PIST | Yönetir</strong><span>Arslan Apartmanı</span><progress aria-label="Yükleniyor"></progress></section>';
       await start();
-    }catch(err){f.querySelector('[role=alert]').textContent=err instanceof TypeError?'Bağlantı kurulamadı. İnternet bağlantınızı kontrol edip yeniden deneyin.':err.message;btn.disabled=false;btn.textContent=title;}
+    }catch(err){
+      alert.textContent=err.name==='AbortError'?'Yanıt gecikti. Bağlantınızı kontrol edip tekrar deneyin.':err instanceof TypeError?'Bağlantı kurulamadı. İnternet bağlantınızı kontrol edip yeniden deneyin.':err.message;
+      btn.disabled=false;text.textContent=title;
+    }
   };
 }
 window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
@@ -137,6 +221,7 @@ async function start(){
    const data=await pending;
    mark('data-ready');
    markSession(true);
+   if(data.requirePassword===true){firstPassword(data.requireCode===true);return}
    await Promise.all([asset('css'),asset('core')]);
    await window.openYonetir({app,h,api,input,tel,submit,logo,data,asset,paths});
    mark('panel-ready');
