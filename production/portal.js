@@ -262,9 +262,10 @@ function newsParts(entry){
 }
 // A small streetscape for the building summary, drawn once. The view is decorative,
 // all information about actual homes and payments is in the controls beside it.
+const motionPreference=window.matchMedia?.('(prefers-reduced-motion: reduce)');
 let cachedStreet;
-function streetscape(light){
-  if(cachedStreet?.light===light)return cachedStreet.markup;
+function streetscape(light,still){
+  if(cachedStreet?.light===light&&cachedStreet.still===still)return cachedStreet.markup;
   const repeat=(n,fn)=>Array.from({length:n},(_,i)=>fn(i)).join('');
   const night=light==='night',sunset=light==='evening',morning=light==='morning';
   const sky=night?['#10274c','#4c7097']:sunset?['#a6b6d2','#ffcc98']:morning?['#c4deee','#fff0cc']:['#92c8ec','#e7f4ff'];
@@ -322,32 +323,96 @@ function streetscape(light){
       <path fill="#ebe6d5" d="M40 0H75V5H40z"/>
       <text x="58" y="-5" text-anchor="middle" font-size="10" fill="white" font-weight="bold">${alt?'B':'A'}</text>
     </g></g>`;
-  const tree=(x,y,k,col,tip)=>`<g transform="translate(${x},${y}) scale(${k})">
+  // Each tree bends around its own roots. Nearby crowns catch the same breeze
+  // a little apart, with a smaller movement for the narrow cypresses.
+  const sway=(x,slender=false)=>still?'':` style="animation:wind ${slender?8.4:7.6}s ease-in-out -${(6-x/110).toFixed(2)}s infinite;--lean:${slender?1.6:2.8}deg"`;
+  const tree=(x,y,k,col,tip)=>`<g transform="translate(${x},${y}) scale(${k})"><g${sway(x)}>
     <path fill="${col}" d="M1 -14C-18 -9 -25 -19 -22 -32C-35 -40 -25 -53 -18 -53C-17 -69 -5 -68 -3 -74C8 -79 20 -69 19 -57Q35 -48 23 -36Q22 -14 1 -14Z"/>
     <path fill="${tip}" d="M-21 -27Q-19 -43 -10 -40Q-14 -54 -7 -52Q-6 -65 0 -64Q6 -74 14 -68Q3 -83 -9 -72Q-22 -66 -21 -55Q-34 -42 -21 -27Z"/>
     <path d="M0 3L2 -52M0 -19L-14 -43M1 -26L15 -44M-8 -32L-8 -46" stroke="#233d4d" stroke-width="2" fill="none"/>
+  </g></g>`;
+  const cypress=(x,k)=>`<g transform="translate(${x},247) scale(${k})"><g${sway(x,true)}><path d="M0 -12C-15 -12 -6 -93 0 -109C4 -95 17 -13 0 -12" fill="#236061"/><path d="M0 3V-67" stroke="#1b4240" stroke-width="2"/></g></g>`;
+  // Animate only the decorative SVG. No page-level animation loop, and no
+  // running animations in the image when the device requests less motion.
+  const motion=still?'':`<style>
+    @keyframes wind {
+      0%,100% {transform:skewX(.35deg)}
+      18% {transform:skewX(calc(-1 * var(--lean)))}
+      32% {transform:skewX(-.55deg)}
+      45% {transform:skewX(calc(-.73 * var(--lean)))}
+      69% {transform:skewX(var(--lean))}
+      84% {transform:skewX(-.4deg)}
+    }
+    @keyframes ripple {to {transform:translateX(6px);opacity:.45}}
+    .glint {animation:ripple 3.4s ease-in-out infinite alternate}
+    @keyframes crossing {from {transform:translateX(-122px)} to {transform:translateX(177px)}}
+    .ferry {animation:crossing 54s linear -26s infinite}
+    ${night?`
+    @keyframes shimmer {from {opacity:.48} to {opacity:1}}
+    .stars {animation:shimmer 3.8s ease-in-out infinite alternate}
+    .stars:nth-child(even) {animation-duration:5.2s;animation-delay:-4s}`:`
+    @keyframes drift {to {transform:translateX(-54px)}}
+    .cloud {animation:drift 50s ease-in-out -8s infinite alternate}
+    @keyframes flight {
+      0% {transform:translate(570px,43px)}
+      14% {transform:translate(479px,58px)}
+      24% {transform:translate(414px,45px)}
+      36% {transform:translate(336px,26px)}
+      49% {transform:translate(251.5px,23px)}
+      62% {transform:translate(167px,41px)}
+      81% {transform:translate(43.5px,61px)}
+      100% {transform:translate(-80px,49px)}
+    }
+    .flock {animation:flight 26s linear infinite}
+    @keyframes beat {
+      0%,42%,81%,100% {transform:scaleY(.72)}
+      48%,64% {transform:scaleY(1.16)}
+      56%,72% {transform:scaleY(-.65)}
+    }
+    .wings {animation:beat 3.6s ease-in-out infinite}`}
+  </style>`;
+  const gull=(x,y,k,delay)=>`<g transform="translate(${x},${y}) scale(${k})">
+    <path d="M-4 .4Q-2 -2 1 -.6L5 .6L.4 1.4Z"/>
+    <path class="wings" style="animation-delay:-${delay}s" d="M-14 -4Q-6 -9 .1 -1Q5 -10 14 -7Q6 -6 1 1H-1Q-5 -5 -14 -4Z"/>
   </g>`;
-  const cypress=(x,k)=>`<g transform="translate(${x},247) scale(${k})"><path d="M0 -12C-15 -12 -6 -93 0 -109C4 -95 17 -13 0 -12" fill="#236061"/><path d="M0 3V-67" stroke="#1b4240" stroke-width="2"/></g>`;
+  const flock=(x,y,delay,birds)=>`<g class="flock" transform="translate(${x},${y})" style="animation-delay:-${delay}s">${birds}</g>`;
   // Render an engraved horizon, water and the suspension bridge behind
   // the two blocks. Only the right side is painted, leaving space for totals.
   const bridge=night?'#7195ad':sunset?'#b67f70':'#6997aa';
   const distant=night?'#294866':sunset?'#e4b596':'#a2c8d1';
   const drawing=`<svg viewBox="0 0 540 248" xmlns="http://www.w3.org/2000/svg">
     <defs>
-      <linearGradient id="sky" x2="0" y2="1"><stop stop-color="${sky[0]}"/><stop offset="1" stop-color="${sky[1]}"/></linearGradient>
+      <linearGradient id="sky" gradientUnits="userSpaceOnUse" x2="0" y2="165"><stop stop-color="${sky[0]}"/><stop offset="1" stop-color="${sky[1]}"/></linearGradient>
       <linearGradient id="water"><stop stop-color="${night?'#32608b':sunset?'#e6b08e':'#acd3d5'}" stop-opacity="0"/><stop offset=".34" stop-color="${night?'#32608b':sunset?'#f1ad84':'#9ccbd9'}"/></linearGradient>
       <linearGradient id="hills"><stop stop-color="${distant}" stop-opacity="0"/><stop stop-color="${distant}" offset=".35"/></linearGradient>
+      ${night?'<radialGradient id="halo"><stop stop-color="#ffe3a3"/><stop offset="1" stop-color="#ffedbe" stop-opacity="0"/></radialGradient>':''}
     </defs>
-    <rect width="540" height="165" fill="url(#sky)"/>
-    ${night?`<g fill="#ffefcc">
-      <path d="M151 35A31 31 0 1 0 178 78A31 31 0 0 1 151 35Z"/>
-      ${repeat(22,i=>`<circle cx="${42+(i*71)%489}" cy="${17+(i*43)%115}" r="${.8+(i%4)*.26}"/>`)}
+    ${motion}
+    <rect width="540" height="248" fill="url(#sky)"/>
+    ${night?`<g fill="#fff6d7">
+      ${[
+        [[31,21],[93,66],[121,27],[157,91],[192,56],[228,17],[311,11],[372,50],[402,64],[491,21],[523,85]],
+        [[53,58],[84,18],[141,54],[165,24],[204,87],[281,23],[351,22],[389,73],[421,15],[482,70],[527,33]]
+      ].map((points,j)=>`<g class="stars">
+        ${points.map(([x,y],i)=>`<circle cx="${x}" cy="${y}" r="${.9+((i+j)%4)*.32}"/>`).join('')}
+        <path transform="translate(${j?505:396} ${j?50:31})" d="M0 -5Q.6 -.6 4 0Q.6 .6 0 5Q-.6 .6 -4 0Q-.6 -.6 0 -5Z"/>
+      </g>`).join('')}
+      <circle cx="448" cy="44" r="68" fill="url(#halo)" opacity=".4"/>
+      <circle cx="448" cy="44" r="26" fill="#2d496d"/>
+      <path fill="#fff5cb" d="M448 18A26 26 0 1 0 473 51A22 22 0 0 1 448 18Z"/>
+      <path fill="#ffe5a2" opacity=".6" d="M429 30Q415 65 457 68A26 26 0 0 1 429 30Z"/>
+      <circle cx="431" cy="46" r="3" fill="#edd6a9" opacity=".55"/>
+      <circle cx="441" cy="59" r="2" fill="#edd6a9" opacity=".55"/>
     </g>`:`<g>
       <g fill="${sun}" transform="translate(0,${sunY-90})">
        <circle cx="151" cy="90" r="85" opacity=".09"/><circle cx="151" cy="90" r="62" opacity=".18"/><circle cx="151" cy="90" r="43"/>
       </g>
-      <path d="M46 96H142Q133 90 125 91Q121 79 108 83Q102 83 98 89H80Q75 92 46 96ZM389 47H542L522 44H503Q493 30 479 35Q466 20 449 37Q431 34 425 41Z" fill="#fffdf4" opacity=".82"/>
-      <g stroke="#40536b" fill="none" stroke-width="1.7" stroke-linecap="round"><path d="M133 28q7 -1 10 4q2 -5 9 -6M83 53q4 -2 8 3q2 -4 6 -4M164 45q6 0 8 4q2 -4 8 -5"/></g>
+      <path class="cloud" d="M46 96H142Q133 90 125 91Q121 79 108 83Q102 83 98 89H80Q75 92 46 96ZM389 47H542L522 44H503Q493 30 479 35Q466 20 449 37Q431 34 425 41Z" fill="#fffdf4" opacity=".82"/>
+      <g fill="${sunset?'#3d435d':'#344e66'}">
+        ${flock(433,50,5.5,gull(0,0,1.08,.6)+gull(35,-11,.76,1.1)+gull(55,10,.9,2.3))}
+        ${flock(164,39,16.3,gull(0,0,.83,1.9)+gull(29,-6,.62,2.6))}
+        ${flock(74,57,23.4,gull(0,6,.72,.9))}
+      </g>
     </g>`}
     <path fill="url(#hills)" d="M-8 167L55 149L78 150L124 131L157 132L192 116L225 120L281 106L326 127L421 104L512 120L541 107V148H-8Z"/>
     <g fill="${night?'#375977':sunset?'#be907c':'#8eb1bd'}">
@@ -360,9 +425,15 @@ function streetscape(light){
       <path stroke-width="3.5" d="M77 150V86M83 151V88M77 97H83M216 152V86M221 154V88M216 96H222"/>
       ${repeat(17,i=>`<path stroke-width=".75" d="M${84+7.9*i} 130V${122.5-((i-8)**2)*.4}"/>`)}
     </g>
-    <path d="M129 153h34m-28 4h15m-2 3h17m-42 4h36m-29 5h15m-93 4h16m-21 4h9m119-16h11" stroke="#fff1d3" stroke-width="1.8" opacity=".74"/>
-    <path d="M67 167h38l-6 5H73Z M74 165v-5h22v5Z" fill="#fcfaf2"/>
-    <path d="M80 160v-4h7v4M72 166h27" stroke="#324f62" stroke-width="2"/>
+    <g stroke="${night?'#bbd5e8':'#fff1d3'}" stroke-width="1.8" opacity=".8">
+      <path d="M129 153h34m-28 4h15m-2 3h17m-42 4h36m-29 5h15m-93 4h16m-21 4h9m119-16h11"/>
+      <path class="glint" d="M166 151h8M104 163h14M149 167h13M109 174h26M132 178h9M53 160h28M192 156h8"/>
+    </g>
+    <g class="ferry">
+      <path d="M42 173h59M56 176h18" stroke="#fff" stroke-width="1.3" opacity=".65"/>
+      <path d="M67 167h38l-6 5H73Z M74 165v-5h22v5Z" fill="${night?'#ffc972':'#fcfaf2'}"/>
+      <path d="M80 160v-4h7v4M72 166h27" stroke="#324f62" stroke-width="2"/>
+    </g>
     <path d="M7 248Q65 197 138 186Q175 167 214 172H540V248Z" fill="${night?'#214859':'#85aba3'}"/>
     <path d="M13 248Q80 219 148 209Q179 188 228 189V248Z" fill="#517d70"/>
 
@@ -377,11 +448,12 @@ function streetscape(light){
     ${tree(456,244,.71,'#28665b','#5e9674')}${tree(526,245,1.18,'#15575b','#43846b')}
     <path fill="#244e52" d="M22 248Q45 238 69 239Q75 222 92 232Q101 214 119 229Q146 225 147 244H202Q205 225 228 234Q240 224 246 242L280 244L309 242Q320 228 335 234Q345 218 360 236Q390 222 399 244H437Q448 223 471 227Q480 212 495 225L550 231V255Z"/>
     <path fill="none" stroke="#193d55" stroke-width="2" d="M88 247H548M183 245V199M385 245V193"/>
+    ${night?'<g fill="url(#halo)" opacity=".65"><circle cx="183" cy="197" r="14"/><circle cx="385" cy="190" r="16"/></g>':''}
     <g fill="${night?'#ffcf72':'#fff4ce'}" stroke="#25435c" stroke-width="1.6"><circle cx="183" cy="197" r="4"/><circle cx="385" cy="190" r="4"/></g>
   </svg>`;
   // A single cached image avoids rebuilding each individual window on navigation.
   const markup=`<img class="street" width="540" height="248" alt="" src="data:image/svg+xml,${encodeURIComponent(drawing)}">`;
-  cachedStreet={light,markup};
+  cachedStreet={light,still,markup};
   return markup;
 }
 
@@ -401,14 +473,15 @@ function syncDaylight(){
   const {hour,minute,second}=Object.fromEntries(buildingClock.formatToParts(now).map(t=>[t.type,Number(t.value)]));
   const [until,light,title]=greetings.find(([end])=>hour<end);
   // Update only the greeting and artwork. Never remount forms or reload records.
-  if(shell.dataset.light!==light){
+  const still=!!motionPreference?.matches;
+  if(shell.dataset.light!==light||cachedStreet?.still!==still){
     shell.dataset.light=light;
     const message=shortName?title+', '+shortName:title;
     for(const node of shell.querySelectorAll('[data-greeting]'))node.textContent=message;
     const scenes=shell.querySelectorAll('.ys-scene');
     const source=scenes[0];
     if(source){
-      source.innerHTML=streetscape(light);
+      source.innerHTML=streetscape(light,still);
       for(const scene of scenes){
         scene.dataset.light=light;
         if(scene!==source)scene.replaceChildren(source.firstElementChild.cloneNode());
@@ -420,6 +493,7 @@ function syncDaylight(){
     greetingTimer=setTimeout(syncDaylight,delay+50);
   }
 }
+motionPreference?.addEventListener?.('change',syncDaylight);
 document.addEventListener('visibilitychange',syncDaylight);
 window.addEventListener('pageshow',syncDaylight);
 window.addEventListener('focus',syncDaylight);
