@@ -1,0 +1,111 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {randomUUID,scryptSync} from 'node:crypto';
+import {PGlite} from '@electric-sql/pglite';
+import {handler} from '../lib/portal.mjs';
+
+function verifier(password){
+ const salt=randomUUID();
+ return salt+':'+scryptSync(password,salt,64,{N:32768,r:8,p:3,maxmem:64*1024*1024}).toString('hex');
+}
+test('One sign-in, separate platform setup, personal credentials and scoped administration',async t=>{
+ const pg=new PGlite();
+ t.after(()=>pg.close());
+ await pg.exec('create role yonetir_app');
+ for(const name of ['schema','notifications','bank','checkout','billing'])await pg.exec(await readFile('production/'+name+'.sql','utf8'));
+ const primary=randomUUID(),resident=randomUUID(),platform=randomUUID(),external=randomUUID();
+ const password=randomUUID(),starter=randomUUID(),personal=randomUUID();
+ await pg.exec("insert into buildings(id,name,active) values('second','Örnek',true)");
+ await pg.query(`insert into people(id,building,role,kind,unit,name,phone,secret,active,initial_password) values
+  ($1,'arslan','admin','family',null,'Örnek yönetici','5000000001',$5,true,false),
+  ($2,'arslan','resident','owner','X-01','Örnek sakin','5000000002',$5,true,false),
+  ($3,'arslan','platform','family',null,'Örnek sistem','5000000003',$6,false,true),
+  ($4,'second','resident','owner','X-01','İkinci','5000000004',$5,true,false)`,
+  [primary,resident,platform,external,verifier(password),'shared.'+verifier(starter)]);
+ await pg.exec(`insert into charges(building,unit,period,due,cents) values('arslan','X-01','2027-01','2027-01-05',113000);
+  set role yonetir_app;`);
+ const handle=handler({connect:async()=>({query:pg.query.bind(pg),release(){}})});
+ function client(){
+  let cookie='';
+  return async(action,body={},expected=200)=>{
+   const res={setHeader(k,v){if(k==='Set-Cookie')cookie=v.split(';')[0]},status(n){this.code=n;return this},json(v){this.data=v}};
+   await handle({method:'POST',headers:{cookie,'content-type':'application/json','x-yonetir':'1'},body:{action,...body}},res);
+   assert.equal(res.code,expected,action+' '+res.data?.error);
+   return res.data;
+  };
+ }
+ const login=(c,n,p,code=200)=>c('login',{phone:'500000000'+n,password:p,privacy:'2027-01-01.2'},code);
+ const setup=client(),manager=client(),home=client(),another=client();
+ await login(manager,1,password);
+ await login(home,2,password);
+ const regular=await manager('load');
+ assert.equal(regular.system,undefined);
+ assert.equal(regular.user.platform,undefined);
+ assert.equal(regular.members.length,1);
+ assert.equal(regular.members[0].id,resident);
+ assert.equal((await home('load')).system,undefined);
+ await login(setup,3,starter);
+ await login(another,3,starter);
+ assert.deepEqual(await setup('load'),{requirePassword:true,platformSetup:true});
+ await setup('feed',{},403);
+ await setup('endSessions',{id:primary},403);
+ await setup('password',{old:starter,password:'smallphrase'},400);
+ const pending=await setup('password',{old:starter,password:personal});
+ assert.equal(pending.pendingApproval,true);
+ assert.equal(pending.platformSetup,true);
+ assert.match(pending.reference,/^[A-F0-9]{12}$/);
+ await setup('load',{},401);
+ await another('load',{},401);
+ await login(another,3,starter);
+ assert.deepEqual(await another('load'),{requirePassword:true,platformSetup:true,pendingApproval:true});
+ await login(client(),3,personal,401);
+ const view=await manager('load');
+ assert.ok(!JSON.stringify(view).includes(pending.reference));
+ await manager('endSessions',{id:resident},403);
+ // Model owner confirmation outside the portal. The website does not implement this action.
+ await pg.exec('reset role');
+ const changes=await pg.query(`update people set secret=split_part(invite,':',3)||':'||split_part(invite,':',4),
+  invite=null,deadline=null,active=true,initial_password=false
+  where role='platform' and not active and initial_password and id=$1 and deadline>now()
+   and split_part(invite,':',1)='platform-review' and split_part(invite,':',2)=$2 returning id`,[platform,pending.reference]);
+ assert.equal(changes.rows.length,1);
+ await pg.exec('set role yonetir_app');
+ const system=client();
+ await login(client(),3,starter,401);
+ await login(system,3,personal);
+ await home('request',{category:'Bildirimler',body:'Test destek isteği'});
+ const dashboard=await system('load');
+ assert.equal(dashboard.user.platform,true);
+ assert.equal(dashboard.user.role,'admin');
+ assert.equal(dashboard.system.accounts.length,3);
+ assert.equal(dashboard.system.manager.name,'Örnek yönetici');
+ assert.equal(dashboard.system.sites.length,1);
+ assert.equal(dashboard.system.openSupport,1);
+ assert.equal(dashboard.members.length,1);
+ assert.equal(dashboard.charges.length,1);
+ assert.equal(dashboard.system.accounts.find(a=>a.id===platform).sessions,1);
+ assert.ok(dashboard.feed.mine.some(n=>n.route==='support'));
+ for(const row of dashboard.system.accounts)for(const k of ['invite','secret','token'])assert.ok(!(k in row));
+ assert.ok(!JSON.stringify(dashboard).includes(external));
+ await system('bankHistory');
+ await system('reply',{id:dashboard.requests[0].id,status:'Tamamlandı',reply:'Kontrol edildi'});
+ assert.equal((await home('load')).requests[0].reply,'Kontrol edildi');
+ assert.equal((await system('load')).system.openSupport,0);
+ await system('endSessions',{id:external},403);
+ await system('endSessions',{id:platform},403);
+ const ended=await system('endSessions',{id:resident});
+ assert.equal(ended.ended,1);
+ await home('load',{},401);
+ assert.equal((await system('load')).system.accounts.find(a=>a.id===resident).sessions,0);
+ assert.equal((await manager('load')).members.length,1);
+ await pg.exec('reset role;grant select on activity to yonetir_app;set role yonetir_app;');
+ assert.ok((await system('load')).system.accounts.find(a=>a.id===platform).lastLogin);
+});
+test('Sign-in has one shared phone form; system capabilities come from the server',async()=>{
+ const entry=await readFile('production/entry.js','utf8');
+ const config=JSON.parse(await readFile('vercel.json','utf8'));
+ assert.doesNotMatch(entry,/adminEntry|adminLogin|data-admin-entry|Admin girişi/);
+ assert.ok(config.redirects.some(r=>r.source==='/admin'&&r.destination==='/'));
+ assert.ok(entry.includes('name="privacy"'));
+});

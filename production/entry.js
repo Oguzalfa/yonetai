@@ -7,6 +7,7 @@ const files=JSON.parse(document.currentScript.dataset.files);
 const installGuide=(()=>{
   const mode=window.matchMedia?.('(display-mode: standalone)')||{matches:false};
   const key='yonetir-setup-after-v1';
+  const routedLaunch=!!(location.search||location.hash);
   let deferred=null,offered=false,installed=false,after=0;
   try{after=Number(localStorage.getItem(key))||0}catch{}
   const guide={
@@ -15,6 +16,16 @@ const installGuide=(()=>{
     get offered(){return offered},
     get native(){return !!deferred},
     get paused(){return Date.now()<after},
+    // Same device preference: a past timestamp records that the first
+    // suggestion was shown. A future one also snoozes the inline card.
+    get firstVisit(){
+      if(routedLaunch)return false;
+      try{return !after&&!localStorage.getItem(key)}catch{return !after}
+    },
+    introduced(){
+      after=Date.now();
+      try{localStorage.setItem(key,String(after))}catch{}
+    },
     later(){
       after=Date.now()+30*86400000;
       try{localStorage.setItem(key,String(after))}catch{}
@@ -57,7 +68,7 @@ const logo=`<img class="p-logo" width="2038" height="316" src="${h(files.logo)}"
 // Preserve panel bookmarks. Discard obsolete setup links without sending their contents.
 const paths=Object.freeze({
   "home": "/",
-  "adminLogin": "/admin",
+  "building": "/bina-ozeti",
   "members": "/sakinler",
   "dues": "/aidatlar",
   "central": "/merkezi-sistem",
@@ -115,11 +126,46 @@ function waitingForManager(){
     </div></section></main>`;
   app.querySelector('[data-awaiting-approval] button').onclick=login;
 }
-function firstPassword(managerApproval=false){
+// Display only the new request's reference, never a password or a prior request's data.
+function waitingForPlatform(reference){
+  markSession(false);
+  document.title='Kurulum isteği · PİST Yönetir';
+  const fresh=typeof reference==='string'&&/^[A-Za-z0-9]{12}$/.test(reference);
+  const message=fresh?'Kurulum isteğini oluşturdum · '+reference:'';
+  app.innerHTML=`<main class="p-entry"><section aria-labelledby="pending-title">
+    ${entryGarden()}
+    <div class="p-form" data-awaiting-approval data-platform-pending>
+      <header role="status"><h1 id="pending-title" tabindex="-1">${fresh?'Kurulum isteğiniz alındı':'Kurulum onayı bekleniyor'}</h1>
+        <p>${fresh?'Aşağıdaki mesajı 24 saat içinde hesabınızı talep ettiğiniz özel sohbete gönderin. Şifrenizi paylaşmayın.':'İsteğiniz 24 saat geçerlidir. Onaydan sonra telefon numaranız ve yeni şifrenizle giriş yapabilirsiniz.'}</p>
+      </header>
+      ${fresh?`<div data-platform-message style="padding:15px 16px;border:1px solid var(--hairline);border-radius:10px;background:#f3f7fd;font-size:15px;font-weight:600;user-select:all;-webkit-user-select:all">${h(message)}</div>
+        <p>Bu referans yalnızca şimdi gösterilir. Onaydan sonra yeni şifrenizle giriş yapabilirsiniz.</p>
+        <button type="button" class="p-btn primary" data-copy-message>${entryIcon('<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2"/>')}Mesajı kopyala</button>
+        <p role="status" data-copy-result hidden></p>`:
+        '<p>İsteği siz oluşturmadıysanız veya referansı kaybettiyseniz teknik desteğe ulaşın. Şifrenizi paylaşmayın.</p>'}
+      <button type="button" data-return-login ${fresh?'data-cancel':'class="p-btn primary"'}>Girişe dön</button>
+    </div></section></main>`;
+  const pending=app.querySelector('[data-platform-pending]');
+  pending.querySelector('[data-return-login]').onclick=login;
+  pending.querySelector('h1').focus({preventScroll:true});
+  if(!fresh)return;
+  const button=pending.querySelector('[data-copy-message]'),result=pending.querySelector('[data-copy-result]');
+  button.onclick=async()=>{
+    button.disabled=true;
+    try{
+      await navigator.clipboard.writeText(message);
+      result.textContent='Mesaj kopyalandı. Özel sohbetinize yapıştırıp gönderin.';
+    }catch{
+      result.textContent='Kopyalanamadı. Yukarıdaki mesajı seçip elle kopyalayın.';
+    }finally{result.hidden=false;button.disabled=false}
+  };
+}
+function firstPassword(managerApproval=false,platformSetup=false){
+  const min=platformSetup?15:10,tooShort=`Yeni şifreniz en az ${min} karakter olmalı.`;
   document.title='İlk giriş · PİST Yönetir';
   const field=(name,label,current=false)=>`<div class="entry-field">
     <label for="first-${name}">${label}</label>
-    <input name="${name}" id="first-${name}" type="password" required maxlength="128" ${current?'autocomplete="current-password"':'autocomplete="new-password" minlength="10"'}>
+    <input name="${name}" id="first-${name}" type="password" required maxlength="128" ${current?'autocomplete="current-password"':`autocomplete="new-password" minlength="${min}"`}>
     ${entryIcon('<rect x="4" y="10" width="16" height="12" rx="2.5"/><path d="M7 10V7a5 5 0 0 1 10 0v3M12 15v2.5"/>')}
     <button type="button" data-reveal="first-${name}" aria-controls="first-${name}" aria-label="Şifreyi göster" aria-pressed="false">
       ${entryIcon('<path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3.2"/><path class="eye-line" d="m4 4 16 16"/>')}
@@ -127,11 +173,11 @@ function firstPassword(managerApproval=false){
   app.innerHTML=`<main class="p-entry"><section aria-labelledby="first-title">
     ${entryGarden()}
     <form class="p-form" data-first-password>
-      <header><h1 id="first-title">Şifrenizi oluşturun</h1><p>En az 10 karakterli, size özel bir şifre belirleyin.${managerApproval?' İlk girişinizi yönetim onaylayacak.':''}</p></header>
+      <header><h1 id="first-title">Şifrenizi oluşturun</h1><p>En az ${min} karakterli, size özel bir şifre belirleyin.${platformSetup?' Sonraki adımda kurulum isteğinizi özel sohbetten doğrulayın.':managerApproval?' İlk girişinizi yönetim onaylayacak.':''}</p></header>
       ${field('old','Başlangıç şifresi',true)}
       ${field('password','Yeni şifre')}${field('confirm','Yeni şifre tekrar')}
       <div role="alert"></div>
-      ${submit(managerApproval?'Onaya gönder':'Kaydet ve devam et')}
+      ${submit(platformSetup?'Kurulum isteği oluştur':managerApproval?'Onaya gönder':'Kaydet ve devam et')}
       <button type="button" data-cancel>Girişe dön</button>
     </form></section></main>`;
   const form=app.querySelector('[data-first-password]');
@@ -140,7 +186,7 @@ function firstPassword(managerApproval=false){
   form.oninput=event=>{alert.textContent='';event.target.setCustomValidity('')};
   form.addEventListener('invalid',event=>{
     const input=event.target;
-    if(input.validity.tooShort)input.setCustomValidity('Yeni şifreniz en az 10 karakter olmalı.');
+    if(input.validity.tooShort)input.setCustomValidity(tooShort);
     else if(input.validity.valueMissing)input.setCustomValidity('Bu alanı doldurun.');
   },true);
   const reset=()=>{form.reset();markSession(false);login()};
@@ -155,14 +201,14 @@ function firstPassword(managerApproval=false){
     if(save.disabled)return;
     for(const button of form.querySelectorAll('[data-reveal][aria-pressed=true]'))button.click();
     const {old,password,confirm}=Object.fromEntries(new FormData(form));
-    if(password.trim().length<10){alert.textContent='Yeni şifreniz en az 10 karakter olmalı.';return}
+    if(password.trim().length<min){alert.textContent=tooShort;return}
     if(old.trim()===password.trim()){alert.textContent='Başlangıç şifresinden farklı bir şifre seçin.';return}
     if(password!==confirm){alert.textContent='Yeni şifreler eşleşmiyor.';return}
     pending(true);alert.textContent='';
     try{
       const result=await api('password',{old,password});
       form.reset();
-      if(result.pendingApproval)return waitingForManager();
+      if(result.pendingApproval)return platformSetup&&result.platformSetup===true?waitingForPlatform(result.reference):waitingForManager();
       await start();
     }catch(err){
       if(err.status===401){reset();app.querySelector('[role=alert]').textContent='Oturum süresi doldu. Tekrar giriş yapın.';return}
@@ -177,23 +223,18 @@ function login(){
     ${entryGarden()}
     <form class="p-form">
       <style>
-        .p-entry .p-form .entry-switch{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
-        .entry-switch button{display:flex;align-items:center;gap:5px;min-height:40px;background:none;border:0;color:var(--ink);padding:4px 0 4px 5px;font-size:13px;font-weight:650}
         .p-entry .p-form .read-notice{display:flex;align-items:center;gap:10px;margin:0;min-height:34px;cursor:pointer;font-weight:450;font-size:13px;line-height:1.45}
         .p-entry .p-form .read-notice input{appearance:auto;accent-color:var(--ink);cursor:pointer;width:20px;min-height:20px;height:20px;flex:none;margin:0;padding:0}
         .p-entry .p-form .read-notice input:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
         .read-notice a{text-underline-offset:3px;font-weight:600}
         .p-entry .p-form:has(.read-notice){gap:14px}
         .p-entry .p-form:has(.read-notice) header{margin-bottom:0}
-        .p-entry .p-form #login-title{margin-bottom:0}
-        @media(max-width:740px){.p-entry .p-form:has(.read-notice){gap:11px}.p-entry .p-form .entry-switch{font-size:13px}}
-        @media(max-width:365px),(max-height:690px){.p-entry .p-form:has(.read-notice){gap:8px;padding-block:16px}.p-entry .p-form .entry-switch,.entry-switch button{font-size:12px}}
+        @media(max-width:740px){.p-entry .p-form:has(.read-notice){gap:11px}}
+        @media(max-width:365px),(max-height:690px){.p-entry .p-form:has(.read-notice){gap:8px;padding-block:16px}}
         @media(max-height:600px) and (max-width:365px){.p-entry .p-form:has(.read-notice){gap:6px;padding-top:10px}}
       </style>
       <header><h1 id="login-title">Hoş geldiniz</h1>
-        <p class="entry-switch"><span>Yönetici ve sakin girişi</span>
-          <button type="button" data-admin-entry aria-pressed="false">${entryIcon('<path d="M12 3 4 6v6c0 5 5.8 8.3 8 9 2.2-.7 8-4 8-9V6Z"/><path d="m9 12 2 2 4-4"/>')}<span>Admin girişi</span></button>
-        </p>
+        <p>Yönetici ve sakin girişi</p>
       </header>
       <div class="entry-field">
         <label for="entry-phone">Cep telefonu</label>
@@ -209,7 +250,7 @@ function login(){
         </button>
       </div>
       <label class="read-notice">
-        <input type="checkbox" name="privacy" value="2027-01-01.1" required autocomplete="off">
+        <input type="checkbox" name="privacy" value="2027-01-01.2" required autocomplete="off">
         <span><a href="/gizlilik.html#aydinlatma" target="_blank" rel="noopener">KVKK Aydınlatma Metni</a>’ni okudum.</span>
       </label>
       <div role="alert"></div>
@@ -222,33 +263,14 @@ function login(){
   mark('login-ready');
   const f=app.querySelector('form');
   bindVisibility(f);
-  const mode=f.querySelector('[data-admin-entry]'),notice=f.elements.privacy;
+  const notice=f.elements.privacy;
   notice.checked=false;
   notice.oninvalid=()=>notice.setCustomValidity('Devam etmek için aydınlatma metnini okuduğunuzu belirtin.');
   notice.onchange=()=>notice.setCustomValidity('');
-  let adminEntry=false;
-  function setMode(value){
-    if(f.querySelector('[type=submit]').disabled)return;
-    adminEntry=value;
-    document.title=adminEntry?'Admin girişi · PİST Yönetir':'Giriş · PİST Yönetir';
-    mode.setAttribute('aria-pressed',String(adminEntry));
-    mode.querySelector('span').textContent=adminEntry?'Geri dön':'Admin girişi';
-    f.querySelector('#login-title').textContent=adminEntry?'Admin girişi':'Hoş geldiniz';
-    f.querySelector('.entry-switch>span').textContent=adminEntry?'Yetkili hesapla giriş':'Yönetici ve sakin girişi';
-    f.querySelector('[role=alert]').textContent='';
-    if(f.querySelector('[data-reveal]').getAttribute('aria-pressed')==='true')f.querySelector('[data-reveal]').click();
-    notice.checked=false;
-    notice.setCustomValidity('');
-  }
-  if(location.pathname===paths.adminLogin)setMode(true);
-  mode.onclick=()=>{
-    setMode(!adminEntry);
-    if(!adminEntry&&location.pathname===paths.adminLogin)history.replaceState(null,'',paths.home);
-  };
   f.oninput=()=>{f.querySelector('[role=alert]').textContent='';};
   f.onsubmit=async e=>{
     e.preventDefault();if(!f.reportValidity())return;
-    const v={...Object.fromEntries(new FormData(f)),adminEntry};
+    const v=Object.fromEntries(new FormData(f));
     const btn=f.querySelector('[type=submit]'),text=btn.querySelector('span'),title=text.textContent;
     if(btn.disabled)return;
     const alert=f.querySelector('[role=alert]');
@@ -336,8 +358,8 @@ async function start(){
    const data=await pending;
    mark('data-ready');
    markSession(true);
-   if(data.pendingApproval===true){waitingForManager();return}
-   if(data.requirePassword===true){firstPassword(data.managerApproval===true);return}
+   if(data.pendingApproval===true){if(data.platformSetup===true)waitingForPlatform();else waitingForManager();return}
+   if(data.requirePassword===true){firstPassword(data.managerApproval===true,data.platformSetup===true);return}
    await Promise.all([asset('css'),asset('core')]);
    await window.openYonetir({installGuide,app,h,api,input,tel,submit,logo,data,asset,paths});
    mark('panel-ready');

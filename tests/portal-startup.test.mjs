@@ -59,12 +59,7 @@ test('phone login, role-specific loads and logout with the real schema and app g
      assert.equal((await submit('login',{phone,password})).code,400);
      assert.equal((await submit('login',{phone,password,privacy:'outdated'})).code,400);
    }
-   if(kind==='owner'){
-     const wrong=await submit('login',{privacy:'2027-01-01.1',phone,password,adminEntry:true});
-     assert.equal(wrong.code,401);
-     assert.equal(wrong.headers['Set-Cookie'],undefined);
-   }
-   const login=await submit('login',{privacy:'2027-01-01.1',phone,password,adminEntry:isAdmin});
+   const login=await submit('login',{privacy:'2027-01-01.2',phone,password});
    assert.equal(login.code,200);
    assert.equal(calls,6);
    const cookie=login.headers['Set-Cookie'].split(';')[0];
@@ -74,6 +69,8 @@ test('phone login, role-specific loads and logout with the real schema and app g
    assert.match(view.headers['Server-Timing'],/^pool;dur=[0-9.]+, app;dur=[0-9.]+$/);
    assert.equal(view.data.user.kind,isAdmin?'family':kind);
    assert.equal(view.data.user.role,isAdmin?'admin':'resident');
+   assert.equal(view.data.system,undefined);
+   assert.equal(view.data.user.platform,undefined);
    assert.equal(view.data.user.initial,false);
    assert.equal(view.data.user.secret,undefined);
    assert.equal(view.data.charges.length,isAdmin?2:kind==='family'?0:1);
@@ -85,7 +82,7 @@ test('phone login, role-specific loads and logout with the real schema and app g
    await pg.exec('reset role');
  }
  assert.equal((await pg.query("select * from activity where action='login'")).rows.length,4);
- assert.equal((await pg.query("select * from activity where action='notice-read:2027-01-01.1'")).rows.length,4);
+ assert.equal((await pg.query("select * from activity where action='notice-read:2027-01-01.2'")).rows.length,4);
  assert.equal((await pg.query("select * from sessions where token='expired'")).rows.length,0);
  assert.equal((await pg.query('select * from attempts')).rows.length,1);
 });
@@ -132,7 +129,7 @@ test('Technical support stays separate from building requests and replies reach 
      assert.equal(res.code,expected,action+' '+res.data?.error);
      return res.data;
    };
-   await api('login',{phone,password,privacy:'2027-01-01.1',adminEntry:phone==='5000000000'});
+   await api('login',{phone,password,privacy:'2027-01-01.2'});
    return api;
  }
  const admin=await client('5000000000'),owner=await client('5000000001'),other=await client('5000000002');

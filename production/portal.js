@@ -1,7 +1,7 @@
 window.openYonetir=async function(host){
 'use strict';
 const {app,h,api,input,tel,submit,logo,data,asset,paths}=host;
-const {user,modules}=data,admin=user.role==='admin',accounts={[user.role]:user};
+const {user,modules}=data,admin=user.role==='admin',platform=admin&&user.platform===true,accounts={[user.role]:user};
 const period=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Istanbul'}).format(new Date()).slice(0,7);
 /*ALERTS*/
 window.portalMembers=Object.fromEntries([['','Hesap atanmadı'],...(data.members||[]).filter(m=>m.active&&m.enrolled&&['owner','proxy'].includes(m.kind)).map(m=>[m.id,m.unit+' · '+m.name+' · '+labels[m.kind]])]);
@@ -72,7 +72,7 @@ function deferredController(create){
 /*SHARED*/
 const finance=admin||['owner','tenant'].includes(user.kind);
 /*BANK*/
-const pages={alerts:['Bildirimler','bell'],home:['Özet','grid'],dues:['Aidatlar','wallet'],...(admin?{bank:['Banka hareketleri','credit'],members:['Sakinler','users'],expenses:['Masraf takibi','file']}:{}),tickets:['Talepler','tool'],support:['Teknik destek','headset'],news:['Duyurular','bell'],annual:['Yıllık iş planı','calendar'],studio:[admin?'Yönetim Merkezi':'Aidatım nereye gidiyor?','activity'],decisions:['Oylamalar','users'],rules:['Apartman kuralları','shield'],owners:['Kat malikleri','building'],...(admin?{governance:['Kararlar ve defter','file'],paperwork:['Evrak asistanı','file'],arrears:['Aidat ve gecikme','clock'],audit:['Denetim','shield'],advisory:['Danışmanlık dosyaları','users']}:{}),account:['Hesabım','users']};
+const pages={alerts:['Bildirimler','bell'],home:[platform?'Sistem paneli':'Özet','grid'],...(platform?{building:['Bina özeti','building']}:{}),dues:['Aidatlar','wallet'],...(admin?{bank:['Banka hareketleri','credit'],members:['Sakinler','users'],expenses:['Masraf takibi','file']}:{}),tickets:['Talepler','tool'],support:['Teknik destek','headset'],news:['Duyurular','bell'],annual:['Yıllık iş planı','calendar'],studio:[admin?'Yönetim Merkezi':'Aidatım nereye gidiyor?','activity'],decisions:['Oylamalar','users'],rules:['Apartman kuralları','shield'],owners:['Kat malikleri','building'],...(admin?{governance:['Kararlar ve defter','file'],paperwork:['Evrak asistanı','file'],arrears:['Aidat ve gecikme','clock'],audit:['Denetim','shield'],advisory:['Danışmanlık dosyaları','users']}:{}),account:['Hesabım','users']};
 const nav=(k)=>`<button type="button" class="${state.page===k?'chosen':''}" data-go="${k}">${icon(glyph(k),18)}${pages[k][0]}</button>`;
 const card=(t,body)=>`<section class="p-card"><h2>${h(t)}</h2>${body}</section>`;
 const form=(a,fields,t,id='')=>`<form class="p-form" data-api="${a}" data-id="${h(id)}">${fields}${submit(t)}<div role="alert"></div></form>`;
@@ -83,7 +83,7 @@ const day=d=>dateTR(d.slice(0,10));
 const money=c=>dailyFinanceUI.money(Number(c));
 const shortName=user.name.trim().split(/\s+/)[0];
 const initials=user.name.trim().split(/\s+/).slice(0,2).map(w=>w[0]).join('').toLocaleUpperCase('tr');
-const dock=admin?[['home','Özet','home'],['dues','Aidatlar'],['members','Sakinler'],['tickets','Talepler','message']]:[['home','Evim','home'],['dues','Aidatım'],['tickets','Talepler','message'],['news','Duyurular']];
+const dock=platform?[['home','Sistem','grid'],['support','Destek','headset'],['building','Bina','building'],['members','Sakinler','users']]:admin?[['home','Özet','home'],['dues','Aidatlar'],['members','Sakinler'],['tickets','Talepler','message']]:[['home','Evim','home'],['dues','Aidatım'],['tickets','Talepler','message'],['news','Duyurular']];
 Object.assign(PATHS,{
   headset:'<path d="M3 14v-2a9 9 0 0 1 18 0v4a5 5 0 0 1-5 5h-3"/><rect x="3" y="11" width="4" height="7" rx="1.5"/><rect x="17" y="11" width="4" height="7" rx="1.5"/><path d="M11 21h2"/>',
   profile:'<circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/>',
@@ -102,7 +102,7 @@ Object.assign(PATHS,{
   down:'<path d="m6 9 6 6 6-6"/>',
   pen:'<path d="M12 4H5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-7M7 17l1-5L18 2l4 4-10 10-5 1zM15 5l4 4"/>'
 });
-const glyphs={home:'home',news:'horn',tickets:'message',bank:'bank',expenses:'receipt',decisions:'poll',account:'profile',paperwork:'pen',governance:'copy',audit:'chart'};
+const glyphs={home:platform?'grid':'home',news:'horn',tickets:'message',bank:'bank',expenses:'receipt',decisions:'poll',account:'profile',paperwork:'pen',governance:'copy',audit:'chart'};
 const glyph=k=>glyphs[k]||pages[k][1];
 const amountLabel=c=>(Number(c)/100).toLocaleString('tr-TR',{minimumFractionDigits:c%100?2:0,maximumFractionDigits:2})+' ₺';
 // Keep the three navigation surfaces in the same order. A route can only be
@@ -110,7 +110,7 @@ const amountLabel=c=>(Number(c)/100).toLocaleString('tr-TR',{minimumFractionDigi
 const groups=[
   ['finance','Finans','wallet',admin?['dues','expenses','bank','arrears']:['dues','studio']],
   ['messages','İletişim','message',['tickets','support','news','alerts']],
-  ['building','Yönetim','building',admin?['members','owners','rules','annual','studio']:['decisions','rules','annual','owners']],
+  ['building','Yönetim','building',admin?[...(platform?['building']:[]),'members','owners','rules','annual','studio']:['decisions','rules','annual','owners']],
   ['documents','Kararlar ve evrak','copy',['decisions','governance','paperwork','audit','advisory']]
 ].filter(([id])=>admin||id!=='documents')
  .map(([id,title,sign,keys])=>({id,title,sign,keys:keys.filter(k=>Object.hasOwn(pages,k))}))
@@ -118,7 +118,7 @@ const groups=[
 const groupFor=key=>groups.find(g=>g.keys.includes(key));
 let lastGroup=groups[0].id;
 const aliases={
-  home:'ana sayfa evim',dues:'tahsilat kartla ödeme makbuz borç hesap aidatım merkezi sistem fatura ısınma',
+  home:platform?'sistem admini kullanıcı hesapları oturumlar':'ana sayfa evim',building:'bina özeti aidat mali durum yönetim',dues:'tahsilat kartla ödeme makbuz borç hesap aidatım merkezi sistem fatura ısınma',
   expenses:'fiş oku fatura yükle gider masraf ekle',bank:'ekstre yükle excel csv eşleştirme',
   arrears:'ihtar faiz gecikme tazminatı tebligat',tickets:'arıza bildir talep ilet şikayet oluştur',
   support:'yardım uygulama sorunu hata bildir teknik destek giriş hesap bildirim ödeme ekranı',
@@ -666,7 +666,158 @@ function managementPage(m){
 document.addEventListener('change',event=>{
   if(event.target.matches('[data-mg-period]'))showManagement(event.target.value);
 });
-function home(){return admin?adminHome():user.management&&managementView?managementPage(managementView):residentHome()}
+// The API scopes the system snapshot to the signed-in platform administrator.
+// Directory filters live only in this page, never in the URL or browser storage.
+const systemFilter={query:'',status:''};
+let systemBusy=false;
+const systemName=a=>a.id===user.id||a.role==='platform'?'Sistem admini':a.role==='admin'?'Bina yöneticisi':labels[a.kind]||'Sakin';
+const systemStatus=a=>!a.active?'Pasif':!a.enrolled?'Giriş tanımsız':a.initial?'İlk giriş':'Etkin';
+function systemRows(accounts){
+  const words=normalizeTerm(systemFilter.query).split(/\s+/).filter(Boolean);
+  const mode=systemFilter.status;
+  const rows=accounts.filter(a=>{
+    if(mode==='active'&&!a.active||mode==='online'&&!(a.sessions>0)||mode==='pending'&&(!a.active||a.enrolled&&!a.initial)||mode==='inactive'&&a.active)return false;
+    const text=normalizeTerm([a.name,a.unit,systemName(a),systemStatus(a)].join(' '));
+    return words.every(word=>text.includes(word));
+  });
+  const memberIds=new Set((data.members||[]).map(m=>m.id));
+  const formatter=new Intl.DateTimeFormat('tr-TR',{timeZone:'Europe/Istanbul',day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
+  const html=rows.map(a=>{
+    const resident=a.role==='resident'&&memberIds.has(a.id);
+    const opened=Number(a.sessions)||0;
+    const last=a.lastLogin&&Number.isFinite(Date.parse(a.lastLogin))?formatter.format(new Date(a.lastLogin)):'Giriş kaydı yok';
+    const badge=systemStatus(a);
+    const owner=a.id===user.id;
+    const display=h(a.name);
+    return `<li class="sy-row">
+      <div class="sy-account"><strong>${display}${owner?' (siz)':''}</strong><small>${h([a.unit,systemName(a)].filter(Boolean).join(' · '))}</small></div>
+      <span class="sy-status" data-tone="${a.active?badge==='Etkin'?'ok':'wait':'off'}">${badge}</span>
+      <div class="sy-history"><small>Son giriş</small>${h(last)}</div>
+      <div class="sy-sessions">${icon('history',14)} ${opened} açık oturum</div>
+      <div class="sy-actions">
+        ${resident?`<button type="button" data-go="members" data-support-member="${h(a.id)}" aria-label="${display} hesabını yönet">Yönet ${icon('chevron',14)}</button>`:''}
+        ${!owner&&opened>0?`<button type="button" data-sys-end="${h(a.id)}" aria-label="${display} için oturumları kapat">Oturumları kapat</button>`:''}
+      </div>
+    </li>`;
+  }).join('');
+  return {html,total:rows.length};
+}
+function systemHome(){
+  const system=data.system;
+  if(!Array.isArray(system?.accounts))return '<div class="sy"><section class="sy-card" role="alert">Sistem verileri alınamadı. <button data-op="reload" type="button">Yeniden dene</button></section></div>';
+  const {accounts,sites,manager}=system;
+  const active=accounts.filter(a=>a.active).length;
+  const open=accounts.reduce((sum,a)=>sum+(Number(a.sessions)||0),0);
+  const cases=data.requests.filter(r=>isSupport(r)&&r.status!=='Tamamlandı').slice(0,3);
+  const current=sites.find(s=>s.id===user.building)||sites.find(s=>s.name===user.site);
+  const options=[['','Tüm hesaplar'],['active','Aktif hesaplar'],['online','Açık oturumu olanlar'],['pending','İlk giriş bekleyenler'],['inactive','Pasif hesaplar']];
+  const rows=systemRows(accounts);
+  return `<div class="sy">
+    <div class="sy-heading">
+      <div><h1>Sistem paneli</h1><p>Sistem admini · ${h(user.name)}</p></div>
+      <button class="sy-link" type="button" data-sys-refresh>${icon('refresh',16)} Yenile</button>
+    </div>
+    <div class="sy-metrics">
+      <button type="button" data-go="support"><span>${icon('headset',18)} Teknik destek</span><strong>${system.openSupport}</strong><small>Açık talep ${icon('chevron',14)}</small></button>
+      <button type="button" data-sys-filter="active"><span>${icon('users',18)} Aktif hesaplar</span><strong>${active}</strong><small>${accounts.length} hesap içinde ${icon('chevron',14)}</small></button>
+      <button type="button" data-sys-filter="online"><span>${icon('history',18)} Açık oturumlar</span><strong>${open}</strong><small>Hesapları gör ${icon('chevron',14)}</small></button>
+    </div>
+    <div class="sy-split">
+      <section class="sy-card">
+        <div class="sy-cap"><h2>Destek kuyruğu</h2><button type="button" data-go="support">Tümü ${icon('chevron',14)}</button></div>
+        ${cases.map(r=>`<button type="button" class="sy-case" data-go="support" data-sys-case="${h(r.id)}">
+          <span><b>${h(r.body.slice(supportPrefix.length).split('\n')[0])}</b><small>${h(r.unit||'Yönetim')} · ${h(stamp(r.created))}</small></span>
+          <span class="sy-status" data-tone="wait">${h(r.status)}</span>${icon('chevron',15)}
+        </button>`).join('')||'<p class="sy-empty">'+icon('check',18)+' Bekleyen teknik destek talebi yok.</p>'}
+      </section>
+      <section class="sy-card">
+        <div class="sy-cap"><h2>Bina yönetimi</h2><span>${sites.length} bina</span></div>
+        <div class="sy-site">
+          <strong>${icon('building',18)} ${h(current?.name||user.site)}</strong>
+          <small>Bina yöneticisi</small>
+          <b>${manager?h(manager.name)+(manager.active?'':' · Pasif'):'Atanmadı'}</b>
+          ${manager?.phone?`<span>${h(displayPhone(manager.phone))}</span>`:''}
+          <div><button class="sy-link" type="button" data-go="building">Bina özeti ${icon('chevron',14)}</button><button class="sy-link" type="button" data-go="dues">${icon('wallet',16)} Aidatlar</button></div>
+        </div>
+      </section>
+    </div>
+    <section class="sy-card sy-directory" aria-labelledby="sy-accounts">
+      <div class="sy-cap">
+        <h2 id="sy-accounts">Kullanıcı hesapları <span data-sys-count aria-live="polite">${rows.total}</span></h2>
+        <div class="sy-tools">
+          <label>${icon('search',16)}<input type="search" data-sys-query aria-label="İsim, daire veya rol ara" placeholder="İsim, daire veya rol" value="${h(systemFilter.query)}" autocomplete="off"></label>
+          <select data-sys-status aria-label="Hesap durumu">${options.map(([value,label])=>`<option value="${value}" ${value===systemFilter.status?'selected':''}>${label}</option>`).join('')}</select>
+        </div>
+      </div>
+      <ul data-sys-rows>${rows.html}</ul>
+      <p class="sy-empty" data-sys-empty ${rows.total?'hidden':''}>Eşleşen hesap yok.</p>
+    </section>
+  </div>`;
+}
+function wireSystem(){
+  const root=app.querySelector('.sy'),query=root?.querySelector('[data-sys-query]');
+  if(!query)return;
+  const list=root.querySelector('[data-sys-rows]'),filter=root.querySelector('[data-sys-status]');
+  function pending(value){
+    root.setAttribute('aria-busy',String(value));
+    for(const b of root.querySelectorAll('[data-sys-end],[data-sys-refresh]'))b.disabled=value;
+  }
+  function search(){
+    systemFilter.query=query.value;systemFilter.status=filter.value;
+    const result=systemRows(data.system.accounts);
+    list.innerHTML=result.html;
+    root.querySelector('[data-sys-empty]').hidden=result.total>0;
+    root.querySelector('[data-sys-count]').textContent=result.total;
+    pending(systemBusy);
+  }
+  query.oninput=search;filter.onchange=search;
+  pending(systemBusy);
+  root.onclick=async e=>{
+    const button=e.target.closest('button');
+    if(!button)return;
+    if(button.hasAttribute('data-sys-filter')){
+      filter.value=button.dataset.sysFilter;query.value='';search();
+      root.querySelector('.sy-directory').scrollIntoView({block:'start'});
+      filter.focus({preventScroll:true});
+      return;
+    }
+    const id=button.dataset.sysEnd;
+    if(systemBusy||(!id&&!button.hasAttribute('data-sys-refresh')))return;
+    if(id){
+      const account=data.system.accounts.find(a=>a.id===id);
+      if(!account||account.id===user.id||!account.sessions)return;
+      if(!confirm([account.name,account.unit].filter(Boolean).join(' · ')+' için tüm açık oturumlar kapatılsın mı? Kullanıcının tekrar giriş yapması gerekecek.'))return;
+    }
+    systemBusy=true;pending(true);
+    let ended=false;
+    try{
+      if(id){
+        await api('endSessions',{id});ended=true;
+      }
+      const snapshot=await api('load');
+      if(snapshot.user?.id!==user.id||snapshot.user.role!=='admin'||snapshot.user.platform!==true||snapshot.user.building!==user.building)return location.replace(paths.home);
+      if(!Array.isArray(snapshot.system?.accounts))throw Error('Sistem verileri alınamadı.');
+      data.system=snapshot.system;
+      if(root.isConnected){
+        data.requests=state.tickets=snapshot.requests;
+        data.members=snapshot.members;
+        feed=snapshot.feed;
+        render();
+      }
+      toast(ended?'Oturumlar kapatıldı.':'Sistem verileri güncellendi.');
+    }catch(error){
+      if(error.status===401)return location.replace(paths.home);
+      toast(ended?'Oturumlar kapatıldı. Listeyi yenileyin.':error.message||'İşlem tamamlanamadı.');
+    }finally{
+      systemBusy=false;
+      const live=app.querySelector('.sy');
+      live?.setAttribute('aria-busy','false');
+      for(const b of live?.querySelectorAll('[data-sys-end],[data-sys-refresh]')||[])b.disabled=false;
+    }
+  };
+}
+
+function home(){return platform?systemHome():admin?adminHome():user.management&&managementView?managementPage(managementView):residentHome()}
 
 document.addEventListener('change',e=>{
   if(!e.target.matches('[data-board-month]'))return;
@@ -970,8 +1121,9 @@ function wireSupport(){
 function content(){
   if(admin&&state.page==='bank')return bankPage();
   if(state.page==='alerts')return notificationPage();
-  if(state.page==='account')return managementLink()+card('Gizlilik ve başvurular',`<a href="/gizlilik.html" target="_blank" rel="noopener" style="font-size:14px;color:#144584;text-decoration:underline">KVKK, gizlilik ve kullanım koşulları</a>`)+card(user.name,`<p>${admin?'Yönetici':labels[user.kind]+' · Daire '+h(user.unit)} · ${h(user.site)}</p>${supportLink()}${op('logout','','Oturumu kapat')}`)+card('Şifre değiştir',form('password',input('old',user.initial?'Mevcut şifre (başlangıç şifresi)':'Mevcut şifre','password','','maxlength="128" autocomplete="current-password"')+input('password','Yeni şifre · En az 10 karakter','password','','minlength="10" maxlength="128" autocomplete="new-password"'),'Değiştir ve diğer oturumları kapat'));
+  if(state.page==='account')return managementLink()+card('Gizlilik ve başvurular',`<a href="/gizlilik.html" target="_blank" rel="noopener" style="font-size:14px;color:#144584;text-decoration:underline">KVKK, gizlilik ve kullanım koşulları</a>`)+card(user.name,`<p>${platform?'Sistem admini':admin?'Yönetici':labels[user.kind]+' · Daire '+h(user.unit)} · ${h(user.site)}</p>${supportLink()}${op('logout','','Oturumu kapat')}`)+card('Şifre değiştir',form('password',input('old',user.initial?'Mevcut şifre (başlangıç şifresi)':'Mevcut şifre','password','','maxlength="128" autocomplete="current-password"')+input('password','Yeni şifre · En az '+(platform?15:10)+' karakter','password','','minlength="'+(platform?15:10)+'" maxlength="128" autocomplete="new-password"'),'Değiştir ve diğer oturumları kapat'));
   if(state.page==='home')return home();
+  if(platform&&state.page==='building')return adminHome();
   if(state.page==='tickets')return tickets();
   if(state.page==='support')return tickets(true);
   if(state.page==='dues')return dues();
@@ -1031,15 +1183,86 @@ document.addEventListener('keydown',event=>{
 const deviceGuide=host.installGuide;
 const onAndroid=/Android/i.test(navigator.userAgent);
 let setupPending=false,showSteps=false;
+// Promote the same device controls only on a clean mobile home launch.
+// Capture the original address before openAddress() normalises deep links.
+function normalDeviceLaunch(){
+  if(!(ios||onAndroid)||!deviceGuide?.firstVisit||location.hash||location.search)return false;
+  if(location.pathname!==paths.home)return false;
+  try{return !sessionStorage.getItem('checkout-charge')&&!sessionStorage.getItem('bank-result')}catch{return false}
+}
+function showDeviceWelcome(){
+  const box=app.querySelector('.page-home .device-guide');
+  if(!box||state.page!=='home'||navigation!==1||state.modal||setupPending||document.hidden||
+    document.querySelector('dialog[open],.modal-backdrop,[aria-modal="true"]')||!deviceGuide.firstVisit)return;
+  const dialog=document.createElement('dialog');
+  if(typeof dialog.showModal!=='function')return;
+  dialog.className='fd-welcome';
+  dialog.setAttribute('aria-labelledby','fd-title');
+  dialog.setAttribute('aria-describedby','fd-note');
+  dialog.innerHTML=`<header>${logo}<button type="button" aria-label="Kapat">${icon('close',20)}</button></header>
+    <div class="fd-system">${ios?'iPhone ve iPad':'Android'}</div>
+    <h2 id="fd-title" tabindex="-1" autofocus></h2><p id="fd-note"></p>`;
+  dialog.querySelector('header button').onclick=()=>dialog.close();
+  dialog.onclick=e=>{
+    if(e.target!==dialog)return;
+    const b=dialog.getBoundingClientRect();
+    if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)dialog.close();
+  };
+  dialog.onclose=()=>{
+    if(!dialog.isConnected)return;
+    dialog.remove();
+    showSteps=false;
+    drawDeviceGuide();
+    app.querySelector('.device-guide button,.h-bell')?.focus({preventScroll:true});
+  };
+  dialog.append(box);
+  app.append(dialog);
+  try{
+    drawDeviceGuide();
+    dialog.showModal();
+    deviceGuide.introduced();
+  }catch{
+    dialog.remove();
+    drawDeviceGuide();
+  }
+}
+function dressDeviceWelcome(dialog,box,install,push,native){
+  const title=install?'Yönetir’i ana ekranınıza ekleyelim mi?':'Bildirimleri açalım mı?';
+  const note=install?
+    ios?'Safari’de ana ekranınıza ekleyin. Sonra Yönetir’i simgesinden açarak bildirimlere izin verebilirsiniz.':
+      push?'Yönetir’e tek dokunuşla ulaşın. Duyurular ve talep yanıtları için bildirimleri de açabilirsiniz.':
+      'Yönetir’e telefonunuzdaki uygulama simgesinden tek dokunuşla ulaşın.':
+    'Duyurular ve talep yanıtları bu cihaza gelsin. İstediğiniz zaman Bildirimler’den kapatabilirsiniz.';
+  dialog.querySelector('#fd-title').textContent=title;
+  dialog.querySelector('#fd-note').textContent=note;
+  box.querySelector('.dg-copy').remove();
+  const add=box.querySelector('[data-dg-install]'),notify=box.querySelector('[data-dg-push]');
+  if(add){
+    const share='<svg width="19" height="19" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V2m-4 4 4-4 4 4M7 10H4v12h16V10h-3"/></svg>';
+    add.innerHTML=(ios?share:icon('download',19))+(native?'Ana ekrana ekle':showSteps?'Adımları gizle':'Ekleme adımlarını göster');
+    add.parentElement.prepend(add);
+    if(!native){
+      const instructions=box.querySelector('#dg-steps');
+      const items=ios?['Safari’de <b>Paylaş</b> simgesine dokunun.', '<b>Ana Ekrana Ekle</b> seçeneğini açıp <b>Ekle</b>’ye dokunun.', 'Yönetir’i yeni simgesinden açın. Bildirim iznini buradan verebilirsiniz.']:
+        ['Bu sayfayı Chrome’da açın.', 'Sağ üstteki <b>⋮</b> menüsünden <b>Ana ekrana ekle</b> veya <b>Uygulamayı yükle</b> seçeneğini seçin.', 'Telefondaki ekleme isteğini onaylayın.'];
+      instructions.innerHTML='<ol>'+items.map(item=>'<li>'+item+'</li>').join('')+'</ol>';
+      add.after(instructions);
+    }
+  }
+  if(notify)notify.innerHTML=icon('bell',19)+'Bildirimleri aç';
+}
+
 function drawDeviceGuide(){
   if(!deviceGuide)return;
   const onHome=state.page==='home';
-  const anchor=app.querySelector(onHome?'.ya-title,.yr-title':'.n-center .n-push');
+  const anchor=app.querySelector(onHome?'.ya-title,.yr-title,.sy-heading':'.n-center .n-push');
   if(!anchor)return;
   const push=onHome&&!needsInstall&&supportsPush&&data.pushKey&&!device&&Notification.permission==='default';
   const install=!deviceGuide.standalone&&(deviceGuide.native||ios||onAndroid||!onHome&&deviceGuide.offered);
   const prior=app.querySelector('.device-guide');
+  const welcome=prior?.closest('dialog.fd-welcome');
   if((onHome&&deviceGuide.paused)||(!push&&!install)||(!onHome&&needsInstall)){
+    welcome?.close();
     prior?.remove();
     return;
   }
@@ -1062,19 +1285,23 @@ function drawDeviceGuide(){
       ${onHome?'<button type="button" data-dg-later>Daha sonra</button>':''}
     </div>
     ${install&&!native?`<div id="dg-steps"${help?'':' hidden'}>${steps}</div>`:''}`;
+  if(welcome)dressDeviceWelcome(welcome,box,install,push,native);
   if(!prior)anchor.after(box);
   for(const button of box.querySelectorAll('button'))button.disabled=setupPending;
   box.onclick=async e=>{
     const btn=e.target.closest('button');
     if(!btn||setupPending)return;
     if(btn.hasAttribute('data-dg-later')){
-      deviceGuide.later();box.remove();return;
+      deviceGuide.later();welcome?.close();box.remove();return;
     }
     if(btn.hasAttribute('data-dg-install')&&!deviceGuide.native){
       showSteps=!showSteps;
       box.querySelector('#dg-steps').hidden=!showSteps;
       btn.setAttribute('aria-expanded',String(showSteps));
-      btn.textContent=showSteps?'Adımları gizle':how;
+      if(welcome){
+        btn.lastChild.nodeValue=showSteps?'Adımları gizle':'Ekleme adımlarını göster';
+        if(showSteps)box.querySelector('#dg-steps').scrollIntoView({block:'nearest'});
+      }else btn.textContent=showSteps?'Adımları gizle':how;
       return;
     }
     setupPending=true;
@@ -1090,6 +1317,7 @@ function drawDeviceGuide(){
         if(!await deviceGuide.prompt())deviceGuide.later();
       }
     }catch{
+      welcome?.close();
       toast('İşlem tamamlanamadı. Bildirimler bölümünden tekrar deneyin.');
     }finally{
       setupPending=false;drawDeviceGuide();
@@ -1100,17 +1328,18 @@ if(deviceGuide)deviceGuide.update=drawDeviceGuide;
 
 function render(){
   const sideScroll=document.querySelector('.p-side')?.scrollTop||0;
-  if(state.page==='home')state.governancePeriod=period;
+  if(state.page==='home'||platform&&state.page==='building')state.governancePeriod=period;
   state.units=currentUnits();
   const main=content();
   const active=dock.some(d=>d[0]===state.page);
   app.innerHTML=`<div class="p-shell app-role-${user.role}"><aside class="p-side">${logo}<nav aria-label="Ana menü">${directoryItems('side')}</nav></aside>
     <div class="p-body"><header class="p-head"><button data-go="home" class="h-brand" aria-label="Ana sayfa"><i>${icon(state.page==='home'?'building':'arrow',20)}</i><span>${h(user.site)}<small>${state.page==='home'?'PIST Yönetir':h(pages[state.page][0])}</small></span></button>
     <div><button class="desktop-search" data-search-menu aria-label="İşlem ara">${icon('search',18)} İşlem ara <kbd>${/Mac/.test(navigator.platform)?'⌘ K':'Ctrl K'}</kbd></button><button class="h-bell" data-go="alerts" aria-label="Bildirimler">${icon('bell',21)}</button><button class="h-person" data-go="account" aria-label="Hesabım">${h(initials)}</button></div></header>
-    <main class="page page-${state.page}${state.page==='support'?' page-tickets':''}">${main}</main></div><nav class="p-foot" aria-label="Ana menü">${dock.map(d=>compact(...d)).join('')}<button class="${active?'':'chosen'}" data-open-menu>${icon('grid',20)}<span>Menü</span></button></nav>${modalHTML()}</div>`;
+    <main class="page page-${state.page}${platform&&state.page==='building'?' page-home':''}${state.page==='support'?' page-tickets':''}">${main}</main></div><nav class="p-foot" aria-label="Ana menü">${dock.map(d=>compact(...d)).join('')}<button class="${active?'':'chosen'}" data-open-menu>${icon('grid',20)}<span>Menü</span></button></nav>${modalHTML()}</div>`;
 
   adaptWorkspace(sideScroll);
   if(state.page==='support')wireSupport();
+  if(platform&&state.page==='home')wireSystem();
   if(!admin&&state.page==='home')wireResidentNotices();
   updateBadge();
   const publish=document.querySelector('#form-voting-publish');
@@ -1187,6 +1416,10 @@ async function refreshRoster(actionName,id){
     if(!actor)throw Error('Eksik yanıt.');
     if(!admin||actor.id!==user.id||actor.role!=='admin'||actor.building!==user.building){
       return expireRoster();
+    }
+    if(platform){
+      if(actor.platform!==true)return expireRoster();
+      data.system=snapshot.system;
     }
     if(!Array.isArray(snapshot.members))throw Error('Liste alınamadı.');
     if(actionName==='addResident'){
@@ -1271,6 +1504,10 @@ async function action(a,body={}){
     try{
       const fresh=await api('load');
       if(fresh.user.id!==user.id||fresh.user.kind!==user.kind||fresh.user.unit!==user.unit)return location.reload();
+      if(platform){
+        if(fresh.user.platform!==true||fresh.user.building!==user.building)return location.replace(paths.home);
+        data.system=fresh.system;
+      }
       data.requests=state.tickets=fresh.requests;
       replaceBills(fresh);
       if(a==='charge'||a==='central'){focusMonth=body.period;Object.assign(duesView,{month:body.period,type:a==='charge'?'dues':'central',status:'all',search:''});}
@@ -1395,6 +1632,14 @@ document.addEventListener('click',async e=>{
     }
     if(admin&&to==='expenses'&&b.dataset.expenseMonth)state.governancePeriod=b.dataset.expenseMonth;
     if(await go(to)===false||state.page!==to)return;
+    if(platform&&to==='support'&&b.dataset.sysCase){
+      const form=[...app.querySelectorAll('main.page-support form[data-api=reply]')].find(row=>row.dataset.id===b.dataset.sysCase);
+      if(form){
+        form.closest('details').open=true;
+        form.querySelector('textarea')?.focus({preventScroll:true});
+        form.closest('.p-item')?.scrollIntoView({block:'center'});
+      }
+    }
     if(admin&&to==='members'&&b.dataset.supportMember){
       const member=data.members.find(m=>m.id===b.dataset.supportMember);
       const item=[...app.querySelectorAll('.page-members form[data-api=kind]')].find(f=>f.dataset.id===member?.id)?.closest('.p-item');
@@ -2026,7 +2271,12 @@ function decorateShell(){
  const emblem=side.querySelector('img');
  if(emblem)emblem.outerHTML='<button data-go="home" class="ys-brand" aria-label="PIST Yönetir ana sayfa">'+emblem.outerHTML+'</button>';
  const site=head.querySelector('.h-brand'),acct=head.querySelector('.h-person');
- if(state.page==='home'){
+ if(platform&&state.page==='home'){
+   site.setAttribute('aria-label','Sistem admini · Hesabım');
+   site.setAttribute('data-go','account');
+   site.classList.add('ys-site');
+   site.innerHTML='<i>'+logo+icon('shield',18)+'</i><span>Sistem admini</span>';
+ }else if(state.page==='home'){
    site.removeAttribute('data-go');site.classList.add('ys-site');site.setAttribute('aria-label','Aktif bina · '+user.site);
    site.setAttribute('aria-expanded','false');
    site.innerHTML='<i>'+logo+icon('building',18)+'</i><span>'+h(user.site)+'</span>'+icon('down',14);
@@ -2036,11 +2286,11 @@ function decorateShell(){
    root.addEventListener('click',e=>{if(!site.contains(e.target)){pop.hidden=true;site.setAttribute('aria-expanded','false')}});
    root.addEventListener('keydown',e=>{if(e.key==='Escape'){pop.hidden=true;site.setAttribute('aria-expanded','false')}});
  }
- acct.innerHTML='<b>'+h(initials)+'</b><span>'+h(user.name)+'<small>'+(admin?'Yönetici':h(user.unit)+' · '+h(labels[user.kind]))+'</small></span>'+icon('chevron',15);
+ acct.innerHTML='<b>'+h(initials)+'</b><span>'+h(user.name)+'<small>'+(platform?'Sistem admini':admin?'Yönetici':h(user.unit)+' · '+h(labels[user.kind]))+'</small></span>'+icon('chevron',15);
  const search=head.querySelector('.desktop-search');
  search.innerHTML=icon('search',17)+'<span>İşlem ara</span><kbd>'+(/Mac/.test(navigator.platform)?'⌘ K':'Ctrl K')+'</kbd>';
  const nav=side.querySelector('.dir-items');
- nav.querySelector('[data-go="home"]').innerHTML=icon('grid',19)+'<span>Özet</span>';
+ nav.querySelector('[data-go="home"]').innerHTML=icon('grid',19)+'<span>'+pages.home[0]+'</span>';
  nav.querySelector('[data-section="building"] summary span').textContent='Yönetim';
  if(admin&&state.page==='home')nav.querySelector('[data-section="messages"]').open=true;
  const links=nav.querySelector('[data-section="finance"] .dir-options');
@@ -2052,14 +2302,16 @@ function decorateShell(){
  const mark=document.createElement('div');mark.className='ys-mark';
  mark.innerHTML='<div class="ys-scene" aria-hidden="true"></div>'+
    (state.page==='home'?'<b>'+h(user.site)+'</b>':'<b data-greeting></b>')+
-   '<small>'+(admin?'Yönetici paneli':'Sakin paneli')+'</small>';
+   '<small>'+(platform?'Sistem admini':admin?'Yönetici paneli':'Sakin paneli')+'</small>';
  side.append(mark);
  syncDaylight();
- if(admin&&state.page==='home'&&typeof wireAdmin==='function')wireAdmin();
+ if(admin&&state.page===(platform?'building':'home')&&typeof wireAdmin==='function')wireAdmin();
 }
 
 const targetVote=new URLSearchParams(location.search).get('oy');
+const firstHomeLaunch=normalDeviceLaunch();
 await openAddress(true);
+if(firstHomeLaunch)showDeviceWelcome();
 connectDevice();
 paymentReturn();
 if(admin&&sessionStorage.getItem('bank-result')){toast(sessionStorage.getItem('bank-result'));sessionStorage.removeItem('bank-result')}

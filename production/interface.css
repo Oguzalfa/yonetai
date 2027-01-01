@@ -1636,3 +1636,130 @@ dialog.ya-dialog.ya-doc{max-width:min(758px,95vw);width:min(758px,95vw)}
   .page-support .support-tools button,.page-support .support-tools select{flex:1 1 100%;justify-content:center}
   .page-support .support-tools select{font-size:16px}
 }
+
+/* System administrator workspace */
+#app .sy{display:grid;gap:17px;color:var(--ink);font-size:14px;line-height:1.45;font-variant-numeric:tabular-nums}
+#app .sy :is(h1,h2,p,ul,li){margin:0;padding:0;list-style:none}
+#app .sy :is(button,input,select){font:inherit;color:inherit;margin:0;min-width:0}
+#app .sy button{display:flex;align-items:center;justify-content:center;gap:6px;min-height:40px;border:none;background:none;border-radius:9px;font-weight:650;font-size:13px;text-align:left;padding:0;color:#1d4d88;cursor:pointer}
+#app .sy button:disabled{opacity:.6;cursor:progress}
+#app .sy button:hover{background:#edf4ff}
+#app .sy svg{flex:none}
+#app .sy :is(small,.sy-cap>span,.sy-site>span,.sy-heading p){display:block;font-size:12px;color:#536983;font-weight:500}
+#app .sy :is(.sy-heading,.sy-cap,.sy-tools,.sy-site>div,.sy-actions){display:flex;align-items:center;gap:10px}
+#app .sy .sy-heading,#app .sy .sy-cap{justify-content:space-between}
+#app .sy h1{font-size:clamp(22px,2.2vw,30px);letter-spacing:-.04em;line-height:1.25}
+#app .sy .sy-heading p{font-size:13px;margin-top:4px}
+#app .sy h2{font-size:16px;letter-spacing:-.02em}
+#app .sy .sy-link{border:1px solid #cfdaea;background:white;padding:7px 13px;flex:none}
+#app .sy .sy-link:hover{background:#edf4ff;border-color:#b4c7e1}
+#app .sy :is(.sy-metrics,.sy-split){display:grid;gap:15px;grid-template-columns:repeat(3,minmax(0,1fr))}
+#app .sy .sy-split{grid-template-columns:minmax(0,1.28fr) minmax(0,1fr)}
+#app .sy .sy-metrics button,#app .sy .sy-card{border:1px solid var(--line);border-radius:13px;background:#fff}
+#app .sy .sy-metrics button{display:grid;grid-template-columns:1fr;gap:5px;justify-content:start;align-content:start;padding:17px 20px;color:var(--ink)}
+#app .sy .sy-metrics button:hover{border-color:#98b4d8}
+#app .sy .sy-metrics :is(span,small){display:flex;gap:8px;align-items:center}
+#app .sy .sy-metrics small{justify-content:space-between}
+#app .sy .sy-metrics strong{font-size:29px;line-height:1.2;letter-spacing:-.04em}
+#app .sy .sy-metrics button:first-child{background:#123461;color:white;border-color:#123461}
+#app .sy .sy-metrics button:first-child:hover{background:#153f76}
+#app .sy .sy-metrics button:first-child small{color:#e1ebfb}
+#app .sy .sy-card{overflow:hidden}
+#app .sy .sy-cap{padding:12px 18px;border-bottom:1px solid var(--line);min-height:56px}
+#app .sy .sy-cap>button{min-height:30px}
+#app .sy .sy-case{width:100%;border-radius:0;justify-content:space-between;padding:10px 18px;gap:10px;color:var(--ink)}
+#app .sy .sy-case+.sy-case,#app .sy .sy-row+.sy-row{border-top:1px solid #e9eff5}
+#app .sy .sy-case>span:first-child{flex:1}
+#app .sy .sy-empty{padding:20px 18px;color:#516782;font-size:13px;display:flex;align-items:center;gap:8px}
+#app .sy .sy-site{padding:16px 18px}
+#app .sy .sy-site strong{display:flex;gap:8px;align-items:center;font-size:16px;margin-bottom:13px}
+#app .sy .sy-site>div{margin-top:14px;flex-wrap:wrap}
+#app .sy .sy-directory{scroll-margin-top:86px}
+#app .sy .sy-directory .sy-cap{flex-wrap:wrap}
+#app .sy .sy-directory h2 span{margin-left:5px;color:#607790;font-size:13px}
+#app .sy .sy-tools label{position:relative}
+#app .sy .sy-tools svg{position:absolute;left:10px;top:12px;color:#607895}
+#app .sy .sy-tools :is(input,select){border-radius:8px;padding:8px 10px;border:1px solid #cad8ea;background:white;min-height:40px;font-size:13px;width:100%}
+#app .sy .sy-tools label input{padding-left:34px}
+#app .sy .sy-tools select{width:auto}
+#app .sy .sy-row{display:grid;align-items:center;grid-template-columns:minmax(145px,1.2fr) 113px minmax(130px,1fr) 115px minmax(204px,1fr);gap:9px;padding:13px 18px;font-size:13px}
+#app .sy .sy-status{display:inline-flex;background:#edf2f8;color:#495f78;font-size:11px;font-weight:700;border-radius:5px;line-height:1.45;padding:4px 8px;justify-self:start}
+#app .sy .sy-status[data-tone=ok]{color:#116555;background:#e5f4ef}
+#app .sy .sy-status[data-tone=wait]{color:#8b4b0b;background:#fff3df}
+#app .sy .sy-sessions{display:flex;align-items:center;gap:6px;color:#48617a}
+#app .sy .sy-actions{justify-content:flex-end;flex-wrap:wrap;gap:7px}
+#app .sy .sy-actions button{padding:7px 9px;background:#eef4fc;font-size:12px;min-height:36px}
+#app .sy .sy-actions button[data-sys-end]{background:white;border:1px solid #d4ddea;color:#5c4053}
+#app .sy .sy-actions button:hover{background:#deeaf8}
+@container (max-width:850px){
+ #app .sy .sy-row{grid-template-columns:minmax(0,1fr) auto;gap:8px}
+ #app .sy .sy-status{justify-self:end}
+ #app .sy .sy-actions{grid-column:1/-1;justify-content:flex-start}
+ #app .sy .sy-actions:empty{display:none}
+ #app .sy .sy-actions button{min-height:40px;padding-inline:12px}
+ #app .sy .sy-sessions{justify-self:end}
+ #app .sy .sy-history,#app .sy .sy-sessions{font-size:12px}
+ #app .sy .sy-metrics button{padding:14px}
+}
+@container (max-width:640px){
+ #app .sy{gap:12px}
+ #app .sy :is(.sy-metrics,.sy-split){gap:10px}
+ #app .sy .sy-split{grid-template-columns:1fr}
+ #app .sy .sy-metrics button{padding:12px;font-size:12px;gap:4px}
+ #app .sy .sy-metrics span{flex-wrap:wrap;gap:4px}
+ #app .sy .sy-metrics strong{font-size:23px}
+ #app .sy .sy-metrics small{font-size:11px;gap:0}
+ #app .sy .sy-metrics small svg{display:none}
+ #app .sy .sy-cap .sy-tools{width:100%;display:grid;grid-template-columns:minmax(0,1fr)}
+ #app .sy .sy-cap .sy-tools :is(input,select){font-size:16px;min-height:44px;width:100%}
+ #app .sy .sy-tools svg{top:14px}
+ #app .sy :is(.sy-cap,.sy-case,.sy-empty,.sy-site,.sy-row){padding-inline:14px}
+ #app .sy .sy-cap{min-height:49px;padding-block:10px}
+ #app .sy .sy-link{min-height:42px}
+}
+@container (max-width:430px){
+ #app .sy .sy-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #app .sy .sy-metrics button:first-child{grid-column:1/-1;display:flex;padding:14px 12px;gap:8px;align-items:center}
+ #app .sy .sy-metrics button:first-child strong{margin-left:auto}
+ #app .sy .sy-metrics button:first-child small{gap:6px}
+ #app .sy .sy-metrics button:first-child small svg{display:block}
+ #app .sy .sy-metrics span{font-size:12px}
+ #app .sy .sy-metrics button:not(:first-child) small{display:none}
+ #app .sy .sy-site>div{gap:6px}
+ #app .sy .sy-site .sy-link{padding-inline:9px}
+}
+
+
+@media(max-width:850px){
+ #app .yportal:has(.sy) .p-head .ys-site>span{max-width:none}
+}
+
+/* First mobile visit. Reuse the settings buttons, keeping the native
+   permission/installation requests tied to the user's own tap. */
+#app dialog.fd-welcome{position:fixed;inset:0;box-sizing:border-box;width:min(440px,100%);max-width:100%;max-height:92vh;max-height:92dvh;overflow:auto;overscroll-behavior:contain;margin:auto;border:0;border-radius:20px;padding:18px 24px 20px;background:#fff;color:#112e59;font:500 15px/1.5 "Yonetir Sans",system-ui,sans-serif;box-shadow:0 12px 50px #0d274533}
+#app .fd-welcome::backdrop{background:#071b39a6}
+#app .fd-welcome header{display:flex;align-items:center;justify-content:space-between;margin:0 0 16px}
+#app .fd-welcome img.p-logo{display:block;width:137px;height:auto;max-width:70%;filter:none;margin:0}
+#app .fd-welcome button{border:0;display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;touch-action:manipulation}
+#app .fd-welcome header button{height:44px;width:44px;border-radius:50%;background:#f2f5fa;color:#243f62;margin-right:-4px}
+#app .fd-welcome button:focus-visible{outline:3px solid #4980bb;outline-offset:2px}
+#app .fd-system{font-size:13px;font-weight:700;color:#406183;margin:0 0 4px}
+#app .fd-welcome h2{margin:0;font-size:clamp(22px,6vw,25px);font-weight:750;line-height:1.24;letter-spacing:-.03em;outline:none;text-wrap:balance}
+#app .fd-welcome p{margin:10px 0 20px;font-size:14px;color:#48617f}
+#app .fd-welcome .device-guide{padding:0;border:0;margin:0;display:block}
+#app .fd-welcome .dg-actions{display:grid;grid-template-columns:minmax(0,1fr);gap:9px}
+#app .fd-welcome .device-guide button{min-height:48px;padding:10px 12px;font-size:15px;border-radius:10px}
+#app .fd-welcome .device-guide button svg{color:inherit}
+#app .fd-welcome button[data-dg-later]{min-height:44px;font-size:14px}
+#app .fd-welcome #dg-steps{padding:10px 14px;background:#f2f6fc;border:0;border-radius:10px;box-sizing:border-box;font-size:14px;color:#27466a}
+#app .fd-welcome ol{padding:0 0 0 1.3em;margin:0;list-style:decimal}
+#app .fd-welcome li{padding:3px 0}
+#app .fd-welcome li::marker{font-weight:700}
+#app .fd-welcome li b{display:inline;font-size:inherit}
+@media(max-width:570px){
+ #app dialog.fd-welcome{margin:auto 0 0;width:100%;border-radius:20px 20px 0 0;padding:16px clamp(16px,6vw,24px) calc(12px + env(safe-area-inset-bottom))}
+}
+@media(prefers-reduced-motion:no-preference){
+ #app dialog.fd-welcome[open]{animation:fd-arrive .22s ease-out}
+ @keyframes fd-arrive{from{transform:translateY(20px);opacity:.5}to{transform:translateY(0);opacity:1}}
+}
