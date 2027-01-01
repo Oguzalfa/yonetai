@@ -1540,3 +1540,30 @@ dialog.ya-dialog.ya-doc{max-width:min(758px,95vw);width:min(758px,95vw)}
  #app .yportal .mg-link{padding-inline:9px;gap:6px;font-size:13px}
  .mg-view .mg-tools :is(label,button){padding-inline:8px;gap:6px}
 }
+
+/* Resident announcements use the browser's native horizontal swipe. */
+.yr-home .yr-rail{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:none}
+.yr-home .yr-rail::-webkit-scrollbar{display:none}
+.yr-home .yr-news .yr-notice{display:flex;flex-direction:column;flex:0 0 100%;align-items:stretch;justify-content:flex-start;border:0;gap:7px;scroll-snap-align:start;scroll-snap-stop:always;padding:15px var(--yr-gutter)}
+.yr-home .yr-rail .yr-notice{padding-bottom:8px}
+.yr-home .yr-note-meta,.yr-home .yr-note-title,.yr-home .yr-note-nav,.yr-home .yr-note-dots{display:flex;align-items:center;gap:7px}
+.yr-home .yr-note-meta{color:#305584;font-size:12px;font-weight:700;line-height:1.5}
+.yr-home .yr-note-meta time{margin-left:auto;color:var(--yr-muted);font-weight:500}
+.yr-home .yr-note-title{justify-content:space-between;color:var(--yr-ink);font-size:15px;line-height:1.4;letter-spacing:-.02em}
+.yr-home .yr-note-title svg{color:#526b8c}
+.yr-home .yr-note-title b,.yr-home .yr-note-preview{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.yr-home .yr-note-preview{padding-right:19px;color:#51657f;font-size:13px;line-height:1.5}
+.yr-home .yr-note-nav{padding:0 var(--yr-gutter) 9px;color:var(--yr-ink)}
+.yr-home .yr-note-nav>span{font-size:12px;color:#536a86;font-weight:600;margin:0 6px 0 auto}
+.yr-home .yr-note-nav>button{width:36px;height:36px;border:1px solid #d3deeb;border-radius:9px}
+.yr-home .yr-note-nav>button:hover:enabled{background:#eff4fa}
+.yr-home .yr-note-nav>button:disabled{border-color:#e7ecf3;color:#a6b4c6;cursor:default}
+.yr-home .yr-note-nav [data-yr-prev] svg{transform:rotate(180deg)}
+.yr-home .yr-note-dots{gap:0;margin-left:-7px}
+.yr-home .yr-note-dots button{width:28px;height:38px}
+.yr-home .yr-note-dots button:after{content:"";width:7px;height:7px;border-radius:6px;background:#b7c7dc}
+.yr-home .yr-note-dots button[aria-current=true]:after{width:22px;background:var(--yr-ink)}
+@media(max-width:560px){
+  .yr-home .yr-note-title{font-size:14px}
+  .yr-home .yr-note-nav>button{width:40px;height:40px}
+}

@@ -920,6 +920,7 @@ function render(){
     <main class="page page-${state.page}">${main}</main></div><nav class="p-foot" aria-label="Ana menü">${dock.map(d=>compact(...d)).join('')}<button class="${active?'':'chosen'}" data-open-menu>${icon('grid',20)}<span>Menü</span></button></nav>${modalHTML()}</div>`;
 
   adaptWorkspace(sideScroll);
+  if(!admin&&state.page==='home')wireResidentNotices();
   updateBadge();
   const publish=document.querySelector('#form-voting-publish');
   if(publish)publish.insertAdjacentHTML('afterbegin','<label class="field">Kapanış günü · İsteğe bağlı<input type="date" data-ballot-end></label><p>Türkiye saatiyle 09.00’da oy alımı durur. Tarihi boş bırakırsanız oylamayı siz kapatırsınız. Yayımladığınızda uygun malik ve belgeli vekil hesaplarına bildirim gider.</p>');
@@ -1444,6 +1445,81 @@ function wireAdmin(){
  });
 }
 
+// Keep the original archive positions. A new general notice shouldn't push
+// the latest management decision or work plan off the resident's home page.
+let lastNotice=null;
+function residentNotices(entries,dateLabel){
+  if(!entries.length)return '<p class="yr-blank">Henüz bir duyuru yok.</p>';
+  const chosen=[],extra=[],seen=new Set();
+  for(let i=0;i<entries.length&&chosen.length<3;i++){
+    const parts=newsParts(entries[i]);
+    if(!seen.has(parts.sign)){
+      chosen.push({i,parts});seen.add(parts.sign);
+    }else if(extra.length<2)extra.push({i,parts});
+  }
+  const slides=chosen.concat(extra.slice(0,3-chosen.length)).sort((a,b)=>a.i-b.i);
+  const cards=slides.map(({i,parts})=>{
+    const {label,sign,body}=parts;
+    const lines=body.split('\n').map(s=>s.trim()).filter(Boolean);
+    const title=parts.title||lines.shift()||label;
+    const preview=lines.filter(s=>!/^değerli |^sayın /i.test(s)).join(' ');
+    return `<button type="button" class="yr-row yr-notice" data-go="news" data-story="${i}">
+      <span class="yr-note-meta">${icon(sign,16)}${h(label)}<time>${h(dateLabel(entries[i].created))}</time></span>
+      <span class="yr-note-title"><b>${h(title)}</b>${icon('chevron',16)}</span>
+      ${preview?'<span class="yr-note-preview">'+h(preview)+'</span>':''}
+    </button>`;
+  }).join('');
+  if(slides.length===1)return cards;
+  return `<div class="yr-rail">${cards}</div>
+    <div class="yr-note-nav">
+      <div class="yr-note-dots">${slides.map(({parts},index)=>`<button type="button" data-yr-dot="${index}" aria-label="${index+1}. paylaşım · ${h(parts.label)}"></button>`).join('')}</div>
+      <span aria-live="polite" aria-atomic="true"></span>
+      <button type="button" data-yr-prev aria-label="Önceki duyuru">${icon('chevron',17)}</button>
+      <button type="button" data-yr-next aria-label="Sonraki duyuru">${icon('chevron',17)}</button>
+    </div>`;
+}
+
+function wireResidentNotices(){
+  const section=app.querySelector('.yr-news'),rail=section?.querySelector('.yr-rail');
+  if(!rail)return;
+  const cards=[...rail.children],dots=[...section.querySelectorAll('[data-yr-dot]')];
+  const prev=section.querySelector('[data-yr-prev]'),next=section.querySelector('[data-yr-next]');
+  const status=section.querySelector('[aria-live]'),end=cards.length-1;
+  let current=-1;
+  const clamp=i=>Math.min(end,Math.max(0,i));
+  function select(i){
+    if(i===current)return;
+    current=i;lastNotice=data.notices[Number(cards[i].dataset.story)];
+    prev.disabled=i===0;next.disabled=i===end;
+    cards.forEach((card,index)=>{
+      card.tabIndex=index===i?0:-1;
+      dots[index].setAttribute('aria-current',String(index===i));
+    });
+    status.textContent=(i+1)+' / '+cards.length;
+  }
+  function move(index,keyboard=false){
+    const i=clamp(index);
+    select(i);
+    if(keyboard)cards[i].focus({preventScroll:true});
+    rail.scrollTo({left:i*rail.clientWidth,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+  }
+  const restored=cards.findIndex(card=>data.notices[Number(card.dataset.story)]===lastNotice);
+  select(Math.max(0,restored));
+  if(current)rail.scrollLeft=current*rail.clientWidth;
+  prev.onclick=()=>move(current-1);
+  next.onclick=()=>move(current+1);
+  dots.forEach((dot,i)=>{dot.onclick=()=>move(i)});
+  rail.addEventListener('scroll',()=>{
+    if(rail.clientWidth&&rail.isConnected)select(clamp(Math.round(rail.scrollLeft/rail.clientWidth)));
+  },{passive:true});
+  section.addEventListener('keydown',e=>{
+    if(e.altKey||e.ctrlKey||e.metaKey)return;
+    const target={ArrowLeft:current-1,ArrowRight:current+1,Home:0,End:end};
+    if(!Object.hasOwn(target,e.key))return;
+    e.preventDefault();move(target[e.key],true);
+  });
+}
+
 // Render only the signed-in household. The server remains the authority for role and payment eligibility.
 function residentHome(){
   const dateLabel=(value,year=false)=>new Date(value).toLocaleDateString('tr-TR',{timeZone:'Europe/Istanbul',day:'numeric',month:'long',...(year?{year:'numeric'}:{})});
@@ -1453,11 +1529,6 @@ function residentHome(){
   const choices=(data.ballots||[]).filter(b=>b.status==='open'&&!b.choice);
   const tickets=(data.requests||[]).filter(t=>!t.unit||t.unit===user.unit);
   const waiting=tickets.filter(t=>t.status!=='Tamamlandı');
-  const notices=(data.notices||[]).slice(0,3).map((n,i)=>{
-    const item=newsParts(n);
-    const title=item.title||item.body.split('\n').find(s=>s.trim())||item.label;
-    return row(`data-go="news" data-story="${i}"`,item.sign,title,dateLabel(n.created)+' · '+item.label);
-  }).join('');
   const reminders=[
     user.initial?row('data-go="account"','key','Şifremi değiştir','İlk giriş şifrenizi yenileyin'):'',
     needsInstall||supportsPush&&data.pushKey&&Notification.permission!=='granted'?row('data-go="alerts"','bell','Bildirimleri ayarla','Telefonunuza gelen uyarıları yönetin'):'',
@@ -1468,9 +1539,9 @@ function residentHome(){
      ${row('data-go="decisions"','poll','Oylamalar',choices.length?choices.length+' açık oylama':'Görüş ve kararlar')}
      ${row('data-go="annual"','calendar','Yıllık iş planı',data.works?.length?data.works.length+' çalışma planlandı':'Planlanan çalışmalar')}
    </section>`;
-  const activity=`<section class="yr-card">
+  const activity=`<section class="yr-card yr-news" aria-label="Duyurular">
     <div class="yr-head"><h2>Duyurular</h2>${jump('news','Tümü')}</div>
-    ${notices||'<p class="yr-blank">Henüz bir duyuru yok.</p>'}
+    ${residentNotices(data.notices||[],dateLabel)}
   </section>
   <section class="yr-card">
     <div class="yr-head"><h2>Taleplerim</h2>${jump('tickets','Tümü')}</div>
