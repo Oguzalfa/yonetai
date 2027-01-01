@@ -664,7 +664,7 @@ function dues(){
         ${central&&r.invoice_date?'<small>Kesim · '+h(day(r.invoice_date))+'</small>':''}
         <small>${r.paid?'Ödendi':r.period==='2026-12-devir'?'Devir tarihi':'Son ödeme'} · ${h(stamp)}</small></div>
       <div class="du-amount"><strong>${money(r.cents)}</strong><span>${icon(r.paid?'check':state==='late'?'alert':'clock',14)} ${status}</span></div>
-      ${r.disputed?'<b class="du-dispute">Kart ödemesini iyzico panelinde inceleyin.</b>':''}
+      ${r.disputed?'<b class="du-dispute">Kart ödemesini ödeme kuruluşunun panelinde inceleyin.</b>':''}
       ${admin&&!r.paid&&!r.card?`<button type="button" class="p-btn du-take" data-op="paid" data-id="${h(r.id)}" aria-label="Tahsilatı kaydet · ${h(label)} · ${money(r.cents)}">Tahsilatı kaydet</button>`:''}
       ${cardPayment(r)}
     </article>`;
@@ -689,7 +689,7 @@ function dues(){
       <div class="du-empty" ${count?'hidden':''}>${records?'Bu seçimle eşleşen kayıt yok.':central?'Henüz fatura kaydı yok.':'Henüz aidat kaydı yok.'}
       ${records?'<button type="button" data-du-reset class="p-btn">Tümünü göster</button>':''}</div>
       ${records}
-      ${data.cards?'':`<p class="du-note">${icon('credit',18)} ${admin?'Kartla ödeme için iyzico mağaza bağlantısı bekleniyor.':'Kartla ödeme henüz etkin değil.'}</p>`}
+      ${data.cards?'':`<p class="du-note">${icon('credit',18)} Kartla ödeme henüz etkin değil.</p>`}
     </div></section>`;
 }
 
@@ -1579,7 +1579,7 @@ function decorateSections(){
         const left=make('section','ysx-detail','<small>'+h(rec.paid?'Tahsil edildi':rec.card?'İşlem bekliyor':'Açık tutar')+'</small><strong>'+h(money(rec.cents))+'</strong>'+table(lines));
         const right=make('aside','ysx-paper');
         if(receipt&&String(receipt.unit)===String(rec.unit)){
-          right.innerHTML=logo+'<h3>Tahsilat makbuzu</h3><p>'+h(receipt.building)+'</p>'+table([['Makbuz no','YT-'+String(receipt.number).padStart(8,'0')],['Daire',receipt.unit],['Tarih',stamp(receipt.issued)],['Yöntem','Kart · iyzico'],['Tutar',money(receipt.cents)]]);
+          right.innerHTML=logo+'<h3>Tahsilat makbuzu</h3><p>'+h(receipt.building)+'</p>'+table([['Makbuz no','YT-'+String(receipt.number).padStart(8,'0')],['Daire',receipt.unit],['Tarih',stamp(receipt.issued)],['Yöntem','Kart'],['Tutar',money(receipt.cents)]]);
           const printButton=make('button','ysx-primary',icon('file',16)+'Makbuzu aç');
           printButton.onclick=()=>{dialog.close();showReceipt(receipt,rec.charge_type);};
           right.append(printButton);
