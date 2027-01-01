@@ -60,7 +60,20 @@ function bindVisibility(f){
   }
 }
 // No personal information is loaded before an initial password is replaced.
-function firstPassword(requireCode=false){
+function waitingForManager(){
+  markSession(false);
+  document.title='Onay bekleniyor · PİST Yönetir';
+  app.innerHTML=`<main class="p-entry"><section aria-labelledby="pending-title">
+    <div class="p-photo">${logo}<strong>Arslan Apartmanı</strong></div>
+    <div class="p-form" data-awaiting-approval>
+      <header role="status"><h1 id="pending-title">Yönetim onayı bekleniyor</h1>
+        <p>Yönetim ilk girişinizi onayladıktan sonra telefon numaranız ve yeni şifrenizle giriş yapabilirsiniz.</p></header>
+      <p>Talep 24 saat geçerlidir. Talebi siz oluşturmadıysanız apartman yönetimine ulaşın.</p>
+      <button type="button" class="p-btn primary">Girişe dön</button>
+    </div></section></main>`;
+  app.querySelector('[data-awaiting-approval] button').onclick=login;
+}
+function firstPassword(managerApproval=false){
   document.title='İlk giriş · PİST Yönetir';
   const field=(name,label,current=false)=>`<div class="entry-field">
     <label for="first-${name}">${label}</label>
@@ -72,16 +85,11 @@ function firstPassword(requireCode=false){
   app.innerHTML=`<main class="p-entry"><section aria-labelledby="first-title">
     <div class="p-photo">${logo}<strong>Arslan Apartmanı</strong></div>
     <form class="p-form" data-first-password>
-      <header><h1 id="first-title">Şifrenizi oluşturun</h1><p>${requireCode?'Yönetimden size özel kodu alın. Kod 10 dakika geçerlidir.':'İlk girişinizde en az 10 karakterli, size özel bir şifre belirleyin.'}</p></header>
+      <header><h1 id="first-title">Şifrenizi oluşturun</h1><p>En az 10 karakterli, size özel bir şifre belirleyin.${managerApproval?' İlk girişinizi yönetim onaylayacak.':''}</p></header>
       ${field('old','Başlangıç şifresi',true)}
-      ${requireCode?`<div class="entry-field">
-        <label for="first-code">Tek kullanımlık kod</label>
-        <input id="first-code" name="code" inputmode="numeric" autocomplete="one-time-code" type="text" placeholder="6 haneli kod" required maxlength="6" pattern="[0-9]{6}">
-        ${entryIcon('<path d="M12 2 3.5 5v6q0 7 8.5 11 8.5-4 8.5-11V5Z"/><path d="m8.5 11 2.5 2.5 4.5-4.5"/>')}
-      </div>`:''}
-      ${field('password',requireCode?'Yeni şifre · En az 10 karakter':'Yeni şifre')}${field('confirm','Yeni şifre tekrar')}
+      ${field('password','Yeni şifre')}${field('confirm','Yeni şifre tekrar')}
       <div role="alert"></div>
-      ${submit('Kaydet ve devam et')}
+      ${submit(managerApproval?'Onaya gönder':'Kaydet ve devam et')}
       <button type="button" data-cancel>Girişe dön</button>
     </form></section></main>`;
   const form=app.querySelector('[data-first-password]');
@@ -91,11 +99,11 @@ function firstPassword(requireCode=false){
   form.addEventListener('invalid',event=>{
     const input=event.target;
     if(input.validity.tooShort)input.setCustomValidity('Yeni şifreniz en az 10 karakter olmalı.');
-    else if(input.name==='code')input.setCustomValidity('Yönetimin verdiği 6 haneli kodu girin.');
     else if(input.validity.valueMissing)input.setCustomValidity('Bu alanı doldurun.');
   },true);
   const reset=()=>{form.reset();markSession(false);login()};
-  const pending=busy=>{save.disabled=cancel.disabled=busy;save.textContent=busy?'Kaydediliyor…':'Kaydet ve devam et'};
+  const originalLabel=save.textContent;
+  const pending=busy=>{save.disabled=cancel.disabled=busy;save.textContent=busy?'Kaydediliyor…':originalLabel};
   cancel.onclick=async()=>{
     cancel.disabled=save.disabled=true;
     try{await api('logout');reset()}catch{pending(false);alert.textContent='Çıkış yapılamadı. Tekrar deneyin.'}
@@ -104,14 +112,15 @@ function firstPassword(requireCode=false){
     e.preventDefault();
     if(save.disabled)return;
     for(const button of form.querySelectorAll('[data-reveal][aria-pressed=true]'))button.click();
-    const {old,password,confirm,code}=Object.fromEntries(new FormData(form));
+    const {old,password,confirm}=Object.fromEntries(new FormData(form));
     if(password.trim().length<10){alert.textContent='Yeni şifreniz en az 10 karakter olmalı.';return}
     if(old.trim()===password.trim()){alert.textContent='Başlangıç şifresinden farklı bir şifre seçin.';return}
     if(password!==confirm){alert.textContent='Yeni şifreler eşleşmiyor.';return}
     pending(true);alert.textContent='';
     try{
-      await api('password',{old,password,code});
+      const result=await api('password',{old,password});
       form.reset();
+      if(result.pendingApproval)return waitingForManager();
       await start();
     }catch(err){
       if(err.status===401){reset();app.querySelector('[role=alert]').textContent='Oturum süresi doldu. Tekrar giriş yapın.';return}
@@ -221,7 +230,8 @@ async function start(){
    const data=await pending;
    mark('data-ready');
    markSession(true);
-   if(data.requirePassword===true){firstPassword(data.requireCode===true);return}
+   if(data.pendingApproval===true){waitingForManager();return}
+   if(data.requirePassword===true){firstPassword(data.managerApproval===true);return}
    await Promise.all([asset('css'),asset('core')]);
    await window.openYonetir({app,h,api,input,tel,submit,logo,data,asset,paths});
    mark('panel-ready');

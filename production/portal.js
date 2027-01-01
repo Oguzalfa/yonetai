@@ -563,7 +563,8 @@ const displayPhone=n=>n?.startsWith('+')?n:n?'0'+n.replace(/^(\d{3})(\d{3})(\d{2
 const initialField=()=>input('password','Başlangıç şifresi · En az 10 karakter','password','','minlength="10" maxlength="128" autocomplete="new-password"');
 function rosterSummary(active){
   const units=new Set(active.map(m=>m.unit)),missing=active.filter(m=>!m.phone);
-  return `<b>${units.size} daire</b><span>${active.length} sakin</span>${missing.length?'<span>'+missing.length+' eksik telefon</span>':''}`;
+  const waiting=active.filter(m=>m.approvalId).length;
+  return `<b>${units.size} daire</b><span>${active.length} sakin</span>${waiting?'<span>'+waiting+' ilk giriş onayı bekliyor</span>':''}${missing.length?'<span>'+missing.length+' eksik telefon</span>':''}`;
 }
 function members(){
   const active=data.members.filter(m=>m.active);
@@ -573,85 +574,26 @@ function members(){
     <div class="roster-tools p-form"><label>Daire, isim veya telefon<input type="search" data-roster-search autocomplete="off" placeholder="Daire veya kişi ara"></label>
     <label>Filtre<select data-roster-filter><option value="">Tüm kayıtlar</option>
     ${blocks.map(b=>`<option value="${h(b)}">${h(b)} Blok · ${[...units].filter(u=>u.startsWith(b+'-')).length} daire</option>`).join('')}
-    <option value="missing">Telefon eksik</option><option value="noPassword">Şifre yok</option><option value="initial">İlk giriş bekleniyor</option>
+    <option value="missing">Telefon eksik</option><option value="noPassword">Şifre yok</option><option value="initial">İlk giriş bekleniyor</option><option value="approval">Onay bekleyenler</option>
     <option value="owner">Kat malikleri</option><option value="tenant">Kiracılar</option></select></label></div>
     <p role="status" data-roster-result hidden></p>`;
   return card('Sakin ekle',form('addResident',input('name','Ad soyad')+tel+kindsSelect()+input('unit','Daire numarası veya kodu','text','','maxlength="32"')+
     initialField()+'<small>Sakin bu telefon ve şifreyle giriş yapabilir. Şifreyi kendisiyle özel olarak paylaşın. Otomatik mesaj gönderilmez.</small>','Kaydet'))+
     card('Daireler ve sakinler',filter+list(data.members,memberItem));
 }
-// Manager-initiated only. Keep the result in the originating row, never in member data.
-const canIssueSetupCode=r=>admin&&r?.active&&r.enrolled&&r.initial&&r.needsCode&&r.phone;
-let setupView=null;
-function clearSetupView(){
-  if(!setupView)return;
-  const {box,timer}=setupView;
-  setupView=null;
-  clearTimeout(timer);
-  box.querySelector('[data-setup-value]').textContent='';
-  box.querySelector('[data-setup-result]').hidden=true;
-  box.querySelector('[data-setup-status]').textContent='';
-}
-if(admin){
-  const resetOnFilter=e=>{if(e.target.matches('[data-roster-filter],[data-roster-search]'))clearSetupView();};
-  document.addEventListener('input',resetOnFilter);
-  document.addEventListener('change',resetOnFilter);
-  document.addEventListener('visibilitychange',()=>{if(document.hidden)clearSetupView();});
-  window.addEventListener('pagehide',clearSetupView);
-  app.addEventListener('toggle',e=>{
-    if(setupView&&!e.target.open&&e.target.contains(setupView.box))clearSetupView();
-  },true);
-  app.addEventListener('submit',e=>{
-    if(e.target.closest('.page-members'))clearSetupView();
-  },true);
-  app.addEventListener('click',async e=>{
-    const btn=e.target.closest('.page-members [data-setup-code]');
-    if(e.target.closest('[data-setup-hide],.ysx-member-options,.member-access>summary,.page-members [data-op="disable"]')){
-      clearSetupView();return;
-    }
-    if(!btn||btn.disabled||state.page!=='members')return;
-    const r=data.members.find(member=>String(member.id)===btn.dataset.setupCode);
-    const box=btn.closest('[data-setup-box]');
-    const visible=()=>box.isConnected&&!document.hidden&&box.closest('.member-access')?.open&&!box.closest('[hidden]');
-    if(!canIssueSetupCode(r)||!visible())return;
-    clearSetupView();
-    const view={box};
-    setupView=view;
-    const status=box.querySelector('[data-setup-status]');
-    status.textContent='Kod oluşturuluyor…';
-    btn.disabled=true;
-    try{
-      const result=await api('setupCode',{id:r.id,previousPhone:r.phone});
-      if(setupView!==view||!visible())return;
-      if(typeof result?.code!=='string'||!/^\d{6}$/.test(result.code))throw Error();
-      box.querySelector('[data-setup-value]').textContent=result.code;
-      box.querySelector('[data-setup-result]').hidden=false;
-      status.textContent='Kod oluşturuldu. Bu ekranda 1 dakika gösterilir.';
-      view.timer=setTimeout(()=>{if(setupView===view)clearSetupView();},60000);
-    }catch{
-      if(setupView===view&&visible())status.textContent='Kod alınamadı. Sakin kaydını kontrol edip tekrar deneyin.';
-    }finally{
-      btn.disabled=false;
-    }
-  });
-}
 function memberItem(r){
-      const status=!r.active?'Pasif':!r.phone?'Telefon eksik':!r.enrolled?'Şifre yok':r.initial?'İlk giriş bekleniyor':'Etkin';
+      const status=!r.active?'Pasif':!r.phone?'Telefon eksik':!r.enrolled?'Şifre yok':r.approvalId?'Onay bekliyor':r.initial?'İlk giriş bekleniyor':'Etkin';
       const edit=r.active&&(!r.enrolled||r.initial)?`<details><summary>${r.phone?'Ad veya telefon düzelt':'Telefon ekle'}</summary>${form('contact',
         input('name','Ad soyad','text',r.name,'maxlength="90"')+input('phone','Cep telefonu','tel',r.phone?phoneInput(r.phone):'','autocomplete="off" maxlength="24"')+
         (r.phone?'<small>Telefon numarası değişirse açık oturumlar kapatılır.</small>':''),'Kaydet',r.id)}</details>`:'';
       const access=!r.phone?'':`<details class="member-access"><summary>Giriş ayarları</summary>
-        ${canIssueSetupCode(r)?`<div class="p-form" data-setup-box>
-          <strong>İlk giriş kodu</strong>
-          <small>Önce kayıtlı telefonu arayarak sakinin kimliğini doğrulayın. Kodu yalnızca kendisine, başlangıç şifresinden ayrı iletin. Otomatik bildirim gönderilmez.</small>
-          <small>Tek kullanımlık kod 10 dakika geçerlidir. Yeni kod önceki kodu geçersiz kılar.</small>
-          <button type="button" class="p-btn primary" data-setup-code="${h(r.id)}">6 haneli kod oluştur</button>
-          <div role="status" data-setup-status></div>
-          <div data-setup-result hidden>
-            <strong data-setup-value style="display:block;letter-spacing:.18em;font-size:22px;font-variant-numeric:tabular-nums"></strong>
-            <button type="button" class="p-btn" data-setup-hide>Kodu gizle</button>
-          </div>
-        </div>`:''}
+        ${r.active&&r.enrolled&&r.initial&&r.approvalId?`<form class="p-form" data-api="firstDecision" data-id="${h(r.id)}">
+          <strong>İlk giriş onayı</strong>
+          <small>Kayıtlı numarayı arayıp talebi sakinin başlattığını doğrulayın. Şifresini istemeyin.</small>
+          <button class="p-btn primary" type="submit" data-first-decision="approve">İlk girişi onayla</button>
+          <button class="p-btn" type="submit" data-first-decision="reject">Talebi reddet</button>
+          <div role="alert"></div>
+        </form>`:''}
         ${form('resetResident',initialField()+'<small>Yeni şifreyi yalnızca bu sakinle paylaşın. Eski şifre ve açık oturumlar iptal edilir.</small>',!r.active?'Erişimi yeniden aç':r.enrolled?'Şifreyi sıfırla':'İlk şifreyi belirle',r.id)}
         ${r.active?op('disable',r.id,'Erişimi kapat'):''}</details>`;
       return `<div class="member-id"><span class="unit-mark">${h(r.unit)}</span><span><strong>${h(r.name)}</strong><small>${labels[r.kind]} · ${h(displayPhone(r.phone))}</small></span>
@@ -666,7 +608,7 @@ function filterRoster(e){
   let count=0;
   document.querySelectorAll('.page-members .p-item').forEach((item,i)=>{
     const r=data.members[i];
-    const match=!mode||(mode==='missing'?r.active&&!r.phone:mode==='noPassword'?r.active&&r.phone&&!r.enrolled:mode==='initial'?r.active&&r.enrolled&&r.initial:
+    const match=!mode||(mode==='missing'?r.active&&!r.phone:mode==='noPassword'?r.active&&r.phone&&!r.enrolled:mode==='initial'?r.active&&r.enrolled&&r.initial:mode==='approval'?r.active&&!!r.approvalId:
       ['owner','tenant'].includes(mode)?mode===r.kind:r.unit.startsWith(mode+'-'));
     item.hidden=!match||![r.unit,r.name,displayPhone(r.phone)].some(v=>rosterKey(v).includes(key));
     if(!item.hidden)count++;
@@ -915,7 +857,6 @@ document.addEventListener('keydown',event=>{
   }
 });
 function render(){
-  clearSetupView();
   const sideScroll=document.querySelector('.p-side')?.scrollTop||0;
   if(state.page==='home')state.governancePeriod=period;
   state.units=currentUnits();
@@ -982,7 +923,7 @@ async function go(k,replace=false){
 }
 function openModal(type,extra){state.modal={type,...extra};render()}
 // Roster edits have already been committed when this starts. A retry only reads.
-const rosterEdits=new Set(['contact','kind','resetResident','disable','addResident']);
+const rosterEdits=new Set(['contact','kind','resetResident','disable','addResident','firstDecision']);
 async function refreshRoster(actionName,id){
   const locate=()=>[...app.querySelectorAll('.page-members form[data-api],.page-members [data-op="disable"]')]
     .find(f=>(f.dataset.api||f.dataset.op)===actionName&&f.dataset.id===(id||''));
@@ -1109,6 +1050,16 @@ document.addEventListener('submit',async e=>{
     const logout=f.dataset.api==='password'&&document.querySelector('[data-op=logout]');
     if(logout){logout.disabled=true;btn.textContent='Şifre değiştiriliyor…';}
     try{
+      if(f.dataset.api==='firstDecision'){
+        const person=data.members.find(m=>m.id===f.dataset.id);
+        const decision=e.submitter?.dataset.firstDecision;
+        if(!person?.approvalId||!['approve','reject'].includes(decision)){btn.disabled=false;return;}
+        const prompt=decision==='approve'?'Kayıtlı numaradan sakini doğruladınız mı? Onaylarsanız yeni şifresiyle giriş yapabilir.':'İlk giriş talebi reddedilsin mi? Sakin yeniden başvurabilir.';
+        if(!confirm(person.unit+' · '+person.name+'\n'+prompt)){btn.disabled=false;return;}
+        v.approvalId=person.approvalId;
+        v.decision=decision;
+        for(const button of f.querySelectorAll('button'))button.disabled=true;
+      }
       if(f.dataset.api==='resetResident'){
         const person=data.members.find(m=>m.id===f.dataset.id);
         if(!person||!confirm(person.unit+' · '+person.name+' için yeni başlangıç şifresi kaydedilsin mi? Eski şifre ve açık oturumlar iptal edilecek.')){btn.disabled=false;return;}
@@ -1130,6 +1081,7 @@ document.addEventListener('submit',async e=>{
       await action(f.dataset.api,{...v,id:f.dataset.id});
     }catch(err){
       delete f.dataset.saving;
+      if(f.dataset.api==='firstDecision')for(const button of f.querySelectorAll('button'))button.disabled=false;
       f.querySelector('[role=alert]').textContent=err.message;btn.disabled=false;
       if(logout){logout.disabled=false;btn.textContent='Değiştir ve diğer oturumları kapat';}
     }
