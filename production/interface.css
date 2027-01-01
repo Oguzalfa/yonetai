@@ -2074,3 +2074,36 @@ dialog[data-transfer-dialog]::backdrop{background:rgba(9,27,53,.45)}
   #app .yportal .p-head .ys-site i.ym-mini{display:none!important}
   #app .sy .sy-metrics{--ym-size:22px}
 }
+
+/* Card availability follows the payment provider state. */
+.ym-cardpay{--ym-sheet:url(/assets/miniatures-cardpay.webp);--ym-cols:100%;--ym-step:0%}
+#app .du-card-soon{--ym-size:36px;display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:9px 15px;background:#fff;border:1px solid #d4dfec;border-radius:12px;box-sizing:border-box;color:#12335f;line-height:1.35}
+#app .du-card-soon b{font-size:14px;font-weight:700;letter-spacing:-.01em}
+#app .du-card-soon span{flex:none;margin-left:auto;padding:4px 9px;border-radius:20px;background:#ecf3fc;font-size:12px;font-weight:700;color:#234d80}
+#app .du-summary .du-card-soon{margin-top:12px}
+#app .du-card-label{display:flex;gap:7px;align-items:center}
+#app .bank-pay summary i.ym-cardpay{display:inline-block;vertical-align:middle;mix-blend-mode:normal;background-color:white;border-radius:6px;margin-right:5px}
+#app .p-shell main.page-news .news-entry p{white-space:pre-line;overflow-wrap:anywhere}
+#app .p-shell .news-law{display:inline-block;padding-block:9px;color:#17497d;text-underline-offset:3px;text-decoration:underline;font-size:13px;font-weight:650}
+@media(max-width:379px){
+ #app .du-card-soon{--ym-size:30px;gap:6px;padding-inline:10px}
+ #app .du-card-soon b{font-size:13px}
+ #app .du-card-soon span{font-size:11px;padding-inline:7px}
+ #app .yr-note-nav{gap:4px}
+ #app .yr-note-dots button{width:25px}
+}
+
+/* Only open balances use red. Dates and labels distinguish overdue bills. */
+#app .p-shell,dialog{--debt-text:#bb2039;--debt-soft:#fff0f1;--debt-on-navy:#ffaaaa}
+#app .p-shell [data-outstanding],dialog [data-outstanding]:is(strong,b),
+#app .yr-home .yr-sum.yr-due,
+#app .page-dues .du-row:is([data-payment=waiting],[data-payment=late],[data-payment=carry]) .du-amount :is(strong,span),
+#app .bill-status em[data-debt=true],
+#app .billing-strip :is([data-tone=open],[data-tone=late]) b,
+[data-unit-dialog] tbody tr[data-unit-row] td.ub-amount:not(.ub-zero){color:var(--debt-text)}
+#app .ya-tag.ya-due,#app .bill-status em[data-debt=true],
+[data-unit-dialog] tbody tr[data-unit-row] td.ub-amount:not(.ub-zero):last-child{color:var(--debt-text);background:var(--debt-soft)}
+#app .page-dues .du-row[data-payment=late] .du-amount span{width:fit-content;padding:3px 6px;border-radius:6px;background:var(--debt-soft)}
+#app .yr-home .yr-balance strong[data-outstanding],#app .yr-home .yr-balance small.yr-overdue,
+[data-unit-dialog] .ub-sum[data-outstanding] strong{color:var(--debt-on-navy)}
+#app .yr-home .yr-balance small.yr-overdue{font-weight:700}

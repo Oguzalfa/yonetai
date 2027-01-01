@@ -71,6 +71,9 @@ function deferredController(create){
 }
 /*SHARED*/
 const finance=admin||['owner','tenant'].includes(user.kind);
+// Mark balances using amounts in cents, never localized labels or row positions.
+const debtAttr=amount=>amount>0?' data-outstanding':'';
+const overdue=r=>!r.paid&&!isOpeningBalance(r)&&r.due<todayISO();
 /*BANK*/
 const pages={alerts:['Bildirimler','bell'],home:[platform?'Sistem paneli':'Özet','grid'],...(platform?{building:['Bina özeti','building']}:{}),dues:['Aidatlar','wallet'],...(admin?{bank:['Banka hareketleri','credit'],members:['Sakinler','users'],expenses:['Masraf takibi','file']}:{}),tickets:['Bina talepleri','message'],support:['Uygulama teknik desteği','headset'],news:['Duyurular','bell'],annual:['Yıllık iş planı','calendar'],studio:[admin?'Yönetim Merkezi':'Aidatım nereye gidiyor?','activity'],decisions:['Oylamalar','users'],rules:['Apartman kuralları','shield'],owners:['Kat malikleri','building'],...(admin?{governance:['Kararlar ve defter','file'],paperwork:['Evrak asistanı','file'],arrears:['Aidat ve gecikme','clock'],audit:['Denetim','shield'],advisory:['Danışmanlık dosyaları','users']}:{}),account:['Hesabım','users']};
 const nav=(k)=>`<button type="button" class="${state.page===k?'chosen':''}" data-go="${k}">${miniature(k,glyph(k))}${pages[k][0]}</button>`;
@@ -132,7 +135,7 @@ const glyphs={home:platform?'grid':'home',news:'horn',tickets:'message',bank:'ba
 const glyph=k=>glyphs[k]||pages[k][1];
 // The same destination keeps its picture across the dock, directory and cards.
 // Each sheet lists its cells from left to right, top to bottom.
-const miniatures=new Map([['system','ym-system']]);
+const miniatures=new Map([['system','ym-system'],['cardpay','ym-cardpay']]);
 for(const [sheet,columns,names] of [
   ['home',3,['building','dues','tickets','news','menu','central','balance','transfer','receipt']],
   ['notices',3,['alerts','meeting','voteResult','reply','techReply','incident','monthDues','units','unitStatus']],
@@ -628,6 +631,10 @@ function transferLink(){
     ${miniature('transfer')}<b>Havale / EFT</b><span>${h(t.bank)}</span>${icon('chevron',17)}
   </button>`:'';
 }
+function cardComingSoon(){
+  if(data.cards||!finance||(!admin&&!user.unit))return '';
+  return `<div class="du-card-soon">${miniature('cardpay')}<b>Kartla ödeme</b><span>Çok yakında</span></div>`;
+}
 function transferDialog(){
   const t=transferAccount();
   if(!t||document.querySelector('[data-transfer-dialog]'))return;
@@ -754,6 +761,7 @@ function unitBalanceDialog(){
     </tr>`).join('');
     const total=match.reduce((acc,r)=>acc+BigInt(r.cents),0n);
     sum.hidden=!match.length;
+    sum.toggleAttribute('data-outstanding',total>0n);
     sum.firstElementChild.textContent=match.length+' dairenin toplam borcu';
     const fraction=Number(total%100n);
     sum.lastElementChild.textContent=(total/100n).toLocaleString('tr-TR')+(fraction?','+String(fraction).padStart(2,'0'):'')+' ₺';
@@ -1136,16 +1144,16 @@ function managementPage(m){
   const sum=field=>m.rows.reduce((n,r)=>n+r[field],0);
   const count=status=>m.rows.filter(r=>r.status===status).length;
   const pct=m.billed?'%'+(100*m.collected/m.billed).toLocaleString('tr-TR',{maximumFractionDigits:1}):'Aidat kaydı yok';
-  const kpi=(label,value,note,main=false)=>'<article class="ya-kpi'+(main?' ya-main':'')+'"><span>'+label+'</span><strong>'+(value===null?'—':amountLabel(value))+'</strong><small>'+note+'</small></article>';
+  const kpi=(label,value,note,main=false,open=false)=>'<article class="ya-kpi'+(main?' ya-main':'')+'"><span>'+label+'</span><strong'+debtAttr(open&&value)+'>'+(value===null?'—':amountLabel(value))+'</strong><small>'+note+'</small></article>';
   const status={waived:'Muaf',paid:'Ödendi',due:'Borçlu',empty:'Kayıt yok'};
   const rows=m.rows.map(r=>'<div class="mg-row"><strong>'+h(r.unit)+'</strong>'+
-    [['Aidat',r.dues],['Devir',r.carry],['Merkezi sistem',r.central],['Toplam',r.dues+r.carry+r.central]].map(([label,value])=>'<span data-label="'+label+'">'+amountLabel(value)+'</span>').join('')+
+    [['Aidat',r.dues],['Devir',r.carry],['Merkezi sistem',r.central],['Toplam',r.dues+r.carry+r.central]].map(([label,value])=>'<span data-label="'+label+'"'+debtAttr(value)+'>'+amountLabel(value)+'</span>').join('')+
     '<span><em class="ya-tag ya-'+r.status+'">'+status[r.status]+'</em></span></div>').join('');
   return frame('<div class="mg-tools"><label>'+icon('calendar',17)+'<select data-mg-period aria-label="Yönetim dönemi">'+options+'</select></label><button data-op="management">'+icon('refresh',16)+' Yenile</button></div>'+
     '<div class="ya-kpis">'+kpi('Tahsil edilen',m.billed?m.collected:null,pct,true)+
     kpi('Dönem aidatı',m.billed||null,(count('paid')+count('due'))+' daire · '+count('waived')+' muaf')+
-    kpi('Kalan aidat',m.billed?m.billed-m.collected:null,'Devir hariç')+
-    kpi('Geçmiş devir',sum('carry'),'Ödenmeyen devir')+kpi('Gider',m.cost,m.cost===null?'Gider kaydı yok':'Seçili dönem')+'</div>'+
+    kpi('Kalan aidat',m.billed?m.billed-m.collected:null,'Devir hariç',false,true)+
+    kpi('Geçmiş devir',sum('carry'),'Ödenmeyen devir',false,true)+kpi('Gider',m.cost,m.cost===null?'Gider kaydı yok':'Seçili dönem')+'</div>'+
     '<section class="ya-card mg-ledger"><h2>Dairelere göre kalan borç</h2><p>'+count('paid')+' ödedi · '+count('due')+' borçlu · '+count('waived')+' muaf</p>'+
     '<div class="mg-row mg-labels"><b>Daire</b><b>Aidat</b><b>Devir</b><b>Merkezi sistem</b><b>Toplam</b><b>Aidat durumu</b></div>'+
     (rows||'<p>Görüntülenecek daire yok.</p>')+'<p>Toplam, seçili dönemin ödenmemiş aidat ve merkezi sistem tutarları ile geçmiş devirden oluşur.</p></section>'+
@@ -1383,7 +1391,9 @@ function noticeList(rows){
   return list(rows,r=>{
     const n=newsParts(r);
     const when=new Date(r.created).toLocaleDateString('tr-TR',{timeZone:'Europe/Istanbul',day:'numeric',month:'long',year:'numeric'});
-    return `<div class="news-entry" tabindex="-1"><div><i class="news-icon" data-kind="${n.sign}">${miniature(n.sign==='file'?'governance':n.sign==='calendar'?'annual':'news')}</i><span><small>${n.label} · ${h(when)}</small>${n.title?'<strong>'+h(n.title)+'</strong>':''}</span></div><p>${h(n.body)}</p></div>`;
+    const law=/634 sayılı Kat Mülkiyeti Kanunu/i.test(n.body)
+      ?'<a class="news-law" href="https://www.mevzuat.gov.tr/MevzuatMetin/1.5.634.htm" target="_blank" rel="noopener noreferrer">634 sayılı Kat Mülkiyeti Kanunu’nu oku</a>':'';
+    return `<div class="news-entry" tabindex="-1"><div><i class="news-icon" data-kind="${n.sign}">${miniature(n.sign==='file'?'governance':n.sign==='calendar'?'annual':'news')}</i><span><small>${n.label} · ${h(when)}</small>${n.title?'<strong>'+h(n.title)+'</strong>':''}</span></div><p>${h(n.body)}</p>${law}</div>`;
   });
 }
 
@@ -1489,10 +1499,10 @@ function duesOverview(){
   const pct=total?Math.min(balance?99:100,Math.round(100*paid/total)):0;
   const caption=admin?(total?'%'+pct+' tahsil edildi':'Kayıt yok'):'Daire '+h(user.unit);
   return `<div class="du-top"><span>${admin?(scope?scope+' · Tahsil edilen':'Tahsil edilen'):'Ödenecek tutar'}</span>
-    <strong>${money(admin?paid:balance)}</strong><span>${caption}</span></div>
+    <strong${debtAttr(!admin&&balance)}>${money(admin?paid:balance)}</strong><span>${caption}</span></div>
     ${admin&&total?`<progress value="${paid}" max="${total}" aria-label="Tahsilat oranı"></progress>`:''}
     <div class="du-totals"><span>${admin?(duesView.type==='central'?'Dairelere yansıtılan':duesView.month==='2026-12-devir'?'Devreden borç':'Toplam aidat'):'Ödenen'}<b>${money(admin?total:paid)}</b></span>
-    <span${!admin&&late?' class="du-late"':''}>${admin?'Kalan':'Geciken'}<b>${money(admin?balance:late)}</b></span></div>`;
+    <span${!admin&&late?' class="du-late"':''}>${admin?'Kalan':'Geciken'}<b${debtAttr(admin?balance:late)}>${money(admin?balance:late)}</b></span></div>`;
 }
 
 function nextDuesDate(units){
@@ -1566,6 +1576,7 @@ function dues(){
       <div data-billing-info>${billInfo()}</div>
       ${unitBalanceLink()}
       ${transferLink()}
+      ${cardComingSoon()}
     </div>
     <div class="du-list">
       <div class="du-caption"><h2>${central?(admin?'Fatura kayıtları':'Faturalarım'):admin?'Aidat kayıtları':'Aidat kayıtlarım'}</h2><span role="status" data-du-count>${count} kayıt</span></div>
@@ -1575,7 +1586,6 @@ function dues(){
       <div class="du-empty" ${count?'hidden':''}>${records?'Bu seçimle eşleşen kayıt yok.':central?'Henüz fatura kaydı yok.':'Henüz aidat kaydı yok.'}
       ${records?'<button type="button" data-du-reset class="p-btn">Tümünü göster</button>':''}</div>
       ${records}
-      ${data.cards?'':`<p class="du-note">${icon('credit',18)} Kartla ödeme henüz etkin değil.</p>`}
     </div></section>`;
 }
 
@@ -2329,7 +2339,7 @@ function yaChart(model){
  return '<div class="ya-plot">'+svg+'</svg><div class="ya-zones">'+list.map(m=>'<button type="button" data-ya-period="'+m.key+'" aria-label="'+info(m)+'"><span>'+info(m)+'</span></button>').join('')+'</div></div>';
 }
 function yaRing(m){
- const parts=[['Ödendi',m.paid.length,'#164481',yaLink(m.month,'paid')],['Borçlu',m.open.length,'#79a4e7',yaLink(m.month,'open')],['Muaf',m.waived.length,'#d5deeb','data-ya-filter="waived"']];
+ const parts=[['Ödendi',m.paid.length,'#164481',yaLink(m.month,'paid')],['Borçlu',m.open.length,'#cf354b',yaLink(m.month,'open')],['Muaf',m.waived.length,'#d5deeb','data-ya-filter="waived"']];
  const total=parts.reduce((n,p)=>n+p[1],0);
  let start=0;
  const arcs=parts.map(([,n,c])=>{
@@ -2343,10 +2353,13 @@ function yaRows(model,opts){
  const list=model.rows.filter(r=>(!q||normalizeTerm(r.unit).replace(/[^a-z0-9]/g,'').includes(q))&&(!opts.block||r.unit.split('-')[0]===opts.block)&&(!opts.kind||r.kind===opts.kind||opts.kind==='carry'&&yaOpen(r.b)>0||opts.kind==='any'&&r.amount>0));
  const pagesCount=Math.max(1,Math.ceil(list.length/8));
  opts.page=Math.min(Math.max(1,opts.page),pagesCount);
- const sumCell=(title,rs)=>'<span data-label="'+title+'">'+(rs.length?amountLabel(yaOpen(rs)):'—')+'</span>';
+ const sumCell=(title,rs)=>{
+   const amount=yaOpen(rs);
+   return '<span data-label="'+title+'"'+debtAttr(amount)+'>'+(rs.length?amountLabel(amount):'—')+'</span>';
+ };
  return '<div class="ya-thead"><span>Daire</span><span>Aidat</span><span>Devir</span><span>Merkezi sistem</span><span>Toplam borç</span><span>Aidat durumu</span><span></span></div>'+
  (list.slice((opts.page-1)*8,opts.page*8).map(r=>'<button class="ya-tr" data-ya-unit="'+h(r.unit)+'"><strong>'+h(r.unit)+'</strong>'+
- sumCell('Dönem aidatı',r.d)+sumCell('Devir',r.b)+sumCell('Merkezi sistem',r.c)+'<b data-label="Toplam borç">'+amountLabel(r.amount)+'</b><span><em class="ya-tag ya-'+r.kind+'">'+({due:'Borçlu',paid:'Ödendi',waived:'Muaf',empty:'Kayıt yok'})[r.kind]+'</em></span>'+icon('chevron',14)+'</button>').join('')||'<div class="ya-empty">Bu filtreye uygun daire yok.</div>')+
+ sumCell('Dönem aidatı',r.d)+sumCell('Devir',r.b)+sumCell('Merkezi sistem',r.c)+'<b data-label="Toplam borç"'+debtAttr(r.amount)+'>'+amountLabel(r.amount)+'</b><span><em class="ya-tag ya-'+r.kind+'">'+({due:r.d.some(overdue)?'Gecikti':'Borçlu',paid:'Ödendi',waived:'Muaf',empty:'Kayıt yok'})[r.kind]+'</em></span>'+icon('chevron',14)+'</button>').join('')||'<div class="ya-empty">Bu filtreye uygun daire yok.</div>')+
  '<div class="ya-pager"><span>'+list.length+' daire</span><button data-ya-page="-1" aria-label="Önceki sayfa" '+(opts.page===1?'disabled':'')+'>'+icon('chevron',15)+'</button>'+opts.page+' / '+pagesCount+'<button data-ya-page="1" aria-label="Sonraki sayfa" '+(opts.page===pagesCount?'disabled':'')+'>'+icon('chevron',15)+'</button></div>';
 }
 function adminHome(){
@@ -2361,8 +2374,8 @@ function adminHome(){
  const late=visibleDues().filter(r=>!r.paid&&!r.waived_at&&!isOpeningBalance(r)&&r.due<todayISO());
  const ticketCount=data.requests.filter(t=>!isSupport(t)&&t.status!=='Tamamlandı').length;
  const centralLeft=m.central.filter(r=>!r.paid);
- const kpi=(label,amount,sign,link,note,cls='')=>'<button class="ya-kpi '+cls+'" '+link+'><span>'+miniature(sign,sign,17)+label+icon('chevron',14)+'</span><strong>'+(amount==null?'—':amountLabel(amount))+'</strong><small>'+note+'</small></button>';
- const task=(sign,label,note,end,link)=>'<button class="ya-task" '+link+'>'+miniature(sign,sign,17)+'<span>'+label+'<small>'+h(note)+'</small></span><b>'+h(end)+'</b>'+icon('chevron',14)+'</button>';
+ const kpi=(label,amount,sign,link,note,cls='')=>'<button class="ya-kpi '+cls+'" '+link+'><span>'+miniature(sign,sign,17)+label+icon('chevron',14)+'</span><strong'+debtAttr((sign==='outstanding'||sign==='carry')&&amount)+'>'+(amount==null?'—':amountLabel(amount))+'</strong><small>'+note+'</small></button>';
+ const task=(sign,label,note,end,link,outstanding=false)=>'<button class="ya-task" '+link+'>'+miniature(sign,sign,17)+'<span>'+label+'<small>'+h(note)+'</small></span><b'+debtAttr(outstanding)+'>'+h(end)+'</b>'+icon('chevron',14)+'</button>';
  const receipt=r=>'<button class="ya-payment" data-ya-unit="'+h(r.unit)+'" data-ya-id="'+h(r.id)+'">'+miniature(r.receipt?'receipt':'paid')+'<span>'+h(r.unit)+' · '+(r.charge_type==='central'?'Merkezi sistem':'Aidat')+'<small>'+new Date(r.paid).toLocaleString('tr-TR',{timeZone:'Europe/Istanbul',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+'</small></span><b>+'+amountLabel(r.cents)+'</b>'+icon('chevron',14)+'</button>';
  const blocks=[...new Set(m.rows.map(u=>u.unit.split('-')[0]))];
  const pct=m.pct===null?'—':'%'+m.pct.toLocaleString('tr-TR');
@@ -2388,9 +2401,9 @@ function adminHome(){
    <section class="ya-card ya-trend"><div class="ya-cap"><h2>Tahsilat ve gider</h2><small>Son 6 ay</small></div><div class="ya-key"><i></i>Aidat tahsilatı<i></i>Gider <small>₺ · Dönem bazında</small></div>${yaChart(m)}</section>
    <section class="ya-card ya-ratio"><div class="ya-cap"><h2>Aidat durumu</h2><button aria-label="Aidat durumunu aç" ${yaLink(mon)}>${icon('chevron')}</button></div>${yaRing(m)}</section>
    <section class="ya-card ya-work"><div class="ya-cap"><h2>Takip listesi</h2><button title="Verileri yenile" aria-label="Verileri yenile" data-op="reload">${icon('refresh',16)}</button></div>
-    ${task('central','Merkezi sistem',m.central.length?openCentral+' açık ödeme':'Fatura bekleniyor',m.central.length?amountLabel(yaOpen(m.central)):'—',yaLink(mon,openCentral?'open':'all','central'))}
+    ${task('central','Merkezi sistem',m.central.length?openCentral+' açık ödeme':'Fatura bekleniyor',m.central.length?amountLabel(yaOpen(m.central)):'—',yaLink(mon,openCentral?'open':'all','central'),openCentral)}
     ${task('tickets','Bina talepleri','Açık talepler',ticketCount,'data-go="tickets"')}
-    ${late.length?task('late','Geciken aidatlar','Tüm dönemler · Devir hariç',amountLabel(yaSum(late)),yaLink('','late')):''}
+    ${late.length?task('late','Geciken aidatlar','Tüm dönemler · Devir hariç',amountLabel(yaSum(late)),yaLink('','late'),true):''}
     ${missing?task('phone','Eksik telefon','Sakinler',missing,'data-go="members" data-roster-mode="missing"'):''}
     ${task('missingFile','Eksik belgeler','Masraf kayıtları',m.costs?.missingEvidence??'—',expenseLink)}
     ${supportLink()}
@@ -2442,8 +2455,8 @@ function wireAdmin(){
    const row=m.rows.find(r=>r.unit===code);if(!row)return;
    const label=r=>isOpeningBalance(r)?'Geçmiş devir':r.charge_type==='central'?'Merkezi sistem':'Dönem aidatı';
    const date=r=>r.paid?new Date(r.paid).toLocaleDateString('tr-TR',{timeZone:'Europe/Istanbul',day:'numeric',month:'short',year:'numeric'}):day(r.due);
-   const info=r=>(r.paid?'Ödendi':isOpeningBalance(r)?'Devir':'Son ödeme')+' · '+date(r);
-   const dlg=panel('Daire '+row.unit,'<div class="ya-detail"><div><small>'+duesMonth(m.month)+' · Açık toplam</small><strong>'+amountLabel(row.amount)+'</strong>'+(row.kind==='waived'?'<p>Aidattan muaf</p>':'')+(row.records.map((r,i)=>'<button data-rec="'+i+'"><span>'+label(r)+'<small>'+info(r)+'</small></span><b>'+amountLabel(r.cents)+'</b>'+icon('chevron',15)+'</button>').join('')||'<p>Bu dönem kayıt yok.</p>')+'</div><section></section></div>','ya-doc');
+   const info=r=>(r.paid?'Ödendi':isOpeningBalance(r)?'Devir':overdue(r)?'Gecikti':'Son ödeme')+' · '+date(r);
+   const dlg=panel('Daire '+row.unit,'<div class="ya-detail"><div><small>'+duesMonth(m.month)+' · Açık toplam</small><strong'+debtAttr(row.amount)+'>'+amountLabel(row.amount)+'</strong>'+(row.kind==='waived'?'<p>Aidattan muaf</p>':'')+(row.records.map((r,i)=>'<button data-rec="'+i+'"><span>'+label(r)+'<small>'+info(r)+'</small></span><b'+debtAttr(!r.paid&&r.cents)+'>'+amountLabel(r.cents)+'</b>'+icon('chevron',15)+'</button>').join('')||'<p>Bu dönem kayıt yok.</p>')+'</div><section></section></div>','ya-doc');
    function preview(i){
      const r=row.records[i],dest=dlg.querySelector('section');
      dlg.querySelectorAll('[data-rec]').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.rec)===i)));
@@ -2451,7 +2464,7 @@ function wireAdmin(){
      const rec=r.receipt?.unit===r.unit?r.receipt:null;
      const entries=[['Bina',user.site],['Daire',r.unit],['İşlem',label(r)],['Dönem',duesMonth(r.period)],['Durum',r.paid?'Ödendi':'Ödenmedi'],[r.paid?'Ödeme tarihi':isOpeningBalance(r)?'Devir tarihi':'Vade',date(r)]];
      if(rec)entries.push(['Makbuz no','YT-'+String(rec.number).padStart(8,'0')]);
-     dest.innerHTML='<article>'+logo+'<h3>'+(rec?'Makbuz önizlemesi':'İşlem ayrıntısı')+'</h3><dl>'+entries.map(([k,v])=>'<dt>'+h(k)+'</dt><dd>'+h(v)+'</dd>').join('')+'</dl><b>'+amountLabel(r.cents)+'</b></article><footer><button '+yaLink(r.period,'all',r.charge_type||'dues',r.unit)+'>Kaydı aç</button>'+(rec?'<button data-print>Makbuzu aç</button>':'')+'</footer>';
+     dest.innerHTML='<article>'+logo+'<h3>'+(rec?'Makbuz önizlemesi':'İşlem ayrıntısı')+'</h3><dl>'+entries.map(([k,v])=>'<dt>'+h(k)+'</dt><dd>'+h(v)+'</dd>').join('')+'</dl><b'+debtAttr(!r.paid&&r.cents)+'>'+amountLabel(r.cents)+'</b></article><footer><button '+yaLink(r.period,'all',r.charge_type||'dues',r.unit)+'>Kaydı aç</button>'+(rec?'<button data-print>Makbuzu aç</button>':'')+'</footer>';
      if(rec)dest.querySelector('[data-print]').onclick=()=>{dlg.close();showReceipt(rec,r.charge_type)};
    }
    dlg.querySelectorAll('[data-rec]').forEach(b=>b.onclick=()=>preview(Number(b.dataset.rec)));
@@ -2476,19 +2489,19 @@ function wireAdmin(){
  });
 }
 
-// Keep the original archive positions. A new general notice shouldn't push
-// the latest management decision or work plan off the resident's home page.
+// Keep the two newest posts plus the latest of each kind. Archive indices
+// remain stable when opening a slide, even if other posts have been skipped.
 let lastNotice=null;
 function residentNotices(entries,dateLabel){
   if(!entries.length)return '<p class="yr-blank">Henüz bir duyuru yok.</p>';
   const chosen=[],extra=[],seen=new Set();
-  for(let i=0;i<entries.length&&chosen.length<3;i++){
+  for(let i=0;i<entries.length&&seen.size<3;i++){
     const parts=newsParts(entries[i]);
-    if(!seen.has(parts.sign)){
+    if(i<2||!seen.has(parts.sign)){
       chosen.push({i,parts});seen.add(parts.sign);
-    }else if(extra.length<2)extra.push({i,parts});
+    }else if(!extra.length)extra.push({i,parts});
   }
-  const slides=chosen.concat(extra.slice(0,3-chosen.length)).sort((a,b)=>a.i-b.i);
+  const slides=chosen.length<3?chosen.concat(extra):chosen;
   const cards=slides.map(({i,parts})=>{
     const {label,body}=parts;
     const lines=body.split('\n').map(s=>s.trim()).filter(Boolean);
@@ -2576,10 +2589,10 @@ function residentHome(){
     ${supportLink()}
   </section>
   ${reminders?`<section class="yr-card"><div class="yr-head"><h2>Gündemim</h2></div>${reminders}</section>`:''}`;
-  const summary=(caption,total,detail,link,text)=>`<section class="yr-hero">
+  const summary=(caption,total,detail,link,text,open=0,late=false)=>`<section class="yr-hero">
     <div class="yr-balance">
       <p>${caption}</p>
-      <div><strong>${h(total)}</strong><small>${h(detail)}</small></div>
+      <div><strong${debtAttr(open)}>${h(total)}</strong><small${late?' class="yr-overdue"':''}>${h(detail)}</small></div>
       <button type="button" class="yr-cta" ${link}>${text} ${icon('chevron',16)}</button>
     </div>
     <section class="yr-news" aria-label="Duyurular">
@@ -2601,7 +2614,7 @@ function residentHome(){
     const go=(type,month,status='all')=>`data-go="dues" data-charge-type="${type}" data-month="${h(month)}" data-status="${status}"`;
     const target=first?go(first.charge_type==='central'?'central':'dues',first.period,'open'):go('dues','');
     const dueNote=!first?'Ödenmemiş borcunuz yok':!ordinary.length?'Yalnızca devreden borç':late.length?'Geciken tutar · '+amountLabel(sum(late)):'En yakın son ödeme · '+billDate(first.due);
-    const top=summary('Toplam borcum · Tüm dönemler',amountLabel(sum(open)),dueNote,target,first?(data.cards?(first.charge_type==='central'?'Faturayı öde':isOpeningBalance(first)?'Devri öde':'Aidatı öde'):'Borcu incele'):'Hesap hareketleri');
+    const top=summary('Toplam borcum · Tüm dönemler',amountLabel(sum(open)),dueNote,target,first?(data.cards?(first.charge_type==='central'?'Faturayı öde':isOpeningBalance(first)?'Devri öde':'Aidatı öde'):'Borcu incele'):'Hesap hareketleri',sum(open),late.length>0);
     const available=[...new Set([period,...all.filter(r=>!isOpeningBalance(r)).map(r=>r.period)])].sort().reverse();
     const month=available.includes(focusMonth)?focusMonth:period;
     const picker=`<label class="yr-select">${icon('calendar',15)} ${h(duesMonth(month))} ${icon('down',14)}
@@ -2609,8 +2622,8 @@ function residentHome(){
     const monthly=(type,items,title,sign)=>{
       const chosen=items.filter(r=>r.period===month), pending=chosen.filter(r=>!r.paid).sort(byDue);
       const waived=type==='dues'&&exempt(user.unit,month)&&!chosen.length;
-      const note=waived?'Aidattan muafsınız':!chosen.length?(type==='dues'?'Aidat tanımlanmadı':'Fatura bekleniyor'):!pending.length?'Ödendi · '+amountLabel(sum(chosen)):'Son ödeme · '+billDate(pending[0].due);
-      return row(go(type,month),sign,title,note,chosen.length?amountLabel(sum(pending)):'—',chosen.length&&!pending.length?'yr-paid':'');
+      const note=waived?'Aidattan muafsınız':!chosen.length?(type==='dues'?'Aidat tanımlanmadı':'Fatura bekleniyor'):!pending.length?'Ödendi · '+amountLabel(sum(chosen)):(overdue(pending[0])?'Gecikti · ':'Son ödeme · ')+billDate(pending[0].due);
+      return row(go(type,month),sign,title,note,chosen.length?amountLabel(sum(pending)):'—',pending.length?'yr-due':chosen.length?'yr-paid':'');
     };
     const balances=dues.filter(isOpeningBalance);
     const dueList=`<section class="yr-card">
@@ -2618,7 +2631,7 @@ function residentHome(){
       ${monthly('dues',dues,'Aidat','dues')}
       ${monthly('central',central,'Merkezi sistem','central')}
     </section>`;
-    const carry=balances.length?`<section class="yr-card yr-carry">${row(go('dues',balances[0].period),'carry','Geçmiş dönem devri',balances.some(r=>!r.paid)?'Dönem aidatından ayrı':'Ödendi',amountLabel(sum(balances.filter(r=>!r.paid))))}</section>`:'';
+    const carry=balances.length?`<section class="yr-card yr-carry">${row(go('dues',balances[0].period),'carry','Geçmiş dönem devri',balances.some(r=>!r.paid)?'Dönem aidatından ayrı':'Ödendi',amountLabel(sum(balances.filter(r=>!r.paid))),balances.some(r=>!r.paid)?'yr-due':'yr-paid')}</section>`:'';
     const payments=all.filter(r=>r.paid).sort((a,b)=>new Date(b.paid)-new Date(a.paid));
     const history=`<section class="yr-card yr-history">
       <div class="yr-head"><h2>Son ödemeler</h2></div>
@@ -2629,7 +2642,7 @@ function residentHome(){
         return row(action,receipt?'receipt':'paid',isOpeningBalance(r)?'Devreden borç':duesMonth(r.period)+(type==='central'?' · Merkezi sistem':' · Aidat'),dateLabel(r.paid,true)+(receipt?' · Makbuzu aç':' · Ödendi'),amountLabel(r.cents),'yr-paid');
       }).join('')||'<p class="yr-blank">Henüz bir ödeme kaydı yok.</p>'}
     </section>`;
-    return [top,unitBalanceLink()+transferLink()+dueList+carry+history];
+    return [top,unitBalanceLink()+transferLink()+cardComingSoon()+dueList+carry+history];
   }
   const [hero,accounts]=financePanel();
   return `<div class="yr-home">
@@ -2811,7 +2824,7 @@ function decorateSections(){
         const receipt=rec.receipt;
         const body=make('div','ysx-record-box');
         const table=rows=>'<dl>'+rows.map(([label,value])=>'<dt>'+h(label)+'</dt><dd>'+h(value)+'</dd>').join('')+'</dl>';
-        const left=make('section','ysx-detail','<small>'+h(rec.paid?'Tahsil edildi':rec.card?'İşlem bekliyor':'Açık tutar')+'</small><strong>'+h(money(rec.cents))+'</strong>'+table(lines));
+        const left=make('section','ysx-detail','<small>'+h(rec.paid?'Tahsil edildi':rec.card?'İşlem bekliyor':overdue(rec)?'Gecikti':'Açık tutar')+'</small><strong'+debtAttr(!rec.paid&&rec.cents)+'>'+h(money(rec.cents))+'</strong>'+table(lines));
         const right=make('aside','ysx-paper');
         if(receipt&&String(receipt.unit)===String(rec.unit)){
           right.innerHTML=logo+'<h3>Tahsilat makbuzu</h3><p>'+h(receipt.building)+'</p>'+table([['Makbuz no','YT-'+String(receipt.number).padStart(8,'0')],['Daire',receipt.unit],['Tarih',stamp(receipt.issued)],['Yöntem','Kart'],['Tutar',money(receipt.cents)]]);

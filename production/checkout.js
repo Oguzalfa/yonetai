@@ -18,10 +18,10 @@ function cardPayment(r){
   ${r.card.resume?op('cardStart',r.id,'Ödemeye devam et'):''}
   ${admin&&r.card.stale&&r.card.state==='open'?op('cardRelease',r.id,'Süresi dolan işlemi kapat'):''}</div>`;
  if(r.charge_type==='dues'&&r.period==='2027-01'&&todayISO()<'2027-01-01')
-   return '<small>Kartla ödeme 1 Ocak 2027’de açılacak.</small>';
- if(admin)return '<small>Kartla ödemeye açık</small>';
+   return '<small class="du-card-label">'+miniature('cardpay')+' Kartla ödeme · Çok yakında</small>';
+ if(admin)return '<small class="du-card-label">'+miniature('cardpay')+' Kartla ödemeye açık</small>';
  const parts=user.name.trim().split(/\s+/),last=parts.length>1?parts.pop():'';
- return `<details class="bank-pay"><summary>Kartla öde · ${money(r.cents)}</summary>
+ return `<details class="bank-pay"><summary>${miniature('cardpay')} Kartla öde · ${money(r.cents)}</summary>
  <p>Telefon numaranız ve formdaki bilgiler ödeme kuruluşuna iletilir. Kimlik numaranız Yönetir veritabanına kaydedilmez. <a href="/gizlilik.html" target="_blank" rel="noopener">Gizlilik bilgileri</a></p>
  ${form('cardStart',input('first','Ad','text',parts.join(' '))+input('last','Soyad','text',last)+
  input('email','E-posta','email','','autocomplete="email"')+
