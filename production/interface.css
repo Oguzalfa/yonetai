@@ -1982,3 +1982,53 @@ dialog[data-transfer-dialog]::backdrop{background:rgba(9,27,53,.45)}
 .page-dues .pm-saved[open] summary:after{content:'−'}
 .page-dues .pm-saved .pm-pairs{margin-top:9px;padding:9px 0 0;border-top:1px solid #d0ddea}
 #app .page-dues .pm-saved p{margin-top:8px}
+
+/* Minyatür • the labels carry the accessible names, the artwork is decorative. */
+i.ym-mini.ym-home{--sheet:url(/assets/miniatures.webp);--cols:300%;--step:50%}
+i.ym-mini.ym-office{--sheet:url(/assets/miniatures-office.webp);--cols:400%;--step:33.333333%}
+.p-shell i.ym-mini,dialog i.ym-mini{
+  display:block;flex:none;pointer-events:none;width:var(--ym-size,26px);height:var(--ym-size,26px);
+  background:var(--sheet) calc(var(--col,0)*var(--step)) calc(var(--row,0)*var(--step)) / var(--cols) var(--cols) no-repeat;
+  mix-blend-mode:multiply;border-radius:0
+}
+.ym-home:is(.ym-cell-1,.ym-cell-4,.ym-cell-7),
+.ym-office:is(.ym-cell-1,.ym-cell-5,.ym-cell-9,.ym-cell-13){--col:1}
+.ym-home:is(.ym-cell-2,.ym-cell-5,.ym-cell-8),
+.ym-office:is(.ym-cell-2,.ym-cell-6,.ym-cell-10,.ym-cell-14){--col:2}
+.ym-office:is(.ym-cell-3,.ym-cell-7,.ym-cell-11,.ym-cell-15){--col:3}
+.ym-home:is(.ym-cell-3,.ym-cell-4,.ym-cell-5),
+.ym-office:is(.ym-cell-4,.ym-cell-5,.ym-cell-6,.ym-cell-7){--row:1}
+.ym-home:is(.ym-cell-6,.ym-cell-7,.ym-cell-8),
+.ym-office:is(.ym-cell-8,.ym-cell-9,.ym-cell-10,.ym-cell-11){--row:2}
+.ym-office:is(.ym-cell-12,.ym-cell-13,.ym-cell-14,.ym-cell-15){--row:3}
+
+#app .yportal .p-foot button{--ym-size:30px;gap:4px;padding-block:5px}
+#app .yportal .p-foot button.chosen{background:transparent;color:#12366d}
+#app .yportal .p-foot button.chosen:before{top:-6px;width:30px;height:3px;border-radius:0 0 4px 4px}
+.p-foot button:not(.chosen) .ym-mini{filter:saturate(.68)}
+#app .yportal .p-side .dir-link.chosen{background:#eaf2fc;color:#12366d;box-shadow:inset 3px 0 #173f78}
+#app .yportal .p-side .dir-options button{--ym-size:24px;padding-block:6px}
+.directory .dir-items{--ym-size:29px}
+.directory .dir-items summary{--ym-size:32px}
+.yr-home .yr-glyph{display:grid;background:none;--ym-size:36px}
+#app button.ub-trigger>.ub-symbol{background:none;--ym-size:38px}
+#app button.yt-transfer{--ym-size:36px}
+.ya .ya-kpi{--ym-size:28px}
+.ya .ya-task,.ya .ya-payment,.yr-home .support-link{--ym-size:32px}
+.ya .ya-main i.ym-mini,.yr-news i.ym-mini{mix-blend-mode:normal;border-radius:8px}
+.ya .ya-create{--ym-size:24px}
+@media(max-width:1150px){
+  .ya .ya-kpi{--ym-size:24px}
+  .ya .ya-task,.ya .ya-payment,.yr-home .support-link{--ym-size:29px}
+  .yr-home .yr-glyph{--ym-size:30px}
+}
+@media(max-width:379px){
+  .yr-home .yr-glyph{width:25px;--ym-size:25px}
+  .yr-home .yr-row{gap:6px}
+  #app button.yt-transfer{--ym-size:30px}
+  .ya .ya-kpi{--ym-size:22px}
+}
+@media(max-height:480px) and (orientation:landscape){
+  #app .yportal .p-foot button{--ym-size:24px}
+  #app .yportal .p-foot button.chosen:before{top:-3px}
+}

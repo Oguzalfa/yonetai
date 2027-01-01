@@ -73,7 +73,7 @@ function deferredController(create){
 const finance=admin||['owner','tenant'].includes(user.kind);
 /*BANK*/
 const pages={alerts:['Bildirimler','bell'],home:[platform?'Sistem paneli':'Özet','grid'],...(platform?{building:['Bina özeti','building']}:{}),dues:['Aidatlar','wallet'],...(admin?{bank:['Banka hareketleri','credit'],members:['Sakinler','users'],expenses:['Masraf takibi','file']}:{}),tickets:['Talepler','tool'],support:['Teknik destek','headset'],news:['Duyurular','bell'],annual:['Yıllık iş planı','calendar'],studio:[admin?'Yönetim Merkezi':'Aidatım nereye gidiyor?','activity'],decisions:['Oylamalar','users'],rules:['Apartman kuralları','shield'],owners:['Kat malikleri','building'],...(admin?{governance:['Kararlar ve defter','file'],paperwork:['Evrak asistanı','file'],arrears:['Aidat ve gecikme','clock'],audit:['Denetim','shield'],advisory:['Danışmanlık dosyaları','users']}:{}),account:['Hesabım','users']};
-const nav=(k)=>`<button type="button" class="${state.page===k?'chosen':''}" data-go="${k}">${icon(glyph(k),18)}${pages[k][0]}</button>`;
+const nav=(k)=>`<button type="button" class="${state.page===k?'chosen':''}" data-go="${k}">${miniature(k,glyph(k))}${pages[k][0]}</button>`;
 const card=(t,body)=>`<section class="p-card"><h2>${h(t)}</h2>${body}</section>`;
 const form=(a,fields,t,id='')=>`<form class="p-form" data-api="${a}" data-id="${h(id)}">${fields}${submit(t)}<div role="alert"></div></form>`;
 const list=(rows,fn)=>rows.map(r=>`<article class="p-item">${fn(r)}</article>`).join('')||'<p>Henüz kayıt yok.</p>';
@@ -104,6 +104,25 @@ Object.assign(PATHS,{
 });
 const glyphs={home:platform?'grid':'home',news:'horn',tickets:'message',bank:'bank',expenses:'receipt',decisions:'poll',account:'profile',paperwork:'pen',governance:'copy',audit:'chart'};
 const glyph=k=>glyphs[k]||pages[k][1];
+// Keep art separate from the small SVG controls. The names below follow the
+// order of the cells, left to right, in each of the two WebP sheets.
+const miniatures=new Map();
+for(const [sheet,names] of [
+  ['home',['home','dues','tickets','news','menu','central','balance','bank','receipt']],
+  ['office',['members','support','alerts','account','wallet','clock','decisions','key',
+             'studio','annual','rules','paperwork','advisory','audit','phone','governance']]
+]){
+  names.forEach((name,index)=>miniatures.set(name,'ym-'+sheet+' ym-cell-'+index));
+}
+const miniAliases={
+  building:'home',expenses:'receipt',arrears:'clock',owners:'key',finance:'wallet',
+  messages:'phone',documents:'menu',droplet:'central',message:'tickets',history:'balance',
+  headset:'support',file:'menu',outflow:'receipt',calendar:'annual',poll:'decisions'
+};
+function miniature(name,fallback=name,size=18){
+  const classes=miniatures.get(miniAliases[name]||name);
+  return classes?'<i class="ym-mini '+classes+'" aria-hidden="true"></i>':icon(fallback,size);
+}
 const amountLabel=c=>(Number(c)/100).toLocaleString('tr-TR',{minimumFractionDigits:c%100?2:0,maximumFractionDigits:2})+' ₺';
 // Keep the three navigation surfaces in the same order. A route can only be
 // indexed if the current account can already open it.
@@ -133,12 +152,12 @@ const aliases={
 const normalizeTerm=s=>s.toLocaleLowerCase('tr').normalize('NFD').replace(/\p{M}/gu,'').replace(/ı/g,'i').trim();
 const routeIndex=new Map(Object.keys(pages).map(key=>[key,
   normalizeTerm([pages[key][0],groupFor(key)?.title,aliases[key]].join(' '))]));
-const compact=(k,title,sign)=>`<button type="button" data-go="${k}" class="${state.page===k?'chosen':''}" ${state.page===k?'aria-current="page"':''}>${icon(sign||glyph(k),21)}<span>${title}</span></button>`;
+const compact=(k,title,sign)=>`<button type="button" data-go="${k}" class="${state.page===k?'chosen':''}" ${state.page===k?'aria-current="page"':''}>${miniature(k,sign||glyph(k),21)}<span>${title}</span></button>`;
 function directoryLink(key,place,hint=''){
   const current=key===state.page&&!(place==='sheet'&&key==='dues'&&finance&&duesView.type==='central');
   const showTotal=place==='home'&&key==='dues'&&admin;
   return `<button type="button" class="dir-link${current?' chosen':''}" data-go="${key}" ${showTotal?'data-month=""':''} ${current?'aria-current="page"':''}>
-    ${icon(glyph(key),18)}<span>${h(pages[key][0])}${hint?`<small>${h(hint)}</small>`:''}</span>${place==='side'?'':icon('chevron',15)}</button>`;
+    ${miniature(key,glyph(key))}<span>${h(pages[key][0])}${hint?`<small>${h(hint)}</small>`:''}</span>${place==='side'?'':icon('chevron',15)}</button>`;
 }
 function directoryItems(place,hints={}){
   const side=place==='side';
@@ -147,8 +166,8 @@ function directoryItems(place,hints={}){
   return `<div class="dir-items ${place==='home'?'home-menu-items':place==='sheet'?'h-links':'side-links'}" data-place="${place}">
     ${side?directoryLink('home',place):''}
     ${groups.map(group=>`<details data-section="${group.id}" ${group.id===active?'open':''}>
-      <summary>${icon(group.sign,20)}<span>${group.title}</span>${icon('down',16)}</summary>
-      <div class="dir-options">${group.keys.map(key=>directoryLink(key,place,hints[key])+(key==='dues'&&finance&&place==='sheet'?`<button class="dir-link${central?' chosen':''}" ${central?'aria-current="page"':''} data-go="dues" data-charge-type="central" data-month="${h(focusMonth)}">${icon('droplet',18)}<span>Merkezi sistem</span>${icon('chevron',15)}</button>`:'')).join('')}</div>
+      <summary>${miniature(group.id,group.sign,20)}<span>${group.title}</span>${icon('down',16)}</summary>
+      <div class="dir-options">${group.keys.map(key=>directoryLink(key,place,hints[key])+(key==='dues'&&finance&&place==='sheet'?`<button class="dir-link${central?' chosen':''}" ${central?'aria-current="page"':''} data-go="dues" data-charge-type="central" data-month="${h(focusMonth)}">${miniature('central')}<span>Merkezi sistem</span>${icon('chevron',15)}</button>`:'')).join('')}</div>
     </details>`).join('')}
     <div class="dir-account">${place==='sheet'?directoryLink('home',place):''}${directoryLink('account',place)}</div>
     ${side?'':'<p class="dir-empty" role="status" hidden>Bu aramayla eşleşen işlem yok.</p>'}
@@ -576,7 +595,7 @@ function transferAccount(){
 function transferLink(){
   const t=transferAccount();
   return t?`<button type="button" class="yt-transfer" data-transfer-open aria-haspopup="dialog">
-    ${icon('bank',20)}<b>Havale / EFT</b><span>${h(t.bank)}</span>${icon('chevron',17)}
+    ${miniature('bank')}<b>Havale / EFT</b><span>${h(t.bank)}</span>${icon('chevron',17)}
   </button>`:'';
 }
 function transferDialog(){
@@ -646,7 +665,7 @@ function transferDialog(){
 
 function unitBalanceLink(){
   return finance&&(admin||user.unit)?`<button type="button" class="ub-trigger" data-unit-balances aria-haspopup="dialog">
-    <span class="ub-symbol">${icon('building',22)}</span><span><b>Güncel borç durumu</b><small>Tüm dairelerin borçlarını gör</small></span>${icon('chevron',17)}
+    <span class="ub-symbol">${miniature('balance')}</span><span><b>Güncel borç durumu</b><small>Tüm dairelerin borçlarını gör</small></span>${icon('chevron',17)}
   </button>`:'';
 }
 function unitBalanceDialog(){
@@ -1055,7 +1074,7 @@ function invoicePreview(editor){
 
 let focusMonth=period;
 function managementLink(){
-  return user.management?'<button type="button" class="mg-link" data-op="management">'+icon('building',19)+'<span>Yönetim paneli</span><small>Salt okunur</small>'+icon('chevron',16)+'</button>':'';
+  return user.management?'<button type="button" class="mg-link" data-op="management">'+miniature('home')+'<span>Yönetim paneli</span><small>Salt okunur</small>'+icon('chevron',16)+'</button>':'';
 }
 let managementView=null;
 async function showManagement(month=period){
@@ -1573,7 +1592,7 @@ const supportCases=()=>data.requests.filter(r=>isSupport(r)&&(admin||user.unit&&
 const openCases=()=>supportCases().filter(r=>r.status!=='Tamamlandı').length;
 function supportLink(){
   const count=openCases();
-  return `<button type="button" class="support-link" data-go="support">${icon('headset',19)}<span>Teknik destek</span>${count?`<small>${count} açık</small>`:''}${icon('chevron',16)}</button>`;
+  return `<button type="button" class="support-link" data-go="support">${miniature('support')}<span>Teknik destek</span>${count?`<small>${count} açık</small>`:''}${icon('chevron',16)}</button>`;
 }
 function tickets(technical=false){
   const create=technical?card('Teknik destek talebi oluştur',form('request',
@@ -1837,7 +1856,7 @@ function render(){
   app.innerHTML=`<div class="p-shell app-role-${user.role}"><aside class="p-side">${logo}<nav aria-label="Ana menü">${directoryItems('side')}</nav></aside>
     <div class="p-body"><header class="p-head"><button data-go="home" class="h-brand" aria-label="Ana sayfa"><i>${icon(state.page==='home'?'building':'arrow',20)}</i><span>${h(user.site)}<small>${state.page==='home'?'PIST Yönetir':h(pages[state.page][0])}</small></span></button>
     <div><button class="desktop-search" data-search-menu aria-label="İşlem ara">${icon('search',18)} İşlem ara <kbd>${/Mac/.test(navigator.platform)?'⌘ K':'Ctrl K'}</kbd></button><button class="h-bell" data-go="alerts" aria-label="Bildirimler">${icon('bell',21)}</button><button class="h-person" data-go="account" aria-label="Hesabım">${h(initials)}</button></div></header>
-    <main class="page page-${state.page}${platform&&state.page==='building'?' page-home':''}${state.page==='support'?' page-tickets':''}">${main}</main></div><nav class="p-foot" aria-label="Ana menü">${dock.map(d=>compact(...d)).join('')}<button class="${active?'':'chosen'}" data-open-menu>${icon('grid',20)}<span>Menü</span></button></nav>${modalHTML()}</div>`;
+    <main class="page page-${state.page}${platform&&state.page==='building'?' page-home':''}${state.page==='support'?' page-tickets':''}">${main}</main></div><nav class="p-foot" aria-label="Ana menü">${dock.map(d=>compact(...d)).join('')}<button class="${active?'':'chosen'}" data-open-menu>${miniature('menu')}<span>Menü</span></button></nav>${modalHTML()}</div>`;
 
   adaptWorkspace(sideScroll);
   if(state.page==='support')wireSupport();
@@ -2302,9 +2321,9 @@ function adminHome(){
  const late=visibleDues().filter(r=>!r.paid&&!r.waived_at&&!isOpeningBalance(r)&&r.due<todayISO());
  const ticketCount=data.requests.filter(t=>!isSupport(t)&&t.status!=='Tamamlandı').length;
  const centralLeft=m.central.filter(r=>!r.paid);
- const kpi=(label,amount,sign,link,note,cls='')=>'<button class="ya-kpi '+cls+'" '+link+'><span>'+icon(sign,17)+label+icon('chevron',14)+'</span><strong>'+(amount==null?'—':amountLabel(amount))+'</strong><small>'+note+'</small></button>';
- const task=(sign,label,note,end,link)=>'<button class="ya-task" '+link+'><i>'+icon(sign,17)+'</i><span>'+label+'<small>'+h(note)+'</small></span><b>'+h(end)+'</b>'+icon('chevron',14)+'</button>';
- const receipt=r=>'<button class="ya-payment" data-ya-unit="'+h(r.unit)+'" data-ya-id="'+h(r.id)+'"><i>'+icon(r.receipt?'receipt':'wallet',18)+'</i><span>'+h(r.unit)+' · '+(r.charge_type==='central'?'Merkezi sistem':'Aidat')+'<small>'+new Date(r.paid).toLocaleString('tr-TR',{timeZone:'Europe/Istanbul',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+'</small></span><b>+'+amountLabel(r.cents)+'</b>'+icon('chevron',14)+'</button>';
+ const kpi=(label,amount,sign,link,note,cls='')=>'<button class="ya-kpi '+cls+'" '+link+'><span>'+miniature(sign,sign,17)+label+icon('chevron',14)+'</span><strong>'+(amount==null?'—':amountLabel(amount))+'</strong><small>'+note+'</small></button>';
+ const task=(sign,label,note,end,link)=>'<button class="ya-task" '+link+'>'+miniature(sign,sign,17)+'<span>'+label+'<small>'+h(note)+'</small></span><b>'+h(end)+'</b>'+icon('chevron',14)+'</button>';
+ const receipt=r=>'<button class="ya-payment" data-ya-unit="'+h(r.unit)+'" data-ya-id="'+h(r.id)+'">'+miniature(r.receipt?'receipt':'wallet')+'<span>'+h(r.unit)+' · '+(r.charge_type==='central'?'Merkezi sistem':'Aidat')+'<small>'+new Date(r.paid).toLocaleString('tr-TR',{timeZone:'Europe/Istanbul',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+'</small></span><b>+'+amountLabel(r.cents)+'</b>'+icon('chevron',14)+'</button>';
  const blocks=[...new Set(m.rows.map(u=>u.unit.split('-')[0]))];
  const pct=m.pct===null?'—':'%'+m.pct.toLocaleString('tr-TR');
 
@@ -2316,11 +2335,11 @@ function adminHome(){
   <span class="ys-scene" aria-hidden="true"></span>
   <div class="ya-tools"><label>${icon('calendar',17)}<select data-board-month aria-label="Özet dönemi">${periodList.map(p=>'<option value="'+p+'" '+(p===mon?'selected':'')+'>'+duesMonth(p)+'</option>').join('')}</select>${icon('down',16)}</label>
   <details class="ya-create"><summary>${icon('plus',17)} Yeni işlem ${icon('down',15)}</summary>
-    <div><button ${yaLink(mon,'open')}>${icon('wallet')} Tahsilat kaydet</button><button ${yaLink(mon)} data-fast="charge">${icon('plus')} Aidat tanımla</button><button ${expenseLink} data-fast="govExpense">${icon('receipt')} Masraf ekle</button><button ${expenseLink} data-fast="govScan">${icon('scan')} Fiş oku</button><button data-go="bank">${icon('bank')} Ekstre yükle</button><button data-go="news" data-fast="notice">${icon('horn')} Duyuru yaz</button><button data-go="members" data-fast="addResident">${icon('addPerson')} Sakin ekle</button></div>
+    <div><button ${yaLink(mon,'open')}>${miniature('wallet')} Tahsilat kaydet</button><button ${yaLink(mon)} data-fast="charge">${miniature('dues')} Aidat tanımla</button><button ${expenseLink} data-fast="govExpense">${miniature('receipt')} Masraf ekle</button><button ${expenseLink} data-fast="govScan">${miniature('audit')} Fiş oku</button><button data-go="bank">${miniature('bank')} Ekstre yükle</button><button data-go="news" data-fast="notice">${miniature('news')} Duyuru yaz</button><button data-go="members" data-fast="addResident">${miniature('members')} Sakin ekle</button></div>
   </details></div></div>
   <div class="ya-kpis">
     ${kpi('Tahsil edilen',m.dues.length?m.collected:null,'wallet',yaLink(mon,'paid'),'<span class="ya-meter"><i style="width:'+(m.pct||0)+'%"></i></span>'+pct,'ya-main')}
-    ${kpi('Dönem aidatı',m.dues.length?m.total:null,'receipt',yaLink(mon),m.dues.length?m.dues.length+' daire · '+m.waived.length+' muaf':'Aidat tanımlanmadı')}
+    ${kpi('Dönem aidatı',m.dues.length?m.total:null,'dues',yaLink(mon),m.dues.length?m.dues.length+' daire · '+m.waived.length+' muaf':'Aidat tanımlanmadı')}
     ${kpi('Kalan aidat',m.dues.length?m.total-m.collected:null,'clock',yaLink(mon,'open'),m.open.length?m.open.length+' daire · Devir hariç':m.dues.length?'Tamamı ödendi':'Kayıt yok')}
     ${kpi('Geçmiş devir',devir,'history','data-ya-filter="carry"',nCarry?nCarry+' daire · Açık bakiye':'Devreden borç yok')}
     ${kpi('Dönem gideri',m.costs?.expenseCount?m.costs.totalExpenseCents:null,'outflow',expenseLink,!m.costs?'Veri alınamadı':m.costs.expenseCount?m.costs.expenseCount+' masraf kaydı':'Gider kaydı yok')}
@@ -2495,7 +2514,7 @@ function wireResidentNotices(){
 // Render only the signed-in household. The server remains the authority for role and payment eligibility.
 function residentHome(){
   const dateLabel=(value,year=false)=>new Date(value).toLocaleDateString('tr-TR',{timeZone:'Europe/Istanbul',day:'numeric',month:'long',...(year?{year:'numeric'}:{})});
-  const badge=(sign)=>`<span class="yr-glyph">${icon(sign,19)}</span>`;
+  const badge=(sign)=>`<span class="yr-glyph">${miniature(sign,sign,19)}</span>`;
   const jump=(target,caption)=>`<button type="button" class="yr-link" data-go="${target}">${caption} ${icon('chevron',15)}</button>`;
   const row=(link,sign,title,note,end='',kind='')=>`<button type="button" class="yr-row" ${link}>${badge(sign)}<span class="yr-copy"><b>${h(title)}</b>${note?`<small>${h(note)}</small>`:''}</span>${end?`<span class="yr-sum ${kind}">${h(end)}</span>`:''}${icon('chevron',16)}</button>`;
   const choices=(data.ballots||[]).filter(b=>b.status==='open'&&!b.choice);
@@ -2506,7 +2525,7 @@ function residentHome(){
   ].join('');
   const building=`<section class="yr-card">
      <div class="yr-head"><h2>Bina yönetimi</h2></div>
-     ${row('data-go="rules"','file','Apartman kuralları','Yayımlanan kurallar ve bildirimler')}
+     ${row('data-go="rules"','rules','Apartman kuralları','Yayımlanan kurallar ve bildirimler')}
      ${row('data-go="decisions"','poll','Oylamalar',choices.length?choices.length+' açık oylama':'Görüş ve kararlar')}
      ${row('data-go="annual"','calendar','Yıllık iş planı',data.works?.length?data.works.length+' çalışma planlandı':'Planlanan çalışmalar')}
    </section>`;
@@ -2523,7 +2542,7 @@ function residentHome(){
       <button type="button" class="yr-cta" ${link}>${text} ${icon('chevron',16)}</button>
     </div>
     <section class="yr-news" aria-label="Duyurular">
-      <div class="yr-head"><h2>${icon('horn',22)} Duyurular</h2>${jump('news','Tümü')}</div>
+      <div class="yr-head"><h2>${miniature('news')} Duyurular</h2>${jump('news','Tümü')}</div>
       ${residentNotices(data.notices||[],dateLabel)}
     </section>
   </section>`;
@@ -2555,7 +2574,7 @@ function residentHome(){
     const balances=dues.filter(isOpeningBalance);
     const dueList=`<section class="yr-card">
       <div class="yr-head"><h2>Dönem borçları</h2>${picker}</div>
-      ${monthly('dues',dues,'Aidat','building')}
+      ${monthly('dues',dues,'Aidat','dues')}
       ${monthly('central',central,'Merkezi sistem','droplet')}
     </section>`;
     const carry=balances.length?`<section class="yr-card yr-carry">${row(go('dues',balances[0].period),'history','Geçmiş dönem devri',balances.some(r=>!r.paid)?'Dönem aidatından ayrı':'Ödendi',amountLabel(sum(balances.filter(r=>!r.paid))))}</section>`:'';
@@ -2593,7 +2612,7 @@ function decorateSections(){
     const key=link.dataset.go;
     if(!Object.hasOwn(pages,key)){link.remove();continue}
     const badge=link.querySelector(':scope > span:first-child');
-    if(badge&&link.matches('.owners-shortcut'))badge.innerHTML=icon(glyph(key),18);
+    if(badge&&link.matches('.owners-shortcut'))badge.innerHTML=miniature(key,glyph(key));
   }
   const make=(tag,cls,content='')=>{
     const node=document.createElement(tag);
@@ -2813,14 +2832,14 @@ function decorateShell(){
  const search=head.querySelector('.desktop-search');
  search.innerHTML=icon('search',17)+'<span>İşlem ara</span><kbd>'+(/Mac/.test(navigator.platform)?'⌘ K':'Ctrl K')+'</kbd>';
  const nav=side.querySelector('.dir-items');
- nav.querySelector('[data-go="home"]').innerHTML=icon('grid',19)+'<span>'+pages.home[0]+'</span>';
+ nav.querySelector('[data-go="home"]').innerHTML=miniature('home')+'<span>'+pages.home[0]+'</span>';
  nav.querySelector('[data-section="building"] summary span').textContent='Yönetim';
  if(admin&&state.page==='home')nav.querySelector('[data-section="messages"]').open=true;
  const links=nav.querySelector('[data-section="finance"] .dir-options');
  if(finance){
    const central=state.page==='dues'&&duesView.type==='central';
    if(central){let b=links.querySelector('[data-go="dues"]');b.classList.remove('chosen');b.removeAttribute('aria-current')}
-   links.querySelector('[data-go="dues"]').insertAdjacentHTML('afterend','<button class="dir-link '+(central?'chosen':'')+'" data-go="dues" data-charge-type="central" data-month="'+h(focusMonth)+'" '+(central?'aria-current="page"':'')+'>'+icon('droplet',17)+'<span>Merkezi sistem</span></button>');
+   links.querySelector('[data-go="dues"]').insertAdjacentHTML('afterend','<button class="dir-link '+(central?'chosen':'')+'" data-go="dues" data-charge-type="central" data-month="'+h(focusMonth)+'" '+(central?'aria-current="page"':'')+'>'+miniature('central')+'<span>Merkezi sistem</span></button>');
  }
  const mark=document.createElement('div');mark.className='ys-mark';
  mark.innerHTML='<div class="ys-scene" aria-hidden="true"></div>'+

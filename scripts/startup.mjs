@@ -26,6 +26,11 @@ export async function startup(html){
    const image=await emit('photo',Buffer.from(base64,'base64'),'webp');
    stylesText=stylesText.replaceAll(uri,image);
  }
+ // Panel-only icon sheets stay independently cacheable across app updates.
+ for(const name of ['miniatures','miniatures-office']){
+   const url=await emit(name,await readFile('production/'+name+'.webp'),'webp');
+   stylesText=stylesText.replaceAll('/assets/'+name+'.webp',url);
+ }
  const {logo,residence,compact}=await entryImages(emit);
  const prepare=css=>css.replaceAll('/assets/yonetir-residence.webp',residence)
    +('\n@media(max-width:650px){.p-entry{--entry-photo:url('+compact+')}}');
