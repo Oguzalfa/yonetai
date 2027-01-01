@@ -1153,10 +1153,10 @@ dialog.ya-dialog.ya-doc{max-width:min(758px,95vw);width:min(758px,95vw)}
 .yr-grid,.yr-col { display:grid; gap:var(--yr-gap); grid-template-columns:minmax(0,1fr); align-content:start; min-width:0 }
 .yr-grid { grid-template-columns:minmax(0,1.34fr) minmax(0,1fr) }
 .yr-home .yr-hero,.yr-home .yr-card { margin:0; overflow:hidden; border:1px solid var(--yr-line); border-radius:14px; min-width:0; background:#fff; box-shadow:0 2px 4px #102e5903 }
-.yr-home .yr-hero { position:relative; isolation:isolate; padding:var(--yr-gutter); border-color:transparent; background:var(--yr-ink); color:#fff }
-.yr-home .yr-hero p,.yr-home .yr-hero small { display:block; font-size:13px; font-weight:600; color:#dbe6f6 }
-.yr-home .yr-hero strong { display:block; color:#fff; font-size:clamp(32px,3.25vw,45px); line-height:1.15; margin:6px 0; font-weight:800; letter-spacing:-.045em; overflow-wrap:anywhere }
-.yr-home .yr-hero small { font-weight:500; font-size:12px }
+.yr-home .yr-hero { display:grid; grid-column:1/-1; grid-template-columns:minmax(0,1fr); border-color:transparent; background:var(--yr-ink); color:#fff }
+.yr-home .yr-balance p,.yr-home .yr-balance small { display:block; font-size:13px; font-weight:600; color:#dbe6f6 }
+.yr-home .yr-balance strong { display:block; color:#fff; font-size:clamp(32px,3.25vw,45px); line-height:1.15; margin:6px 0; font-weight:800; letter-spacing:-.045em; overflow-wrap:anywhere }
+.yr-home .yr-balance small { font-weight:500; font-size:12px }
 .yr-home .yr-cta { color:var(--yr-ink); background:#fff; margin-top:18px }
 .yr-home .yr-cta:hover { background:#e9f3ff }
 .yr-home .yr-head { padding:14px var(--yr-gutter); min-height:60px; border-bottom:1px solid var(--yr-line) }
@@ -1191,7 +1191,6 @@ dialog.ya-dialog.ya-doc{max-width:min(758px,95vw);width:min(758px,95vw)}
   .yr-home .yr-title h1 { font-size:21px }
   .yr-home .yr-title small { font-size:12px }
   .yr-home .yr-new { padding:0 11px; gap:4px; font-size:12px }
-  .yr-home .yr-hero { padding:18px }
   .yr-home .yr-head { padding:10px var(--yr-gutter); min-height:52px }
   .yr-head h2 { font-size:15px }
   .yr-home .yr-select { padding:7px 8px; gap:6px }
@@ -1541,29 +1540,57 @@ dialog.ya-dialog.ya-doc{max-width:min(758px,95vw);width:min(758px,95vw)}
  .mg-view .mg-tools :is(label,button){padding-inline:8px;gap:6px}
 }
 
-/* Resident announcements use the browser's native horizontal swipe. */
-.yr-home .yr-rail{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:none}
-.yr-home .yr-rail::-webkit-scrollbar{display:none}
-.yr-home .yr-news .yr-notice{display:flex;flex-direction:column;flex:0 0 100%;align-items:stretch;justify-content:flex-start;border:0;gap:7px;scroll-snap-align:start;scroll-snap-stop:always;padding:15px var(--yr-gutter)}
-.yr-home .yr-rail .yr-notice{padding-bottom:8px}
-.yr-home .yr-note-meta,.yr-home .yr-note-title,.yr-home .yr-note-nav,.yr-home .yr-note-dots{display:flex;align-items:center;gap:7px}
-.yr-home .yr-note-meta{color:#305584;font-size:12px;font-weight:700;line-height:1.5}
-.yr-home .yr-note-meta time{margin-left:auto;color:var(--yr-muted);font-weight:500}
-.yr-home .yr-note-title{justify-content:space-between;color:var(--yr-ink);font-size:15px;line-height:1.4;letter-spacing:-.02em}
-.yr-home .yr-note-title svg{color:#526b8c}
-.yr-home .yr-note-title b,.yr-home .yr-note-preview{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
-.yr-home .yr-note-preview{padding-right:19px;color:#51657f;font-size:13px;line-height:1.5}
-.yr-home .yr-note-nav{padding:0 var(--yr-gutter) 9px;color:var(--yr-ink)}
-.yr-home .yr-note-nav>span{font-size:12px;color:#536a86;font-weight:600;margin:0 6px 0 auto}
-.yr-home .yr-note-nav>button{width:36px;height:36px;border:1px solid #d3deeb;border-radius:9px}
-.yr-home .yr-note-nav>button:hover:enabled{background:#eff4fa}
-.yr-home .yr-note-nav>button:disabled{border-color:#e7ecf3;color:#a6b4c6;cursor:default}
-.yr-home .yr-note-nav [data-yr-prev] svg{transform:rotate(180deg)}
-.yr-home .yr-note-dots{gap:0;margin-left:-7px}
-.yr-home .yr-note-dots button{width:28px;height:38px}
-.yr-home .yr-note-dots button:after{content:"";width:7px;height:7px;border-radius:6px;background:#b7c7dc}
-.yr-home .yr-note-dots button[aria-current=true]:after{width:22px;background:var(--yr-ink)}
+/* One resident summary, with the same swipeable notices beside or below the balance. */
+.yr-hero { --inset:max(16px,var(--yr-gutter)); --rule:1px solid #ffffff38 }
+.yr-balance { padding:var(--inset); min-width:0; align-self:center; overflow-wrap:anywhere }
+.yr-news { min-width:0; padding:0 var(--inset) 11px; display:flex; flex-direction:column; justify-content:center }
+.yr-news .yr-head h2 { display:flex; align-items:center; gap:8px; color:white; line-height:1.35 }
+.yr-home .yr-news .yr-head { padding:0; min-height:42px; border:0 }
+.yr-home .yr-news .yr-link { color:#e1efff; min-height:40px }
+.yr-home .yr-news .yr-blank { padding:6px 0 10px; color:#d7e4f7 }
+.yr-home .yr-news button:focus-visible { outline-color:#fff }
+@container (min-width:660px) {
+  .yr-home .yr-hero { grid-template-columns:minmax(0,.91fr) minmax(0,1.09fr); padding-block:16px }
+  .yr-balance { padding-block:5px }
+  .yr-news { border-left:var(--rule); padding-block:0 }
+}
+@container (max-width:659.99px) {
+  .yr-balance { display:flex; align-items:center; flex-wrap:wrap; justify-content:space-between; gap:3px 10px }
+  .yr-balance p { width:100% }
+  .yr-balance>div { min-width:0 }
+  .yr-home .yr-balance strong { margin:3px 0 }
+  .yr-home .yr-hero .yr-cta { margin:6px 0 0; flex:none; max-width:100%; padding-inline:12px; font-size:12px }
+  .yr-news { margin-inline:calc(var(--inset) - 6px); padding:6px 6px 10px; border-top:var(--rule) }
+}
+/* Reserve a focus ring inside the swipe viewport without shifting the text. */
+.yr-home .yr-rail,.yr-home .yr-news>.yr-notice { margin-inline:-6px }
+.yr-home .yr-news>.yr-notice { width:auto }
+.yr-home .yr-rail>.yr-notice { flex:0 0 100% }
+.yr-home .yr-rail { display:flex; overflow-x:auto; scroll-snap-type:x mandatory; overscroll-behavior-x:contain; scrollbar-width:none }
+.yr-home .yr-rail::-webkit-scrollbar { display:none }
+.yr-home .yr-news .yr-notice {
+  display:flex; flex-direction:column; align-items:stretch; justify-content:flex-start;
+  border:0; gap:5px; scroll-snap-align:start; scroll-snap-stop:always; padding:5px 6px 7px; color:white; border-radius:6px
+}
+.yr-home .yr-news .yr-notice:focus-visible { outline:2px solid #fff; outline-offset:-2px }
+.yr-home .yr-news .yr-notice:hover { background:transparent }
+.yr-notice:hover .yr-note-title b { text-decoration:underline; text-underline-offset:3px }
+.yr-note-meta,.yr-note-title,.yr-note-nav,.yr-note-dots { display:flex; align-items:center; gap:7px }
+.yr-note-meta { color:#bdd9fa; font-size:12px; font-weight:650; line-height:1.5; flex-wrap:wrap }
+.yr-note-meta time { margin-left:auto; color:#c7dbf3; font-weight:500 }
+.yr-note-title { justify-content:space-between; font-size:15px; line-height:1.4; letter-spacing:-.02em }
+.yr-note-title svg { color:#d4e6fc }
+.yr-note-title b,.yr-note-preview { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; overflow-wrap:anywhere }
+.yr-note-preview { padding-right:16px; color:#deebfb; font-size:13px; line-height:1.45 }
+.yr-note-nav>span { font-size:12px; color:#d5e4f6; font-weight:600; margin:0 6px 0 auto }
+.yr-home .yr-note-nav>button { width:38px; height:38px; border:var(--rule); border-radius:9px; background:#ffffff0b }
+.yr-home .yr-note-nav>button:hover:enabled { background:#ffffff24 }
+.yr-home .yr-note-nav>button:disabled { background:none; opacity:.46; cursor:default }
+.yr-note-nav [data-yr-prev] svg { transform:rotate(180deg) }
+.yr-note-dots { gap:0; margin-left:-3px }
+.yr-home .yr-note-dots button { width:28px; height:40px }
+.yr-note-dots button:after { content:""; width:7px; height:7px; border-radius:6px; background:#ffffff70 }
+.yr-note-dots button[aria-current=true]:after { width:22px; background:white }
 @media(max-width:560px){
-  .yr-home .yr-note-title{font-size:14px}
-  .yr-home .yr-note-nav>button{width:40px;height:40px}
+  .yr-home .yr-note-nav>button { width:40px; height:40px }
 }

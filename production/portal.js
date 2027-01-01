@@ -1533,12 +1533,12 @@ function residentNotices(entries,dateLabel){
   }
   const slides=chosen.concat(extra.slice(0,3-chosen.length)).sort((a,b)=>a.i-b.i);
   const cards=slides.map(({i,parts})=>{
-    const {label,sign,body}=parts;
+    const {label,body}=parts;
     const lines=body.split('\n').map(s=>s.trim()).filter(Boolean);
     const title=parts.title||lines.shift()||label;
     const preview=lines.filter(s=>!/^değerli |^sayın /i.test(s)).join(' ');
     return `<button type="button" class="yr-row yr-notice" data-go="news" data-story="${i}">
-      <span class="yr-note-meta">${icon(sign,16)}${h(label)}<time>${h(dateLabel(entries[i].created))}</time></span>
+      <span class="yr-note-meta">${h(label)}<time>${h(dateLabel(entries[i].created))}</time></span>
       <span class="yr-note-title"><b>${h(title)}</b>${icon('chevron',16)}</span>
       ${preview?'<span class="yr-note-preview">'+h(preview)+'</span>':''}
     </button>`;
@@ -1613,21 +1613,24 @@ function residentHome(){
      ${row('data-go="decisions"','poll','Oylamalar',choices.length?choices.length+' açık oylama':'Görüş ve kararlar')}
      ${row('data-go="annual"','calendar','Yıllık iş planı',data.works?.length?data.works.length+' çalışma planlandı':'Planlanan çalışmalar')}
    </section>`;
-  const activity=`<section class="yr-card yr-news" aria-label="Duyurular">
-    <div class="yr-head"><h2>Duyurular</h2>${jump('news','Tümü')}</div>
-    ${residentNotices(data.notices||[],dateLabel)}
-  </section>
-  <section class="yr-card">
+  const activity=`<section class="yr-card">
     <div class="yr-head"><h2>Taleplerim</h2>${jump('tickets','Tümü')}</div>
     ${[...waiting,...tickets.filter(t=>t.status==='Tamamlandı')].slice(0,2).map(t=>row('data-go="tickets"','message',t.body.split('\n')[0],dateLabel(t.created)+' · '+t.status)).join('')||'<p class="yr-blank">Henüz talep iletmediniz.</p>'}
   </section>
   ${reminders?`<section class="yr-card"><div class="yr-head"><h2>Gündemim</h2></div>${reminders}</section>`:''}`;
   const summary=(caption,total,detail,link,text)=>`<section class="yr-hero">
-    <p>${caption}</p><strong>${h(total)}</strong><small>${h(detail)}</small>
-    <button type="button" class="yr-cta" ${link}>${text} ${icon('chevron',16)}</button>
+    <div class="yr-balance">
+      <p>${caption}</p>
+      <div><strong>${h(total)}</strong><small>${h(detail)}</small></div>
+      <button type="button" class="yr-cta" ${link}>${text} ${icon('chevron',16)}</button>
+    </div>
+    <section class="yr-news" aria-label="Duyurular">
+      <div class="yr-head"><h2>${icon('horn',22)} Duyurular</h2>${jump('news','Tümü')}</div>
+      ${residentNotices(data.notices||[],dateLabel)}
+    </section>
   </section>`;
   function financePanel(){
-    if(!finance||!user.unit)return summary('Gelen kutusu',String(unread()),'Okunmamış bildirim','data-go="alerts"','Bildirimleri aç')+building;
+    if(!finance||!user.unit)return [summary('Gelen kutusu',String(unread()),'Okunmamış bildirim','data-go="alerts"','Bildirimleri aç'),building];
     const mine=r=>r.unit===user.unit&&!r.waived_at;
     const dues=visibleDues().filter(mine), central=(data.central||[]).filter(mine);
     const all=[...dues,...central];
@@ -1668,15 +1671,16 @@ function residentHome(){
         return row(action,'receipt',isOpeningBalance(r)?'Devreden borç':duesMonth(r.period)+(type==='central'?' · Merkezi sistem':' · Aidat'),dateLabel(r.paid,true)+(receipt?' · Makbuzu aç':' · Ödendi'),amountLabel(r.cents),'yr-paid');
       }).join('')||'<p class="yr-blank">Henüz bir ödeme kaydı yok.</p>'}
     </section>`;
-    return top+dueList+carry+history;
+    return [top,dueList+carry+history];
   }
+  const [hero,accounts]=financePanel();
   return `<div class="yr-home">
     <div class="yr-title"><div><h1 data-greeting></h1><small>${h(labels[user.kind]||'Sakin')} · Daire ${h(user.unit)}</small></div>
       <span class="ys-scene" aria-hidden="true"></span>
       <button type="button" class="yr-new" data-go="tickets" data-fast="request">${icon('plus',18)} Talep oluştur</button>
     </div>
     ${managementLink()}
-    <div class="yr-grid"><div class="yr-col">${financePanel()}</div><div class="yr-col yr-side">${activity}${finance&&user.unit?building:''}</div></div>
+    <div class="yr-grid">${hero}<div class="yr-col">${accounts}</div><div class="yr-col yr-side">${activity}${finance&&user.unit?building:''}</div></div>
   </div>`;
 }
 
