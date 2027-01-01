@@ -1442,19 +1442,11 @@ dialog.ya-dialog.ya-doc{max-width:min(758px,95vw);width:min(758px,95vw)}
 
 /* Lisbon residential architecture, Ivan Rohovchenko, Unsplash 03zeqZr9-Qo.
    Decorative only. Keep the text on navy even if the image is unavailable. */
-.ya .ya-main,.yr-home .yr-hero {
+.yr-home .yr-hero {
   --facade:url("/assets/yonetir-balconies.webp");
   background-repeat:no-repeat;
   background-position:right center;
   background-origin:border-box;
-}
-.ya .ya-main {
-  background-image:linear-gradient(90deg,#102e59 4%,#102e59ed 40%,#102e59bf 78%,#102e59a3),
-    linear-gradient(0deg,#102e59ad,transparent 45%,#102e5945),var(--facade);
-  background-size:100% 100%,100% 100%,cover;
-  border-color:#15365e;
-}
-.yr-home .yr-hero {
   background-image:linear-gradient(90deg,#102e59 34%,#102e59f5 41%,#102e59c7 max(54%,218px),#102e5930 78%,#102e5914),var(--facade);
   background-size:100% 100%,max(61%,350px) auto;
 }
@@ -1466,7 +1458,7 @@ dialog.ya-dialog.ya-doc{max-width:min(758px,95vw);width:min(758px,95vw)}
   }
 }
 @media print {
-  .ya .ya-main,.yr-home .yr-hero { background-image:none }
+  .yr-home .yr-hero { background-image:none }
 }
 
 /* The same Istanbul scene accompanies the heading on small screens and the desktop rail. */
