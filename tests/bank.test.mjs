@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {runInNewContext} from 'node:vm';
 import {bank,classify} from '../lib/bank.mjs';
 const debt={unit:'12',period:'2025-02',cents:'125000',id:'one'};
 const member={name:'Yağmur Işık',unit:'12'};
@@ -51,4 +53,22 @@ test('Bank records use the selected debt type and reject a stale waived choice',
  assert.equal(recorded[6],central.id);
  assert.equal(recorded[8],'Merkezi sistem');
  await assert.rejects(bank(q,user,{...b,rows:[{...row,choice:'waived'}]}),{status:409});
+});
+
+test('Correcting the bank account clears feedback before focus leaves the input',async()=>{
+ const handlers={},error={textContent:'Üstteki hesap adını doldurun.'},preview={innerHTML:'Eski hesap'};
+ const document={
+   addEventListener(type,fn){handlers[type]=fn},
+   getElementById(id){return {'bank-error':error,'bank-preview':preview}[id]}
+ };
+ const source=await readFile(new URL('../production/bank.js',import.meta.url),'utf8');
+ runInNewContext(source,{document,state:{page:'bank'}});
+ const target={id:'bank-account',value:'Apartman TL',closest:()=>null};
+ handlers.input({target});
+ assert.equal(error.textContent,'');
+ assert.equal(preview.innerHTML,'');
+ // A late change on blur must not move the button under the user's pointer.
+ preview.innerHTML='Yeni hesap';
+ await handlers.change({target});
+ assert.equal(preview.innerHTML,'Yeni hesap');
 });

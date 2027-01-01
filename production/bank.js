@@ -152,10 +152,15 @@ function bankTotal(){
  return msg;
 }
 document.addEventListener('input',e=>{
- if(e.target.id==='bank-account'){bankState.account=e.target.value;bankNode('preview').innerHTML=''}
+ // Clear feedback while typing, before a click moves focus and triggers change.
+ if(e.target.id==='bank-account'){
+   bankState.account=e.target.value;
+   bankNode('preview').innerHTML='';
+   bankError('');
+ }
 });
 document.addEventListener('change',async e=>{
- if(state.page!=='bank')return;
+ if(state.page!=='bank'||e.target.id==='bank-account')return;
  const el=e.target,b=bankState;bankError('');
  if(el.closest('.bank-row')){
    const row=el.closest('.bank-row'),check=row.querySelector('[type=checkbox]');
