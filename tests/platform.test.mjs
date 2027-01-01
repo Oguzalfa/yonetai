@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {randomUUID,scryptSync} from 'node:crypto';
+import {randomUUID,scryptSync,randomBytes,createHash} from 'node:crypto';
 import {PGlite} from '@electric-sql/pglite';
 import {handler} from '../lib/portal.mjs';
 
@@ -152,3 +152,53 @@ test('Sign-in has one shared phone form; system capabilities come from the serve
  assert.ok(config.redirects.some(r=>r.source==='/admin'&&r.destination==='/'));
  assert.ok(entry.includes('name="privacy"'));
 });
+
+test('Private platform reset is time limited, scoped to setup and consumed on password save',async t=>{
+ const pg=new PGlite();
+ t.after(()=>pg.close());
+ await pg.exec('create role yonetir_app');
+ for(const name of ['schema','notifications','bank','checkout','billing'])await pg.exec(await readFile('production/'+name+'.sql','utf8'));
+ const phone='5000000008',id=randomUUID(),starter=randomUUID(),personal=randomUUID();
+ const setupKey=randomBytes(32).toString('base64url');
+ const proof='platform-reset:'+createHash('sha256').update(setupKey).digest('hex');
+ await pg.query(`insert into people(id,building,role,kind,unit,name,phone,secret,active,initial_password,invite,deadline)
+   values($1,'arslan','platform','family',null,'Örnek',$2,$3,false,true,$4,now()-interval '1 minute')`,
+   [id,phone,'private.'+verifier(starter),proof]);
+ await pg.exec('set role yonetir_app');
+ const handle=handler({connect:async()=>({query:pg.query.bind(pg),release(){}})});
+ function browser(){
+  let cookie='';
+  return async(action,body={},expected=200)=>{
+   const res={setHeader(k,v){if(k==='Set-Cookie')cookie=v.split(';')[0]},status(n){this.code=n;return this},json(v){this.data=v}};
+   await handle({method:'POST',headers:{cookie,'content-type':'application/json','x-yonetir':'1'},body:{action,...body}},res);
+   assert.equal(res.code,expected,action+' '+res.data?.error);
+   return res.data;
+  };
+ }
+ const setup=browser(),other=browser(),login={phone,password:starter,privacy:'2027-01-01.3'};
+ await setup('login',{...login,setupKey},401);
+ await pg.query("update people set deadline=now()+interval '1 hour' where id=$1",[id]);
+ await setup('login',login,401);
+ await setup('login',{...login,setupKey:randomBytes(32).toString('base64url')},401);
+ await setup('login',{...login,setupKey});
+ await other('login',{...login,setupKey});
+ assert.deepEqual(await setup('load'),{requirePassword:true,platformSetup:true,directSetup:true});
+ await setup('feed',{},403);
+ await setup('password',{old:starter,password:starter},400);
+ await setup('password',{old:starter,password:'01234567890123'},400);
+ await setup('password',{old:randomUUID(),password:personal},400);
+ await pg.query("update people set deadline=now()-interval '1 minute' where id=$1",[id]);
+ await setup('password',{old:starter,password:personal},401);
+ await pg.query("update people set deadline=now()+interval '1 hour' where id=$1",[id]);
+ assert.deepEqual(await setup('password',{old:starter,password:personal}),{ok:true});
+ assert.equal((await setup('load')).user.platform,true);
+ await other('load',{},401);
+ await setup('logout');
+ await setup('login',{...login,setupKey},401);
+ await setup('login',login,401);
+ await setup('login',{...login,password:personal});
+ assert.equal((await setup('load')).user.platform,true);
+ const state=(await pg.query("select active,initial_password,invite,deadline from people where id=$1",[id])).rows[0];
+ assert.deepEqual(state,{active:true,initial_password:false,invite:null,deadline:null});
+});
+

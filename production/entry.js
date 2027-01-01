@@ -1,5 +1,12 @@
 (async function(){
 'use strict';
+// A private reset uses the same form. Keep the fragment in memory only,
+// remove it from history before loading any assets, and discard it on sign-in.
+let setupKey='';
+if(location.pathname==='/'&&location.hash.startsWith('#kurulum=')){
+  setupKey=/^#kurulum=([A-Za-z0-9_-]{43})$/.exec(location.hash)?.[1]||'';
+  history.replaceState(null,'','/');
+}
 const app=document.querySelector('#app');
 const files=JSON.parse(document.currentScript.dataset.files);
 // Capture a one-use system prompt even when it arrives before sign-in.
@@ -182,7 +189,7 @@ function waitingForPlatform(reference){
     }finally{result.hidden=false;button.disabled=false}
   };
 }
-function firstPassword(managerApproval=false,platformSetup=false){
+function firstPassword(managerApproval=false,platformSetup=false,directSetup=false){
   const min=platformSetup?15:10,tooShort=`Yeni şifreniz en az ${min} karakter olmalı.`;
   document.title='İlk giriş · PİST Yönetir';
   const field=(name,label,current=false)=>`<div class="entry-field">
@@ -195,11 +202,11 @@ function firstPassword(managerApproval=false,platformSetup=false){
   app.innerHTML=`<main class="p-entry"><section aria-labelledby="first-title">
     ${entryGarden()}
     <form class="p-form" data-first-password>
-      <header><h1 id="first-title">Şifrenizi oluşturun</h1><p>En az ${min} karakterli, size özel bir şifre belirleyin.${platformSetup?' Sonraki adımda kurulum isteğinizi özel sohbetten doğrulayın.':managerApproval?' İlk girişinizi yönetim onaylayacak.':''}</p></header>
+      <header><h1 id="first-title">Şifrenizi oluşturun</h1><p>En az ${min} karakterli, size özel bir şifre belirleyin.${directSetup?' Yeni şifrenizi iki alana da yazın. Kaydedince sistem paneli açılacak.':platformSetup?' Sonraki adımda kurulum isteğinizi özel sohbetten doğrulayın.':managerApproval?' İlk girişinizi yönetim onaylayacak.':''}</p></header>
       ${field('old','Başlangıç şifresi',true)}
       ${field('password','Yeni şifre')}${field('confirm','Yeni şifre tekrar')}
       <div role="alert"></div>
-      ${submit(platformSetup?'Kurulum isteği oluştur':managerApproval?'Onaya gönder':'Kaydet ve devam et')}
+      ${submit(directSetup?'Şifremi kaydet ve giriş yap':platformSetup?'Kurulum isteği oluştur':managerApproval?'Onaya gönder':'Kaydet ve devam et')}
       <button type="button" data-cancel>Girişe dön</button>
     </form></section></main>`;
   const form=app.querySelector('[data-first-password]');
@@ -256,7 +263,7 @@ function login(){
         @media(max-height:600px) and (max-width:365px){.p-entry .p-form:has(.read-notice){gap:6px;padding-top:10px}}
       </style>
       <header><h1 id="login-title">Hoş geldiniz</h1>
-        <p>Yönetici ve sakin girişi</p>
+        <p>${setupKey?'Hesabınızı kurmak için telefon numaranızı ve başlangıç şifrenizi girin.':'Yönetici ve sakin girişi'}</p>
       </header>
       <div class="entry-field">
         <label for="entry-phone">Cep telefonu</label>
@@ -302,15 +309,17 @@ function login(){
     btn.disabled=true;text.textContent='Giriş yapılıyor…';
     try{
       mark('sign-in');
+      if(setupKey)v.setupKey=setupKey;
       const auth=api('login',v);
       preloadPanel();
       await auth;
+      setupKey='';
       markSession(true);
       f.reset();
       app.innerHTML='<section class="p-wait" role="status"><strong>PIST | Yönetir</strong><span>Arslan Apartmanı</span><progress aria-label="Yükleniyor"></progress></section>';
       await start();
     }catch(err){
-      alert.textContent=err.name==='AbortError'?'Yanıt gecikti. Bağlantınızı kontrol edip tekrar deneyin.':err instanceof TypeError?'Bağlantı kurulamadı. İnternet bağlantınızı kontrol edip yeniden deneyin.':err.message;
+      alert.textContent=setupKey&&err.status===401?'Bilgileri kontrol edin. Kurulum bağlantısı kullanılmış veya süresi dolmuş olabilir.':err.name==='AbortError'?'Yanıt gecikti. Bağlantınızı kontrol edip tekrar deneyin.':err instanceof TypeError?'Bağlantı kurulamadı. İnternet bağlantınızı kontrol edip yeniden deneyin.':err.message;
       btn.disabled=false;text.textContent=title;
     }
   };
@@ -382,7 +391,7 @@ async function start(){
    mark('data-ready');
    markSession(true);
    if(data.pendingApproval===true){if(data.platformSetup===true)waitingForPlatform();else waitingForManager();return}
-   if(data.requirePassword===true){firstPassword(data.managerApproval===true,data.platformSetup===true);return}
+   if(data.requirePassword===true){firstPassword(data.managerApproval===true,data.platformSetup===true,data.directSetup===true);return}
    await Promise.all([asset('css'),asset('core')]);
    await window.openYonetir({installGuide,app,h,api,input,tel,submit,logo,data,asset,paths});
    mark('panel-ready');
@@ -401,7 +410,9 @@ try{
 }catch{}
 const guest=document.body.hasAttribute('data-guest');
 const launch=document.body.hasAttribute('data-launch');
-if(guest&&!resume&&(!launch||knownGuest)&&!location.search.includes('kart=kontrol')&&!location.search.includes('bildirim=')){
+if(setupKey){
+  login();
+}else if(guest&&!resume&&(!launch||knownGuest)&&!location.search.includes('kart=kontrol')&&!location.search.includes('bildirim=')){
   login();
   if(!launch)markSession(false);
 }else await start();
