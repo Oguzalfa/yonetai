@@ -770,7 +770,7 @@ function billInfo(){
   const note=waiver.length?`<p class="bill-relief">${admin?h(waiver.map(e=>e.unit).join(', '))+' · ':''}${h(waiver[0].reason)} · Aidattan muaf</p>`:'';
   const guide=type==='central'&&!rows.length?'Fatura bekleniyor · Son ödeme, kesim tarihinden 2 gün sonra.':billWindow(month,rows,type);
   return `<div class="bill-hint">${!duesView.month?`<strong>${duesMonth(month)}</strong>`:''}${guide?`<span>${h(guide)}</span>`:''}${note}</div>`+
-    (statuses.length?`<details class="bill-status"><summary>${icon('building',17)} Dairelerin borç durumu ${icon('down',16)}</summary>
+    meterReconciliation()+(statuses.length?`<details class="bill-status"><summary>${icon('building',17)} Dairelerin borç durumu ${icon('down',16)}</summary>
       <div>${statuses.map(s=>`<span><b>${h(s.unit)}</b> <em data-debt="${s.debtor}">${s.debtor?'Borçlu':'Borçsuz'}</em></span>`).join('')}</div></details>`:'');
 }
 // This report prints its title and count *after* the amounts in the PDF stream.
@@ -891,6 +891,41 @@ async function readMeterPDF(file){
   }finally{if(task)await task.destroy().catch(()=>{})}
   return parseMeterReport(pages);
 }
+function meterPairs(rows){
+  return rows.map(({unit,cents})=>`<div><span>${h(unit)}</span><b>${h(amountLabel(cents))}</b></div>`).join('');
+}
+function meterSum(rows){
+  return rows.reduce((sum,row)=>sum+row.cents,0);
+}
+// A partial allocation is never preselected. It can only leave extra rows aside
+// when every active unit is accounted for. Missing units still block import.
+function unmatchedMeterRows({items,extra,missing}){
+  if(!extra.length)return '';
+  const canSeparate=admin&&!platform&&!missing.length&&items.length>0;
+  return `<section class="pm-extra" aria-label="Eşleşmeyen daireler">
+    <div class="pm-pairs">
+      <div><strong>Eşleşmeyen daireler</strong><strong>${h(amountLabel(meterSum(extra)))}</strong></div>
+      ${meterPairs(extra)}
+    </div>
+    ${canSeparate?`<label class="pm-separate"><input type="checkbox" autocomplete="off" data-meter-exclude>
+      <span>Bu satırları ayrı tut. Yalnızca eşleşen ${items.length} daireye toplam <strong>${h(amountLabel(meterSum(items)))}</strong> borç yaz.</span></label>
+      <p>Daire kodları ve tutarlar yönetici özetinde saklanır. Bu paylar diğer dairelere dağıtılmaz.</p>`:''}
+  </section>`;
+}
+function meterReconciliation(){
+  if(!admin||platform||duesView.type!=='central')return '';
+  const entries=(data.meterReconciliations||[]).filter(r=>!duesView.month||r.period===duesView.month);
+  return entries.map(r=>`<details class="pm-saved" data-meter-reconciliation>
+    <summary><span>${h(duesMonth(r.period))} · Ayrı tutulan paylar</span><strong>${h(amountLabel(meterSum(r.excluded)))}</strong></summary>
+    <div class="pm-pairs">
+      <div><span>Rapor toplamı</span><b>${h(amountLabel(r.reportTotal))}</b></div>
+      <div><span>Dairelere yansıtılan</span><b>${h(amountLabel(r.allocated))}</b></div>
+      <div><span>Fatura kesimi</span><b>${h(day(r.invoiceDate))}</b></div>
+    </div>
+    <div class="pm-pairs">${meterPairs(r.excluded)}</div>
+    <p>Bu satırlar borç ve tahsilat toplamlarına dahil edilmedi.</p>
+  </details>`).join('');
+}
 function showMeterDraft(f,draft){
   const {report,items,extra,missing}=draft;
   const total=key=>amountLabel(report.rows.reduce((sum,r)=>sum+r[key],0));
@@ -904,7 +939,7 @@ function showMeterDraft(f,draft){
       ${fig('Rapor toplamı',total('cents'))}
     </section>
     <p class="pm-matched">${items.length} / ${report.rows.length} daire eşleşti</p>
-    ${extra.length?'<p class="pm-warn">Eşleşmeyen daireler · '+extra.map(r=>h(r.unit)).join(', ')+' · '+h(amountLabel(extra.reduce((s,r)=>s+r.cents,0)))+'</p>':''}
+    ${unmatchedMeterRows(draft)}
     ${missing.length?'<p class="pm-warn">Raporda eksik · '+missing.map(h).join(', ')+'</p>':''}
     <div class="pm-rows">${report.rows.map(row=>`<details${extra.includes(row)?' class="pm-unmatched"':''}>
       <summary><b>${h(row.unit)}</b><span>${row.status==='EMSAL'?'Emsal':''}</span><b>${h(amountLabel(row.cents))}</b>${icon('down',14)}</summary>
@@ -918,13 +953,17 @@ function previewMeterInvoice(f,draft,deadline){
   const {items,extra,missing}=draft;
   const conflict=items.filter(row=>billed.has(row.unit));
   const summary=items.length+' daire · '+money(items.reduce((a,x)=>a+x.cents,0));
-  const issue=(extra.length||missing.length)?'Daireler eşleşmeden bu rapor kaydedilemez.':
+  const separate=admin&&!platform&&!missing.length&&items.length>0&&extra.length>0&&
+    f.querySelector('[data-meter-exclude]')?.checked===true;
+  const issue=missing.length||!items.length?'Raporda eksik daire var. Tüm aktif daireler eşleşmeden kayıt yapılamaz.':
     conflict.length?'Bu dönem için daha önce kaydedilen daireler var. Tekrar kayıt yapılamaz.':
+    extra.length&&!separate?(platform?'Eşleşmeyen satırları bina yöneticisi incelemeli.':'Eşleşmeyen satırları kontrol edin.'):
     !period||!f.elements.invoice_date.value?'Fatura dönemini ve kesim tarihini seçin.':'';
   f.querySelector('[data-meter-issue]').textContent=issue;
   f.querySelector('.bill-total').textContent='Eşleşen tutar · '+summary;
-  f.querySelector('[type=submit]').disabled=!!issue;
-  return {items,summary,deadline,invalid:!!issue,issue,meterTotal:draft.report.cents};
+  f.querySelector('[type=submit]').disabled=!!issue||!!f.dataset.saving;
+  const meterExcluded=separate?extra.map(({unit,cents})=>({unit,cents})):undefined;
+  return {items,summary,deadline,invalid:!!issue,issue,meterTotal:draft.report.cents,meterExcluded};
 }
 function toggleMeter(f,active){
   f.toggleAttribute('data-meter-mode',active);
@@ -1364,7 +1403,7 @@ const duesView={type:billParams.get('odemetur')==='central'?'central':'dues',
   month:billParams.has('open')?'':data.billingStatus?.length?focusMonth:admin&&data.charges.some(r=>r.period===period)?period:'',status:'all',search:''};
 const duesMonth=key=>key==='2026-12-devir'?'Geçmiş dönemden devreden borç':key?new Date(key+'-15T12:00:00Z').toLocaleDateString('tr-TR',{month:'long',year:'numeric',timeZone:'Europe/Istanbul'}):'Tüm dönemler';
 function replaceBills(fresh){
-  for(const key of ['charges','central','billingStatus','exemptions'])data[key]=fresh[key]||[];
+  for(const key of ['charges','central','billingStatus','exemptions','meterReconciliations'])data[key]=fresh[key]||[];
 }
 function canLeaveInvoice(){
   return !document.querySelector('form[data-meter-mode]')&&![...document.querySelectorAll('form[data-api="central"] [data-amount-unit],form[data-api="charge"] [name=amount]')].some(x=>x.value.trim())||
@@ -1397,7 +1436,7 @@ function duesOverview(){
   return `<div class="du-top"><span>${admin?(scope?scope+' · Tahsil edilen':'Tahsil edilen'):'Ödenecek tutar'}</span>
     <strong>${money(admin?paid:balance)}</strong><span>${caption}</span></div>
     ${admin&&total?`<progress value="${paid}" max="${total}" aria-label="Tahsilat oranı"></progress>`:''}
-    <div class="du-totals"><span>${admin?(duesView.type==='central'?'Fatura toplamı':duesView.month==='2026-12-devir'?'Devreden borç':'Toplam aidat'):'Ödenen'}<b>${money(admin?total:paid)}</b></span>
+    <div class="du-totals"><span>${admin?(duesView.type==='central'?'Dairelere yansıtılan':duesView.month==='2026-12-devir'?'Devreden borç':'Toplam aidat'):'Ödenen'}<b>${money(admin?total:paid)}</b></span>
     <span${!admin&&late?' class="du-late"':''}>${admin?'Kalan':'Geciken'}<b>${money(admin?balance:late)}</b></span></div>`;
 }
 
@@ -1515,7 +1554,7 @@ document.addEventListener('click',e=>{if(e.target.closest('[data-du-reset]'))fil
 document.addEventListener('input',e=>{
   if(e.target.matches('[data-du-query]'))return filterDues(e);
   const invoice=e.target.closest('.page-dues form[data-api="central"]');
-  if(invoice)return invoicePreview(invoice);
+  if(invoice&&!invoice.dataset.saving)return invoicePreview(invoice);
   const editor=e.target.closest('.page-dues form[data-api="charge"]');
   if(!editor)return;
   const {unit,due,amount}=editor.elements, month=due.value.slice(0,7);
@@ -1992,6 +2031,7 @@ document.addEventListener('submit',async e=>{
   e.preventDefault();
   const v=Object.fromEntries(new FormData(f));
   if(f.dataset.api){
+    if(f.dataset.api==='central'&&f.dataset.saving)return;
     const btn=f.querySelector('[type=submit]');btn.disabled=true;
     const logout=f.dataset.api==='password'&&document.querySelector('[data-op=logout]');
     if(logout){logout.disabled=true;btn.textContent='Şifre değiştiriliyor…';}
@@ -2015,11 +2055,22 @@ document.addEventListener('submit',async e=>{
       if(f.dataset.api==='decision'&&!confirm('Karar metnini seçilen alıcılarla paylaşmak istediğinizi onaylıyor musunuz?')){btn.disabled=false;return;}
       if(f.dataset.api==='central'){
         if(f.hasAttribute('data-meter-pending'))throw Error('Rapor okunuyor. Lütfen bekleyin.');
-        const {items,summary,deadline,invalid,issue,meterTotal}=invoicePreview(f);
+        const {items,summary,deadline,invalid,issue,meterTotal,meterExcluded}=invoicePreview(f);
         if(issue)throw Error(issue);
         if(meterTotal!==undefined){v.meterTotal=meterTotal;btn.disabled=true;}
         if(invalid||!items.length)throw new Error('En az bir daire için geçerli bir tutar girin.');
-        if(!confirm(duesMonth(v.period)+' · Merkezi sistem\n'+summary+' · Son ödeme '+deadline+'\nGirilen paylar borç olarak kaydedilecek ve ilgili sakinlere bildirilecek. Onaylıyor musunuz?')){btn.disabled=false;return;}
+        let review='';
+        if(meterExcluded){
+          v.meterExcluded=meterExcluded;
+          v.meterExclusionConfirmed=true;
+          review='\nRapor toplamı · '+money(meterTotal)+'\nAyrı tutulacak · '+money(meterSum(meterExcluded))+
+            ' ('+meterExcluded.map(r=>r.unit).join(', ')+')\nBu paylar dağıtılmayacak.\n';
+        }
+        const question=meterExcluded
+          ?'Yalnızca eşleşen '+items.length+' dairenin kendi payını kaydedip bu dairelerin sakinlerine bildirmek istiyor musunuz?'
+          :'Girilen paylar borç olarak kaydedilecek ve ilgili sakinlere bildirilecek. Onaylıyor musunuz?';
+        if(!confirm(duesMonth(v.period)+' · Merkezi sistem\n'+summary+' · Son ödeme '+deadline+review+'\n'+question)){btn.disabled=false;return;}
+        f.dataset.saving='true';
         v.items=items;
       }
       if(f.dataset.api==='charge'){v.cents=governanceDomain.parseMoney(v.amount);v.period=v.due.slice(0,7);}

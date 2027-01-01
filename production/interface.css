@@ -1964,3 +1964,21 @@ dialog[data-transfer-dialog]::backdrop{background:rgba(9,27,53,.45)}
 .page-dues [data-meter-mode] .bill-total{font-size:13px;line-height:1.5;overflow-wrap:anywhere}
 .page-dues [data-meter-mode] [type=submit]:disabled{opacity:.55;cursor:not-allowed}
 
+
+/* Statement and ledger totals stay distinct for the building manager. */
+.page-dues :is(.pm-extra,.pm-saved){min-width:0;padding:12px;border-radius:11px;font-size:13px;line-height:1.5;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.page-dues .pm-extra{background:#fff8eb;color:#704206;border:1px solid #efdbb9}
+.page-dues .pm-pairs{display:grid;gap:5px}
+.page-dues .pm-pairs>div,.page-dues .pm-saved summary{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:3px 9px}
+.page-dues .pm-pairs b,.page-dues .pm-pairs strong:last-child,.page-dues .pm-saved summary strong{margin-left:auto}
+#app .page-dues .p-form label.pm-separate{display:grid;grid-template-columns:20px minmax(0,1fr);gap:10px;align-items:start;border-top:1px solid #e9d6b1;margin:10px 0 0;padding:11px 0 8px;color:#12365f;font-size:13px;font-weight:600;line-height:1.5;cursor:pointer}
+#app .page-dues .p-form label.pm-separate input{appearance:auto;accent-color:#154f88;width:19px;height:19px;min-height:0;padding:0;cursor:pointer;margin:1px 0 0}
+#app .page-dues .pm-separate span{font:inherit;color:inherit;letter-spacing:0;text-transform:none}
+#app .page-dues :is(.pm-extra,.pm-saved) p{margin:0;color:#4e5c6e;font-size:12px;line-height:1.5}
+.page-dues .pm-saved{margin-top:12px;background:#f1f6fc;border:1px solid #dae5f2;color:#14375d}
+.page-dues .pm-saved summary{font-weight:700;cursor:pointer;list-style:none}
+.page-dues .pm-saved summary::-webkit-details-marker{display:none}
+.page-dues .pm-saved summary:after{content:'+';font-size:16px;line-height:1}
+.page-dues .pm-saved[open] summary:after{content:'−'}
+.page-dues .pm-saved .pm-pairs{margin-top:9px;padding:9px 0 0;border-top:1px solid #d0ddea}
+#app .page-dues .pm-saved p{margin-top:8px}

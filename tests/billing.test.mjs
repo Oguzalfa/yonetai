@@ -44,11 +44,11 @@ test('dues waivers, separate central bills and unit-scoped payment data',async t
     return res;
   };
   let index=0;
-  async function account(kind,unit){
+  async function account(kind,unit,role=unit?'resident':'admin'){
     const phone='500001000'+index++,password=randomUUID();
     await pg.query(`insert into people(building,role,name,kind,unit,phone,secret)
       values ('arslan',$1,$2,$3,$4,$5,$6)`,
-      [unit?'resident':'admin','Test '+index,kind,unit,phone,fixtureSecret(password)]);
+      [role,'Test '+index,kind,unit,phone,fixtureSecret(password)]);
     return (await call('','login',{privacy:'2027-01-01.5',password,phone})).auth;
   }
   await pg.exec('set role yonetir_app');
@@ -220,6 +220,69 @@ test('dues waivers, separate central bills and unit-scoped payment data',async t
     const paidRow=(await load(owner)).central.find(c=>c.id===myCharge.id);
     assert.ok(paidRow.paid);
     assert.deepEqual(paidRow.meter,myCharge.meter);
+  });
+
+  await t.test('Only an explicit manager decision can reconcile extra PDF lines without charging them',async()=>{
+    const platform=await account('family',null,'platform');
+    const fixture=parseMeterReport(meterText);
+    const items=['A-01','A-05','A-06','B-01'].map((unit,i)=>({...fixture.rows[i%2],unit}));
+    const allocated=fixture.cents*2;
+    const extra=[{unit:'X-11',cents:29110},{unit:'Y-42',cents:1423}];
+    const report={period:'2026-10',invoice_date:'2026-10-31',items,meterTotal:allocated+30533,
+      meterExcluded:extra,meterExclusionConfirmed:true};
+    const before=await load(admin);
+    assert.deepEqual(before.meterReconciliations,[]);
+    for(const login of [owner,tenant,family,platform])await call(login,'central',report,403);
+    for(const changes of [
+      {meterExcluded:undefined},{meterExcluded:[]},{meterExcluded:{}},{meterTotal:undefined},
+      {meterExclusionConfirmed:undefined},{meterExclusionConfirmed:false},{meterExclusionConfirmed:'true'},
+      {meterTotal:allocated},{meterTotal:report.meterTotal+1},{meterTotal:report.meterTotal-1},
+      {items:[{...items[0],unit:' A-01'},...items.slice(1)]},
+      {meterExcluded:[{...extra[0],unit:'A-01'},extra[1]]},
+      {meterExcluded:[{...extra[0],unit:extra[1].unit},extra[1]]}
+    ])await call(admin,'central',{...report,...changes},400);
+    for(const unit of ['X-00','X-011','X-1','X-11 ','X-10000','11',null,['X-11']])
+      await call(admin,'central',{...report,meterExcluded:[{unit,cents:30533}]},400);
+    for(const cents of [0,-1,1.01,100000000001,'30533',Number.MAX_SAFE_INTEGER])
+      await call(admin,'central',{...report,meterExcluded:[{unit:'X-11',cents}],meterTotal:allocated+Number(cents)},400);
+    // A missing active unit cannot be moved to the excluded list, even when
+    // the report adds up and a manager confirmed it.
+    await call(admin,'central',{...report,items:items.slice(1),
+      meterExcluded:[...extra,{unit:items[0].unit,cents:items[0].cents}]},409);
+    await call(admin,'central',{...report,period:'2027-01'},409);
+    const unchanged=await load(admin);
+    assert.deepEqual(unchanged.meterReconciliations,[]);
+    assert.equal(unchanged.central.length,before.central.length);
+    assert.equal(unchanged.feed.sent.length,before.feed.sent.length);
+    const saved=await call(admin,'central',{...report,meterExcluded:extra.map(r=>({...r,unknown:'ignore'}))});
+    assert.deepEqual(saved.data,{ok:true,count:4,due:'2026-11-02'});
+    await call(admin,'central',report,409);
+    const after=await load(admin);
+    const charges=after.central.filter(c=>c.period===report.period);
+    assert.deepEqual(charges.map(c=>c.unit),items.map(r=>r.unit));
+    assert.equal(charges.reduce((sum,r)=>sum+Number(r.cents),0),allocated);
+    assert.equal(after.feed.sent.length,before.feed.sent.length+items.length);
+    assert.deepEqual(after.meterReconciliations,[{period:report.period,invoiceDate:report.invoice_date,
+      reportTotal:report.meterTotal,allocated,excluded:extra}]);
+    assert.ok(!Object.keys(after.modules).some(k=>k.startsWith('billing:meter:')));
+    const key='billing:meter:reconciliation:v1:'+report.period;
+    await call(admin,'save',{k:key,v:'{}',revision:1},400);
+    await pg.query("insert into modules(building,k,v,revision) values('other',$1,'{}',1)",[key]);
+    assert.deepEqual((await load(admin)).meterReconciliations,after.meterReconciliations);
+    for(const login of [owner,tenant,family,platform]){
+      const view=await load(login);
+      assert.ok(!('meterReconciliations' in view));
+      for(const row of extra)assert.ok(!JSON.stringify(view).includes(row.unit));
+    }
+    // A conflicting reconciliation key rolls back the entire batch,
+    // including the meter detail rows and the resident ledger.
+    await pg.query("insert into modules(building,k,v,revision) values('arslan',$1,'{}',1)",
+      ['billing:meter:reconciliation:v1:2026-09']);
+    const countDetails=async()=>(await pg.query("select count(*) as n from modules where building='arslan' and k like 'billing:meter:v1:%'")).rows[0].n;
+    const priorCount=await countDetails();
+    await call(admin,'central',{...report,period:'2026-09'},409);
+    assert.equal(await countDetails(),priorCount);
+    assert.equal((await load(admin)).central.length,after.central.length);
   });
 
   await t.test('Bank transfer details require a valid configuration and billing permission',async t=>{
