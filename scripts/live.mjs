@@ -94,6 +94,10 @@ await writeFile('dist/pist-navy-192.png',Buffer.from((await read('production/tab
 
 await cp('node_modules/papaparse/papaparse.min.js','dist/reader/papa.js');
 await cp('node_modules/read-excel-file/bundle/read-excel-file.min.js','dist/reader/excel.js');
+// Lazy, same-origin reader for management's monthly heat statements.
+await cp('node_modules/pdfjs-dist/legacy/build/pdf.min.mjs','dist/reader/meter-4.10.38.mjs');
+await cp('node_modules/pdfjs-dist/legacy/build/pdf.worker.min.mjs','dist/reader/meter-worker-4.10.38.mjs');
+await cp('node_modules/pdfjs-dist/LICENSE','dist/reader/pdfjs-license.txt');
 for(const pkg of ['papaparse','read-excel-file'])await cp('node_modules/'+pkg+'/LICENSE','dist/reader/'+pkg+'-license.txt');
 
 import {startup} from './startup.mjs';

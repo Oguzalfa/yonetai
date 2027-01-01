@@ -26,7 +26,7 @@ test('managers provision direct phone login and residents control their password
     await handle({method:'POST',headers:{cookie,'content-type':'application/json','x-yonetir':'1'},body:{...body,action}},res);
     return {status:res.code,result:res.data,cookie:res.headers['Set-Cookie']?.split(';')[0]};
   }
-  const manager=await send('login',{privacy:'2027-01-01.4',phone:'5000000000',password:adminPass});
+  const manager=await send('login',{privacy:'2027-01-01.5',phone:'5000000000',password:adminPass});
   assert.equal(manager.status,200);
   const call=(action,body={})=>send(action,body,manager.cookie);
   const first=(await call('load')).result.members;
@@ -56,7 +56,7 @@ test('managers provision direct phone login and residents control their password
   assert.equal(roster[0].initial,true);
   assert.equal(roster[0].enrolled,true);
   for(const prop of ['secret','password','invite','deadline'])assert.equal(roster[0][prop],undefined);
-  const login=(phone,password)=>send('login',{privacy:'2027-01-01.4',phone,password});
+  const login=(phone,password)=>send('login',{privacy:'2027-01-01.5',phone,password});
   const load=account=>send('load',{},account.cookie);
   assert.equal((await login(phone,randomUUID())).status,401);
   const resident=await login('+90 (500) 000 00 01',password);
@@ -163,9 +163,9 @@ test('shared onboarding requires approval from the building manager and never as
     await handle({method:'POST',headers:{cookie:session?.cookie,'content-type':'application/json','x-yonetir':'1'},body:{...body,action}},res);
     return {status:res.code,result:res.data,cookie:res.headers['Set-Cookie']?.split(';')[0],header:res.headers['Set-Cookie']};
   }
-  const manager=await send('login',{privacy:'2027-01-01.4',phone:'5000000000',password:adminPassword});
-  const outsider=await send('login',{privacy:'2027-01-01.4',phone:'5000000003',password:adminPassword});
-  const phone='5000000001',login=()=>send('login',{privacy:'2027-01-01.4',phone,password:starter});
+  const manager=await send('login',{privacy:'2027-01-01.5',phone:'5000000000',password:adminPassword});
+  const outsider=await send('login',{privacy:'2027-01-01.5',phone:'5000000003',password:adminPassword});
+  const phone='5000000001',login=()=>send('login',{privacy:'2027-01-01.5',phone,password:starter});
   const pending=await login(),second=await login();
   assert.match(pending.header,/Max-Age=600/);
   const load=account=>send('load',{},account);
@@ -187,7 +187,7 @@ test('shared onboarding requires approval from the building manager and never as
   assert.match(response.header,/Max-Age=0/);
   assert.equal((await load(second)).status,401);
   assert.equal((await load(pending)).status,401);
-  assert.equal((await send('login',{privacy:'2027-01-01.4',phone,password:personal})).status,401);
+  assert.equal((await send('login',{privacy:'2027-01-01.5',phone,password:personal})).status,401);
   const first=await review();
   assert.match(first,/^[0-9a-f-]{36}$/);
   assert.equal((await decide(first,'approve',outsider)).status,409);
@@ -200,7 +200,7 @@ test('shared onboarding requires approval from the building manager and never as
   assert.equal((await load(waiting)).status,401);
   assert.equal((await decide(first,'reject')).status,200);
   assert.equal(await review(),null);
-  assert.equal((await send('login',{privacy:'2027-01-01.4',phone,password:personal})).status,401);
+  assert.equal((await send('login',{privacy:'2027-01-01.5',phone,password:personal})).status,401);
   assert.equal((await change(await login())).status,200);
   const expired=await review();
   await pg.query("update people set deadline=now()-interval '1 minute' where id=$1",[id]);
@@ -215,7 +215,7 @@ test('shared onboarding requires approval from the building manager and never as
   assert.equal((await load(otherSession)).status,401);
   assert.equal((await decide(fresh)).status,409);
   assert.equal((await login()).status,401);
-  const ready=await send('login',{privacy:'2027-01-01.4',phone,password:personal});
+  const ready=await send('login',{privacy:'2027-01-01.5',phone,password:personal});
   assert.equal(ready.status,200);
   const mine=(await load(ready)).result;
   assert.equal(mine.user.unit,'X-01');

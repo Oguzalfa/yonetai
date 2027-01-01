@@ -567,9 +567,86 @@ function billStrip(month){
   return `<div class="billing-strip">${entry('dues','Aidat')}${entry('central','Merkezi sistem')}</div>`;
 }
 // A private, on-demand table. No shared amounts in bootstrap, storage or period filters.
+// Use only the account supplied for this signed-in building.
+function transferAccount(){
+  const t=data.transfer;
+  return finance&&(admin||user.unit)&&t&&typeof t.iban==='string'&&/^TR\d{24}$/.test(t.iban)&&
+    typeof t.bank==='string'&&t.bank.trim()&&typeof t.holder==='string'&&t.holder.trim()?t:null;
+}
+function transferLink(){
+  const t=transferAccount();
+  return t?`<button type="button" class="yt-transfer" data-transfer-open aria-haspopup="dialog">
+    ${icon('bank',20)}<b>Havale / EFT</b><span>${h(t.bank)}</span>${icon('chevron',17)}
+  </button>`:'';
+}
+function transferDialog(){
+  const t=transferAccount();
+  if(!t||document.querySelector('[data-transfer-dialog]'))return;
+  const dlg=document.createElement('dialog');
+  dlg.dataset.transferDialog='';
+  dlg.setAttribute('aria-labelledby','yt-transfer-title');
+  dlg.innerHTML=`<header><div><h2 id="yt-transfer-title">Havale / EFT</h2>
+    <p>${icon('bank',17)} ${h(t.bank)}</p></div>
+    <button type="button" data-transfer-close aria-label="Kapat" autofocus>${icon('close',20)}</button>
+  </header>
+  <div class="yt-fields">
+    <div><span>Alıcı adı</span>
+      <button type="button" data-transfer-copy="holder" aria-label="Alıcı adını kopyala" title="Alıcı adını kopyala">${icon('copy',18)}</button>
+      <strong>${h(t.holder)}</strong></div>
+    <div><span>IBAN</span><strong dir="ltr" data-transfer-iban>${h(t.iban.match(/.{1,4}/g).join(' '))}</strong></div>
+  </div>
+  <button type="button" data-transfer-copy="iban">${icon('copy',18)} IBAN’ı kopyala</button>
+  <p role="status" aria-live="polite"></p>
+  <input hidden readonly dir="ltr" data-transfer-manual autocomplete="off">
+  <p class="yt-note">Ödemeyi banka uygulamanızdan yapın. Açıklamaya ${!admin&&user.unit?'<b>'+h(user.unit)+'</b> daire kodunu':'blok ve daire numarasını'}, dönemi ve ödeme türünü (aidat, geçmiş borç veya merkezi sistem) yazın.</p>`;
+  const get=s=>dlg.querySelector(s),status=get('[role="status"]'),manual=get('[data-transfer-manual]');
+  let pending=false;
+  async function copy(field){
+    if(pending||!dlg.open||(field!=='iban'&&field!=='holder'))return;
+    pending=true;
+    const value=t[field],label=field==='iban'?'IBAN':'Alıcı adı';
+    status.textContent='';manual.hidden=true;manual.value='';
+    try{
+      await navigator.clipboard.writeText(value);
+      if(dlg.open)status.textContent=label+' kopyalandı.';
+    }catch{
+      if(!dlg.open)return;
+      // A selectable, ungrouped value remains available if clipboard permission is denied.
+      const prev=document.activeElement;
+      manual.value=value;manual.setAttribute('aria-label',label);manual.hidden=false;
+      manual.focus();manual.select();manual.setSelectionRange(0,value.length);
+      let copied=false;
+      try{copied=document.execCommand('copy')}catch{}
+      if(copied){manual.hidden=true;manual.value='';prev?.focus();status.textContent=label+' kopyalandı.'}
+      else status.textContent='Otomatik kopyalanamadı. Aşağıdaki metni seçip kopyalayın.';
+    }finally{pending=false}
+  }
+  const close=()=>dlg.close(),conceal=()=>{if(document.hidden)close()};
+  get('[data-transfer-close]').onclick=close;
+  manual.onclick=()=>manual.select();
+  dlg.onclick=e=>{
+    const button=e.target.closest('[data-transfer-copy]');
+    if(button){copy(button.dataset.transferCopy);return}
+    if(e.target!==dlg)return;
+    const r=dlg.getBoundingClientRect();
+    if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)close();
+  };
+  dlg.addEventListener('close',()=>{
+    document.removeEventListener('visibilitychange',conceal);
+    window.removeEventListener('pagehide',close);
+    window.removeEventListener('popstate',close);
+    dlg.remove();
+  },{once:true});
+  document.addEventListener('visibilitychange',conceal);
+  window.addEventListener('pagehide',close);
+  window.addEventListener('popstate',close);
+  document.body.append(dlg);dlg.showModal();
+}
+
+
 function unitBalanceLink(){
   return finance&&(admin||user.unit)?`<button type="button" class="ub-trigger" data-unit-balances aria-haspopup="dialog">
-    <span class="ub-symbol">${icon('building',19)}</span><span><b>Güncel borç durumu</b><small>Tüm daireler · Tüm dönemler</small></span>${icon('chevron',17)}
+    <span class="ub-symbol">${icon('building',22)}</span><span><b>Güncel borç durumu</b><small>Tüm dairelerin borçlarını gör</small></span>${icon('chevron',17)}
   </button>`:'';
 }
 function unitBalanceDialog(){
@@ -578,10 +655,10 @@ function unitBalanceDialog(){
   dlg.dataset.unitDialog='';
   dlg.setAttribute('aria-labelledby','ub-heading');
   dlg.innerHTML=`<div class="ub-head">
-    <div><h2 id="ub-heading">Güncel borç durumu</h2><p>${h(user.site)}</p></div>
+    <div><h2 id="ub-heading">Güncel borç durumu</h2><p>${h(user.site)}<span data-unit-month></span></p></div>
     <button type="button" aria-label="Kapat" data-unit-close autofocus>${icon('close',20)}</button>
   </div>
-  <p class="ub-help">Tüm dönemlerin ödenmemiş aidat, devir ve merkezi sistem borçları dahildir.</p>
+  <p class="ub-help">Geçmiş dönem, devri ve eski aidatları içerir. Merkezi sistem tüm dönemleri kapsar.</p>
   <div class="ub-tools">
     <label class="ub-query">${icon('search',16)}<input type="search" aria-label="Blok veya daire ara" placeholder="Blok veya daire ara" data-unit-query autocomplete="off"></label>
     <label class="ub-filter"><input type="checkbox" data-unit-debt> Borçlular</label>
@@ -589,16 +666,34 @@ function unitBalanceDialog(){
   <div class="ub-meta"><span role="status" data-unit-count></span><button type="button" data-unit-refresh>${icon('refresh',15)} Yenile</button></div>
   <div class="ub-scroll" tabindex="0" aria-label="Daire borç tablosu">
     <table aria-label="Dairelere göre güncel borçlar">
-      <thead><tr><th scope="col">Blok</th><th scope="col">Daire</th><th scope="col">Borç tutarı</th></tr></thead><tbody></tbody>
+      <thead></thead><tbody></tbody>
     </table>
     <p class="ub-blank" hidden></p>
   </div>
+  <div class="ub-sum" hidden><span></span><strong></strong></div>
   <div class="ub-foot">${icon('shield',15)}<span>Bu liste yalnızca bina içindir. Üçüncü kişilerle paylaşmayın.</span></div>`;
   const get=key=>dlg.querySelector(key);
   const body=get('tbody'),note=get('.ub-blank'),count=get('[data-unit-count]'),search=get('[data-unit-query]'),debt=get('[data-unit-debt]'),refresh=get('[data-unit-refresh]');
-  let rows=null,stamp='';
+  const heading=get('thead'),scope=get('[data-unit-month]'),sum=get('.ub-sum');
+  let rows=null,stamp='',columns=[];
+  const amount=value=>{
+    if(typeof value!=='string'||!/^\d+$/.test(value)||!Number.isSafeInteger(Number(value)))throw Error();
+    return Number(value);
+  };
+  function setColumns(month){
+    scope.textContent=' · '+duesMonth(month);
+    const name=new Date(month+'-15T12:00:00Z').toLocaleDateString('tr-TR',{month:'long',timeZone:'Europe/Istanbul'});
+    const future=rows.some(r=>r.future>0);
+    dlg.toggleAttribute('data-future',future);
+    columns=[['past','Geçmiş dönem'],['dues',name+' aidatı'],['central','Merkezi sistem']];
+    if(future)columns.push(['future','Gelecek aidatlar']);
+    columns.push(['cents','Toplam borç']);
+    heading.innerHTML='<tr>'+['Blok','Daire',...columns.map(c=>c[1])].map(title=>'<th scope="col">'+h(title)+'</th>').join('')+'</tr>';
+  }
   function clear(message){
-    rows=null;stamp='';body.replaceChildren();count.textContent='';note.hidden=false;note.textContent=message;
+    rows=null;stamp='';body.replaceChildren();heading.replaceChildren();
+    scope.textContent='';count.textContent='';note.hidden=false;note.textContent=message;
+    sum.hidden=true;sum.firstElementChild.textContent='';sum.lastElementChild.textContent='';
   }
   const key=value=>normalizeTerm(value).replace(/[^a-z0-9]/g,'');
   function paint(){
@@ -606,8 +701,13 @@ function unitBalanceDialog(){
     const needle=key(search.value),match=rows.filter(x=>(!debt.checked||x.cents>0)&&(!needle||key(x.unit).includes(needle)||key(x.block+x.door.replace(/^0+/, '')).includes(needle)));
     body.innerHTML=match.map(x=>`<tr data-unit-row ${x.unit===user.unit?'data-mine':''}>
       <td>${h(x.block)}</td><td>${h(x.door)}${x.unit===user.unit?'<small>Dairem</small>':''}</td>
-      <td class="${x.cents?'':'ub-zero'}">${h(amountLabel(x.cents))}</td>
+      ${columns.map(([field,label])=>`<td class="ub-amount${x[field]?'':' ub-zero'}" data-label="${h(label)}">${h(amountLabel(x[field]))}</td>`).join('')}
     </tr>`).join('');
+    const total=match.reduce((acc,r)=>acc+BigInt(r.cents),0n);
+    sum.hidden=!match.length;
+    sum.firstElementChild.textContent=match.length+' dairenin toplam borcu';
+    const fraction=Number(total%100n);
+    sum.lastElementChild.textContent=(total/100n).toLocaleString('tr-TR')+(fraction?','+String(fraction).padStart(2,'0'):'')+' ₺';
     count.textContent=match.length+' daire · '+stamp;
     note.hidden=!!match.length;
     note.textContent=rows.length?'Filtreye uygun daire yok.':'Kayıtlı daire bulunmuyor.';
@@ -620,13 +720,16 @@ function unitBalanceDialog(){
     try{
       const snapshot=await api('unitBalances',{person:user.id});
       if(!dlg.open)return;
-      if(!Array.isArray(snapshot.units)||!Number.isFinite(Date.parse(snapshot.asOf)))throw Error();
+      if(!Array.isArray(snapshot.units)||!Number.isFinite(Date.parse(snapshot.asOf))||
+         !/^20\d{2}-(0[1-9]|1[0-2])$/.test(snapshot.month))throw Error();
       stamp=new Date(snapshot.asOf).toLocaleString('tr-TR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',timeZone:'Europe/Istanbul'});
-      rows=snapshot.units.map(({unit,cents})=>{
-        if(typeof unit!=='string'||typeof cents!=='string'||!/^\d+$/.test(cents)||!Number.isSafeInteger(Number(cents)))throw Error();
+      rows=snapshot.units.map(r=>{
+        const unit=r.unit,cents=amount(r.cents),past=amount(r.past),dues=amount(r.dues),central=amount(r.central),future=amount(r.future);
+        if(typeof unit!=='string'||past+dues+central+future!==cents)throw Error();
         const parts=/^(.+?)[ -]+(\d+[a-zçğıöşü]?)$/iu.exec(unit);
-        return {unit,block:parts?parts[1]:'—',door:parts?parts[2]:unit,cents:Number(cents)};
+        return {unit,block:parts?parts[1]:'—',door:parts?parts[2]:unit,past,dues,central,future,cents};
       }).sort(byCode);
+      setColumns(snapshot.month);
       paint();
     }catch(err){
       if(!dlg.open)return;
@@ -670,14 +773,217 @@ function billInfo(){
     (statuses.length?`<details class="bill-status"><summary>${icon('building',17)} Dairelerin borç durumu ${icon('down',16)}</summary>
       <div>${statuses.map(s=>`<span><b>${h(s.unit)}</b> <em data-debt="${s.debtor}">${s.debtor?'Borçlu':'Borçsuz'}</em></span>`).join('')}</div></details>`:'');
 }
+// This report prints its title and count *after* the amounts in the PDF stream.
+// Restore physical reading order, then validate the complete statement before use.
+function parseMeterReport(pages){
+  const fail=message=>{throw new Error(message)};
+  const integer=value=>{
+    if(!/^(?:\d{1,12}|\d{1,3}(?:\.\d{3}){1,3})$/.test(value))fail('Payölçer raporundaki sayı biçimi okunamadı.');
+    return Number(value.replaceAll('.',''));
+  };
+  const money=value=>{
+    if(!/^₺\d[.\d]*,\d{2}$/.test(value))fail('TL tutarları ₺1.234,56 biçiminde olmalı.');
+    const [tl,kr]=value.slice(1).split(',');
+    const amount=integer(tl)*100+Number(kr);
+    if(!Number.isSafeInteger(amount))fail('Payölçer raporundaki tutarı kontrol edin.');
+    return amount;
+  };
+  const clean=s=>s.normalize('NFC').replace(/[–−—]/g,'-').replace(/\s+/g,' ').replace(/₺ /g,'₺').trim();
+  const lines=[];
+  if(typeof pages==='string')pages=pages.split(/\r?\n/);
+  if(!Array.isArray(pages))fail('Payölçer raporu okunamadı.');
+  for(const page of pages){
+    if(typeof page==='string'){lines.push(clean(page));continue}
+    if(!Array.isArray(page)||page.length>25000)fail('Bu sayfa beklenen payölçer biçiminde değil.');
+    const parts=[];
+    for(const item of page){
+      if(typeof item?.str!=='string'||!item.str.trim())continue;
+      const x=item.transform?.[4],y=item.transform?.[5];
+      if(!Number.isFinite(x)||!Number.isFinite(y))fail('Raporun sütunları belirlenemedi.');
+      parts.push({x,y,s:item.str});
+    }
+    if(!parts.length)fail('Sayfada seçilebilir metin bulunamadı. Orijinal payölçer PDF’sini kullanın.');
+    parts.sort((a,b)=>b.y-a.y);
+    for(let start=0,end;start<parts.length;start=end){
+      end=start+1;
+      while(end<parts.length&&parts[start].y-parts[end].y<2)end++;
+      lines.push(clean(parts.slice(start,end).sort((a,b)=>a.x-b.x).map(p=>p.s).join(' ')));
+    }
+  }
+  const rows=[],seen=new Set();
+  let title=false,header=false,summary;
+  for(const line of lines){
+    if(!line)continue;
+    if(summary)fail('Genel toplamdan sonra ek veri var. Tek dönemin raporunu seçin.');
+    if(line==='ISITMA KALORİMETRESİ'){title=true;continue}
+    if(line.replace('M²','M2')==='BLOK AD M2 DURUM İLK ENDEKS SON ENDEKS TÜKETİM HESAPLANAN TÜKETİM PAYI ISITMA ALAN PAYI HİZMET BEDELİ TOPLAM'){
+      header=true;continue;
+    }
+    if(!header||!title)fail('Isıtma kalorimetresi başlığı veya sütunları bulunamadı. Orijinal raporu seçin.');
+    const tail=/^Genel toplam \((\d{1,5}) daire\) (\S+) - - (\S+) kWh - (\S+) (\S+) (\S+) (\S+)$/i.exec(line);
+    if(tail){
+      summary={count:Number(tail[1]),area:integer(tail[2]),consumption:integer(tail[3]),usage:money(tail[4]),common:money(tail[5]),service:money(tail[6]),cents:money(tail[7])};
+      continue;
+    }
+    const fields=line.split(' ');
+    const n=rows.length+1;
+    if(fields.length!==13||!/^[A-ZÇĞİÖŞÜ]$/.test(fields[0])||fields[1]!=='Daire'||!/^\d{1,4}$/.test(fields[2])||Number(fields[2])===0)
+      fail(n+'. satırın blok, daire veya sütunları okunamadı.');
+    const unit=fields[0]+'-'+String(Number(fields[2])).padStart(2,'0');
+    if(seen.has(unit))fail('Aynı blok ve daire birden fazla satırda geçiyor.');
+    seen.add(unit);
+    const area=integer(fields[3]),status=fields[4],first=integer(fields[5]),last=integer(fields[6]),consumption=integer(fields[7]);
+    const estimated=fields[8]==='-'?null:integer(fields[8]);
+    if(!area||!['NORMAL','EMSAL'].includes(status)||(status==='NORMAL')!==(estimated===null))
+      fail(n+'. satırın alan, durum veya hesaplanan tüketim bilgisi geçersiz.');
+    if(last-first!==consumption)fail(n+'. satırda endeks farkı ile tüketim uyuşmuyor.');
+    const [usage,common,service,cents]=fields.slice(9).map(money);
+    if(!cents||cents>1e11||usage+common+service!==cents)fail(n+'. satırdaki paylar ile toplam tutarı kontrol edin.');
+    rows.push({unit,area,status,first,last,consumption,estimated,usage,common,service,cents});
+  }
+  if(!rows.length||!summary)fail('Daireler ve genel toplam birlikte okunamadı. Eksiksiz ve seçilebilir bir PDF kullanın.');
+  if(summary.count!==rows.length)fail('Rapordaki daire sayısı ile okunan satır sayısı uyuşmuyor.');
+  for(const field of ['area','consumption','usage','common','service','cents']){
+    if(rows.reduce((sum,r)=>sum+r[field],0)!==summary[field])fail('Raporun genel toplamları satırlarla uyuşmuyor. Dosyayı kontrol edin.');
+  }
+  return {rows,cents:summary.cents};
+}
+
+
+// Read only on a manager's device. The PDF and its name are never posted.
+const meterDrafts=new WeakMap();
+function meterTools(){
+  return `<div class="pm-import">
+    <label class="pm-file">${icon('file',20)} Payölçer PDF’si seç<input type="file" accept="application/pdf,.pdf" aria-label="Payölçer PDF’si seç" data-meter-file></label>
+    <small>Isıtma kalorimetresi raporu · En fazla 5 MB</small>
+    <div class="pm-message" role="status" data-meter-message></div>
+    <button type="button" data-meter-clear hidden>Raporu kaldır</button>
+  </div>`;
+}
+function meterLines(row){
+  const fmt=n=>Number(n).toLocaleString('tr-TR');
+  return [
+    ['Okuma',row.status==='EMSAL'?'Emsal':'Normal'],
+    ['Isıtma alanı',fmt(row.area)+' m²'],
+    ['İlk / son endeks',fmt(row.first)+' / '+fmt(row.last)],
+    ['Tüketim',fmt(row.consumption)+' kWh'],
+    ...(row.estimated==null?[]:[['Hesaplanan tüketim',fmt(row.estimated)+' kWh']]),
+    ['Tüketim payı',amountLabel(row.usage)],['Isıtma alan payı',amountLabel(row.common)],['Hizmet bedeli',amountLabel(row.service)]
+  ];
+}
+async function readMeterPDF(file){
+  if(!file.size||file.size>5*1024*1024||!file.name.toLowerCase().endsWith('.pdf'))throw Error('En fazla 5 MB boyutunda bir PDF seçin.');
+  const pages=[];
+  let task;
+  try{
+    const pdfjs=await import('/reader/meter-4.10.38.mjs');
+    pdfjs.GlobalWorkerOptions.workerSrc='/reader/meter-worker-4.10.38.mjs';
+    task=pdfjs.getDocument({data:new Uint8Array(await file.arrayBuffer()),isEvalSupported:false,disableFontFace:true,useSystemFonts:false,stopAtErrors:true});
+    const pdf=await task.promise;
+    if(pdf.numPages>12)throw Error();
+    for(let n=1;n<=pdf.numPages;n++){
+      const page=await pdf.getPage(n);
+      pages.push((await page.getTextContent()).items);
+      page.cleanup();
+    }
+  }catch{
+    throw Error('PDF açılamadı. Bağlantınızı kontrol edin ve şifresiz, metni seçilebilen bir rapor deneyin.');
+  }finally{if(task)await task.destroy().catch(()=>{})}
+  return parseMeterReport(pages);
+}
+function showMeterDraft(f,draft){
+  const {report,items,extra,missing}=draft;
+  const total=key=>amountLabel(report.rows.reduce((sum,r)=>sum+r[key],0));
+  const fig=(name,n)=>'<div><span>'+h(name)+'</span><strong>'+h(n)+'</strong></div>';
+  f.querySelector('[data-meter-preview]').innerHTML=`
+    <section class="pm-totals">
+      ${fig('Rapordaki daire',report.rows.length)}
+      ${fig('Tüketim payı',total('usage'))}
+      ${fig('Isıtma alan payı',total('common'))}
+      ${fig('Hizmet bedeli',total('service'))}
+      ${fig('Rapor toplamı',total('cents'))}
+    </section>
+    <p class="pm-matched">${items.length} / ${report.rows.length} daire eşleşti</p>
+    ${extra.length?'<p class="pm-warn">Eşleşmeyen daireler · '+extra.map(r=>h(r.unit)).join(', ')+' · '+h(amountLabel(extra.reduce((s,r)=>s+r.cents,0)))+'</p>':''}
+    ${missing.length?'<p class="pm-warn">Raporda eksik · '+missing.map(h).join(', ')+'</p>':''}
+    <div class="pm-rows">${report.rows.map(row=>`<details${extra.includes(row)?' class="pm-unmatched"':''}>
+      <summary><b>${h(row.unit)}</b><span>${row.status==='EMSAL'?'Emsal':''}</span><b>${h(amountLabel(row.cents))}</b>${icon('down',14)}</summary>
+      <dl>${meterLines(row).map(([k,v])=>'<dt>'+h(k)+'</dt><dd>'+h(v)+'</dd>').join('')}</dl>
+    </details>`).join('')}</div>
+    <div class="pm-alert" data-meter-issue role="status"></div>`;
+}
+function previewMeterInvoice(f,draft,deadline){
+  const period=f.elements.period.value;
+  const billed=new Set(billRows('central').filter(r=>r.period===period).map(r=>r.unit));
+  const {items,extra,missing}=draft;
+  const conflict=items.filter(row=>billed.has(row.unit));
+  const summary=items.length+' daire · '+money(items.reduce((a,x)=>a+x.cents,0));
+  const issue=(extra.length||missing.length)?'Daireler eşleşmeden bu rapor kaydedilemez.':
+    conflict.length?'Bu dönem için daha önce kaydedilen daireler var. Tekrar kayıt yapılamaz.':
+    !period||!f.elements.invoice_date.value?'Fatura dönemini ve kesim tarihini seçin.':'';
+  f.querySelector('[data-meter-issue]').textContent=issue;
+  f.querySelector('.bill-total').textContent='Eşleşen tutar · '+summary;
+  f.querySelector('[type=submit]').disabled=!!issue;
+  return {items,summary,deadline,invalid:!!issue,issue,meterTotal:draft.report.cents};
+}
+function toggleMeter(f,active){
+  f.toggleAttribute('data-meter-mode',active);
+  f.querySelector('[data-meter-clear]').hidden=!active;
+  f.querySelector('[data-meter-preview]').hidden=!active;
+  f.querySelector('[data-meter-file]').disabled=active;
+  if(!active){
+    meterDrafts.delete(f);
+    f.querySelector('[data-meter-preview]').replaceChildren();
+    f.querySelector('[data-meter-message]').textContent='';
+    f.querySelector('[type=submit]').disabled=false;
+    invoicePreview(f);
+  }
+}
+document.addEventListener('change',async e=>{
+  if(!admin||!e.target.matches('[data-meter-file]'))return;
+  const input=e.target,file=input.files?.[0],f=input.form;
+  input.value='';
+  if(!file||!f||input.disabled)return;
+  const note=f.querySelector('[data-meter-message]');
+  if([...f.querySelectorAll('[data-amount-unit]')].some(i=>i.value.trim())){
+    note.textContent='Elle girdiğiniz tutarlar korunuyor. PDF seçmeden önce bu alanları temizleyin.';return;
+  }
+  const submit=f.querySelector('[type=submit]');
+  note.textContent='Rapor cihazınızda okunuyor…';input.disabled=true;submit.disabled=true;f.dataset.meterPending='';
+  try{
+    const report=await readMeterPDF(file);
+    if(!f.isConnected)return;
+    const units=new Set([...f.querySelectorAll('[data-amount-unit]')].map(i=>i.dataset.amountUnit));
+    const seen=new Set(report.rows.map(row=>row.unit));
+    const draft={report,items:report.rows.filter(r=>units.has(r.unit)),extra:report.rows.filter(r=>!units.has(r.unit)),missing:[...units].filter(u=>!seen.has(u))};
+    showMeterDraft(f,draft);meterDrafts.set(f,draft);
+    toggleMeter(f,true);
+    note.textContent='Önizleme hazır. Henüz borç oluşturulmadı.';
+    for(const field of [f.elements.period,f.elements.invoice_date]){
+      field.value='';field.dispatchEvent(new Event('input',{bubbles:true}));
+    }
+  }catch(err){
+    if(!f.isConnected)return;
+    toggleMeter(f,false);
+    note.textContent=err.message||'Rapor okunamadı.';
+  }finally{delete f.dataset.meterPending}
+});
+document.addEventListener('click',e=>{
+  const btn=e.target.closest('[data-meter-clear]');
+  if(btn&&admin)toggleMeter(btn.form,false);
+});
+
+
 function invoiceEditor(units){
   const month=duesView.month||focusMonth;
   const billed=new Set(billRows('central').filter(x=>x.period===month).map(x=>x.unit));
   return card('Merkezi sistem faturası',units.length?form('central',`
+    ${meterTools()}
     <label>Fatura dönemi<input type="month" name="period" required value="${h(month)}"></label>
     <label>Fatura kesim tarihi<input type="date" name="invoice_date" max="${todayISO()}" required></label>
     <div class="bill-deadline" aria-live="polite">Son ödeme, kesimden 2 gün sonra.</div>
-    <small>Daire paylarını TL olarak girin. Boş bıraktığınız dairelere borç yazılmaz. Aidat muafiyeti bu faturayı kapsamaz.</small>
+    <div data-meter-preview hidden></div>
+    <small class="pm-manual">Daire paylarını TL olarak girin. Boş bıraktığınız dairelere borç yazılmaz. Aidat muafiyeti bu faturayı kapsamaz.</small>
     <div class="bill-amounts">${units.map(u=>`<label>${h(u)}<input inputmode="decimal" autocomplete="off" data-amount-unit="${h(u)}" ${billed.has(u)?'disabled placeholder="Kayıtlı"':'placeholder="0,00"'}></label>`).join('')}</div>
     <strong class="bill-total" aria-live="polite">0 daire · ${money(0)}</strong>`,'Faturayı kaydet'):nav('members'));
 }
@@ -688,6 +994,7 @@ function invoicePreview(editor){
   next.setUTCDate(next.getUTCDate()+2);
   const deadline=Number.isFinite(+next)?billDate(next.toISOString().slice(0,10)):'';
   editor.querySelector('.bill-deadline').textContent=deadline?'Son ödeme · '+deadline:'Son ödeme, kesimden 2 gün sonra.';
+  if(meterDrafts.has(editor))return previewMeterInvoice(editor,meterDrafts.get(editor),deadline);
   const items=[];
   let total=0,invalid=false;
   for(const input of editor.querySelectorAll('[data-amount-unit]')){
@@ -1060,7 +1367,7 @@ function replaceBills(fresh){
   for(const key of ['charges','central','billingStatus','exemptions'])data[key]=fresh[key]||[];
 }
 function canLeaveInvoice(){
-  return ![...document.querySelectorAll('form[data-api="central"] [data-amount-unit],form[data-api="charge"] [name=amount]')].some(x=>x.value.trim())||
+  return !document.querySelector('form[data-meter-mode]')&&![...document.querySelectorAll('form[data-api="central"] [data-amount-unit],form[data-api="charge"] [name=amount]')].some(x=>x.value.trim())||
     confirm('Kaydetmediğiniz tutarlar silinecek. Devam edilsin mi?');
 }
 function duesConfirm(id){
@@ -1164,6 +1471,7 @@ function dues(){
       <div class="du-figures" aria-live="polite">${duesOverview()}</div>
       <div data-billing-info>${billInfo()}</div>
       ${unitBalanceLink()}
+      ${transferLink()}
     </div>
     <div class="du-list">
       <div class="du-caption"><h2>${central?(admin?'Fatura kayıtları':'Faturalarım'):admin?'Aidat kayıtları':'Aidat kayıtlarım'}</h2><span role="status" data-du-count>${count} kayıt</span></div>
@@ -1190,7 +1498,7 @@ function filterDues(event){
   if(el===month||el.closest('[data-du-reset]')){
     ledger.querySelector('[data-billing-info]').innerHTML=billInfo();
     const editor=document.querySelector('form[data-api="central"]');
-    if(editor&&![...editor.querySelectorAll('[data-amount-unit]')].some(x=>x.value)){
+    if(editor&&!meterDrafts.has(editor)&&![...editor.querySelectorAll('[data-amount-unit]')].some(x=>x.value)){
       editor.elements.period.value=duesView.month==='2026-12-devir'?focusMonth:duesView.month||focusMonth;invoicePreview(editor);
     }
   }
@@ -1321,7 +1629,7 @@ function adaptWorkspace(scroll){
   trigger.setAttribute('aria-expanded',String(editor.dataset.api!=='central'&&!page.querySelector('.p-item')));
   editor.id='record-editor';
   trigger.setAttribute('aria-controls',editor.id);
-  trigger.innerHTML=icon('plus',18)+h(heading.textContent);
+  trigger.innerHTML=icon('plus',18)+(editor.dataset.api==='central'?'Payölçer PDF’si veya fatura ekle':h(heading.textContent));
   trigger.onclick=()=>trigger.setAttribute('aria-expanded',String(trigger.getAttribute('aria-expanded')!=='true'));
   editor.before(trigger);
   if(editor.dataset.api==='charge')editor.elements.due.dispatchEvent(new Event('input',{bubbles:true}));
@@ -1481,6 +1789,7 @@ if(deviceGuide)deviceGuide.update=drawDeviceGuide;
 
 function render(){
   document.querySelector('[data-unit-dialog]')?.close();
+  document.querySelector('[data-transfer-dialog]')?.close();
   const sideScroll=document.querySelector('.p-side')?.scrollTop||0;
   if(state.page==='home'||platform&&state.page==='building')state.governancePeriod=period;
   state.units=currentUnits();
@@ -1705,7 +2014,10 @@ document.addEventListener('submit',async e=>{
       }
       if(f.dataset.api==='decision'&&!confirm('Karar metnini seçilen alıcılarla paylaşmak istediğinizi onaylıyor musunuz?')){btn.disabled=false;return;}
       if(f.dataset.api==='central'){
-        const {items,summary,deadline,invalid}=invoicePreview(f);
+        if(f.hasAttribute('data-meter-pending'))throw Error('Rapor okunuyor. Lütfen bekleyin.');
+        const {items,summary,deadline,invalid,issue,meterTotal}=invoicePreview(f);
+        if(issue)throw Error(issue);
+        if(meterTotal!==undefined){v.meterTotal=meterTotal;btn.disabled=true;}
         if(invalid||!items.length)throw new Error('En az bir daire için geçerli bir tutar girin.');
         if(!confirm(duesMonth(v.period)+' · Merkezi sistem\n'+summary+' · Son ödeme '+deadline+'\nGirilen paylar borç olarak kaydedilecek ve ilgili sakinlere bildirilecek. Onaylıyor musunuz?')){btn.disabled=false;return;}
         v.items=items;
@@ -1737,6 +2049,7 @@ document.addEventListener('submit',async e=>{
   handlers[formId.split('-')[1]]?.submit(formId,v);
 });
 document.addEventListener('click',async e=>{
+  if(e.target.closest('[data-transfer-open]')){transferDialog();return}
   if(e.target.closest('[data-unit-balances]')){unitBalanceDialog();return}
   const tab=e.target.closest('[data-bill-tab]'), refresh=e.target.closest('[data-bill-refresh]');
   if(tab||refresh){
@@ -2205,7 +2518,7 @@ function residentHome(){
         return row(action,'receipt',isOpeningBalance(r)?'Devreden borç':duesMonth(r.period)+(type==='central'?' · Merkezi sistem':' · Aidat'),dateLabel(r.paid,true)+(receipt?' · Makbuzu aç':' · Ödendi'),amountLabel(r.cents),'yr-paid');
       }).join('')||'<p class="yr-blank">Henüz bir ödeme kaydı yok.</p>'}
     </section>`;
-    return [top,dueList+carry+unitBalanceLink()+history];
+    return [top,unitBalanceLink()+transferLink()+dueList+carry+history];
   }
   const [hero,accounts]=financePanel();
   return `<div class="yr-home">
@@ -2381,6 +2694,7 @@ function decorateSections(){
       open.onclick=()=>{
         const central=rec.charge_type==='central';
         const lines=[['Bina',user.site],['Daire',rec.unit],['Tür',central?'Merkezi sistem':isOpeningBalance(rec)?'Devir':'Aidat'],['Dönem',duesMonth(rec.period)]];
+        if(central&&rec.meter)lines.push(...meterLines(rec.meter));
         if(rec.invoice_date)lines.push(['Fatura kesimi',day(rec.invoice_date)]);
         if(rec.due)lines.push([isOpeningBalance(rec)?'Devir tarihi':'Son ödeme',day(rec.due)]);
         const receipt=rec.receipt;

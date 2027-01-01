@@ -279,7 +279,7 @@ function login(){
         </button>
       </div>
       <label class="read-notice">
-        <input type="checkbox" name="privacy" value="2027-01-01.4" required autocomplete="off">
+        <input type="checkbox" name="privacy" value="2027-01-01.5" required autocomplete="off">
         <span><a href="/gizlilik.html#aydinlatma" target="_blank" rel="noopener">KVKK Aydınlatma Metni</a>’ni okudum.</span>
       </label>
       <div role="alert"></div>

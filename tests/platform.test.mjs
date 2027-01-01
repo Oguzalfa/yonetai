@@ -35,7 +35,7 @@ test('One sign-in, separate platform setup, personal credentials and scoped admi
    return res.data;
   };
  }
- const login=(c,n,p,code=200)=>c('login',{phone:'500000000'+n,password:p,privacy:'2027-01-01.4'},code);
+ const login=(c,n,p,code=200)=>c('login',{phone:'500000000'+n,password:p,privacy:'2027-01-01.5'},code);
  const setup=client(),manager=client(),home=client(),another=client();
  await login(manager,1,password);
  await login(home,2,password);
@@ -196,7 +196,7 @@ test('Private platform reset is time limited, scoped to setup and consumed on pa
    return res.data;
   };
  }
- const setup=browser(),other=browser(),login={phone,password:starter,privacy:'2027-01-01.4'};
+ const setup=browser(),other=browser(),login={phone,password:starter,privacy:'2027-01-01.5'};
  await setup('login',{...login,setupKey},401);
  await pg.query("update people set deadline=now()+interval '1 hour' where id=$1",[id]);
  await setup('login',login,401);

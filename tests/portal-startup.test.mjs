@@ -59,7 +59,7 @@ test('phone login, role-specific loads and logout with the real schema and app g
      assert.equal((await submit('login',{phone,password})).code,400);
      assert.equal((await submit('login',{phone,password,privacy:'outdated'})).code,400);
    }
-   const login=await submit('login',{privacy:'2027-01-01.4',phone,password});
+   const login=await submit('login',{privacy:'2027-01-01.5',phone,password});
    assert.equal(login.code,200);
    assert.equal(calls,6);
    const cookie=login.headers['Set-Cookie'].split(';')[0];
@@ -82,7 +82,7 @@ test('phone login, role-specific loads and logout with the real schema and app g
    await pg.exec('reset role');
  }
  assert.equal((await pg.query("select * from activity where action='login'")).rows.length,4);
- assert.equal((await pg.query("select * from activity where action='notice-read:2027-01-01.4'")).rows.length,4);
+ assert.equal((await pg.query("select * from activity where action='notice-read:2027-01-01.5'")).rows.length,4);
  assert.equal((await pg.query("select * from sessions where token='expired'")).rows.length,0);
  assert.equal((await pg.query('select * from attempts')).rows.length,1);
 });
@@ -129,7 +129,7 @@ test('Technical support stays separate from building requests and replies reach 
      assert.equal(res.code,expected,action+' '+res.data?.error);
      return res.data;
    };
-   await api('login',{phone,password,privacy:'2027-01-01.4'});
+   await api('login',{phone,password,privacy:'2027-01-01.5'});
    return api;
  }
  const admin=await client('5000000000'),owner=await client('5000000001'),other=await client('5000000002');

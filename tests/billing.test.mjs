@@ -1,4 +1,5 @@
 import {test} from 'node:test';
+import {runInNewContext} from 'node:vm';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {scryptSync,randomUUID} from 'node:crypto';
@@ -48,9 +49,11 @@ test('dues waivers, separate central bills and unit-scoped payment data',async t
     await pg.query(`insert into people(building,role,name,kind,unit,phone,secret)
       values ('arslan',$1,$2,$3,$4,$5,$6)`,
       [unit?'resident':'admin','Test '+index,kind,unit,phone,fixtureSecret(password)]);
-    return (await call('','login',{privacy:'2027-01-01.4',password,phone})).auth;
+    return (await call('','login',{privacy:'2027-01-01.5',password,phone})).auth;
   }
   await pg.exec('set role yonetir_app');
+  // Freeze the clock one second before the year rolls over in Istanbul.
+  t.mock.timers.enable({apis:['Date'],now:Date.parse('2026-12-31T20:59:59Z')});
   const admin=await account('family',null),owner=await account('owner','A-05');
   const tenant=await account('tenant','A-01'),family=await account('family','A-05');
   const load=async login=>(await call(login,'load')).data;
@@ -94,7 +97,8 @@ test('dues waivers, separate central bills and unit-scoped payment data',async t
   const posted=await totals(owner,ownView);
   assert.equal(unit(posted,'A-05').cents,'31550');
   assert.equal(unit(posted,'A-01').cents,'169400');
-  for(const row of posted.units)assert.deepEqual(Object.keys(row).sort(),['cents','unit']);
+  assert.deepEqual(Object.keys(posted).sort(),['asOf','month','units']);
+  for(const row of posted.units)assert.deepEqual(Object.keys(row).sort(),['central','cents','dues','future','past','unit']);
   assert.deepEqual((await totals(admin,manager)).units,posted.units);
   const asTenant=await totals(tenant,tenantView);
   assert.equal(unit(asTenant,'A-01').cents,'169400');
@@ -141,7 +145,146 @@ test('dues waivers, separate central bills and unit-scoped payment data',async t
   assert.ok(!banked.exemptions.length);
   const rollover=await call(admin,'central',{period:'2024-12',invoice_date:'2024-12-31',items:[{unit:'A-06',cents:67000}]});
   assert.equal(rollover.data.due,'2025-01-02');
-  assert.equal(unit(await totals(owner,ownView),'A-05').cents,'0');
+  const december=await totals(owner,ownView);
+  assert.equal(december.month,'2026-12');
+  assert.deepEqual(unit(december,'A-05'),{unit:'A-05',past:'0',dues:'0',central:'0',future:'0',cents:'0'});
+  assert.deepEqual(unit(december,'A-01'),{unit:'A-01',past:'0',dues:'0',central:'29400',future:'140000',cents:'169400'});
+  t.mock.timers.tick(1000);
   await pg.query("insert into charges(building,unit,period,due,cents) values('arslan','A-01','2026-12-devir','2026-12-31',125011)");
   assert.equal(unit(await totals(owner,ownView),'A-01').cents,'294411');
+  // Prior unpaid dues and an opening balance are separate entries. Both
+  // contribute to past once, with later dues left out of January's column.
+  await pg.query(`insert into charges(building,unit,period,due,cents) values
+    ('arslan','A-01','2026-12','2026-12-05',10011),
+    ('arslan','A-01','2027-02','2027-02-05',12345)`);
+  const january=await totals(tenant,tenantView);
+  assert.equal(january.month,'2027-01');
+  assert.equal(january.asOf,'2026-12-31T21:00:00.000Z');
+  assert.deepEqual(unit(january,'A-01'),{unit:'A-01',past:'135022',dues:'140000',central:'29400',future:'12345',cents:'316767'});
+  assert.deepEqual(unit(january,'A-06'),{unit:'A-06',past:'0',dues:'0',central:'67000',future:'140000',cents:'207000'});
+  assert.deepEqual((await totals(owner,ownView)).units,january.units);
+  assert.deepEqual((await totals(admin,manager)).units,january.units);
+
+  await t.test('Private meter details and their charges are saved in a single allocation',async()=>{
+    const fixture=parseMeterReport(meterText);
+    const items=['A-01','A-05','A-06','B-01'].map((unit,i)=>({
+      ...fixture.rows[i%2],unit,area:80+i,ignored:'not part of the ledger'
+    }));
+    const report={period:'2026-11',invoice_date:'2026-11-30',items,meterTotal:fixture.cents*2};
+    const first=items[0];
+    const edit=changes=>[{...first,...changes},...items.slice(1)];
+    await call(tenant,'central',report,403);
+    for(const changes of [
+      {unit:'A-05'},{usage:-1},{common:1.5},{service:0},{area:0},{first:first.first+1},
+      {last:-1},{consumption:0},{estimated:0},{status:'EMSAL'},{status:'OTHER'},
+      {usage:0.5,service:0.5,common:first.cents-1}
+    ])await call(admin,'central',{...report,items:edit(changes)},400);
+    for(const meterTotal of [null,undefined,'321114',report.meterTotal-1])
+      await call(admin,'central',{...report,meterTotal},400);
+    // Missing apartment, stale apartment or partially billed month: no partial inserts.
+    await call(admin,'central',{...report,items:items.slice(0,2),meterTotal:fixture.cents},409);
+    await call(admin,'central',{...report,items:edit({unit:'A-04'})},409);
+    await call(admin,'central',{...report,period:'2027-01'},409);
+    assert.equal((await load(admin)).central.length,3);
+    const assigned=await call(admin,'central',report);
+    assert.deepEqual(assigned.data,{ok:true,count:4,due:'2026-12-02'});
+    await call(admin,'central',report,409);
+    const account=await load(admin);
+    const details=account.central.filter(c=>c.meter);
+    assert.equal(details.length,4);
+    const expected=({unit,cents,ignored,...detail})=>detail;
+    for(const entry of details){
+      const item=items.find(x=>x.unit===entry.unit);
+      assert.equal(entry.cents,String(item.cents));
+      assert.deepEqual(entry.meter,expected(item));
+    }
+    const modules=(await pg.query("select k,v from modules where building='arslan' and k like 'billing:meter:%'")).rows;
+    assert.equal(modules.length,4);
+    assert.ok(modules.every(m=>!m.v.includes('ignored')&&!m.v.includes('unit')));
+    await call(admin,'save',{k:modules[0].k,v:'{}',revision:1},400);
+    await pg.query("insert into modules(building,k,v,revision) values('other',$1,'{}',1)",[modules[0].k]);
+    for(const [login,item] of [[owner,items[1]],[tenant,items[0]]]){
+      const view=await load(login),mine=view.central.filter(c=>c.meter);
+      assert.equal(mine.length,1);
+      assert.equal(mine[0].unit,item.unit);
+      assert.deepEqual(mine[0].meter,expected(item));
+      assert.ok(!view.charges.some(c=>'meter' in c));
+      assert.ok(!view.billingStatus.some(c=>'meter' in c));
+      assert.ok(!(await totals(login,view)).units.some(c=>'meter' in c));
+    }
+    assert.deepEqual((await load(family)).central,[]);
+    for(const view of [account,await load(owner),await load(tenant),await load(family)])
+      assert.ok(!Object.keys(view.modules).some(k=>k.startsWith('billing:meter:')));
+    const myCharge=details.find(c=>c.unit==='A-05');
+    await call(admin,'paid',{id:myCharge.id});
+    const paidRow=(await load(owner)).central.find(c=>c.id===myCharge.id);
+    assert.ok(paidRow.paid);
+    assert.deepEqual(paidRow.meter,myCharge.meter);
+  });
+
+  await t.test('Bank transfer details require a valid configuration and billing permission',async t=>{
+    const ibanKey='YONETIR_ARSLAN_TRANSFER_IBAN',holderKey='YONETIR_ARSLAN_TRANSFER_HOLDER';
+    for(const key of [ibanKey,holderKey]){
+      const prev=process.env[key];
+      t.after(()=>{if(prev===undefined)delete process.env[key];else process.env[key]=prev;});
+    }
+    // Deliberately synthetic test account.
+    const bban='000100'+'0'.repeat(16);
+    const iban='TR'+String(98n-BigInt(bban+'292700')%97n).padStart(2,'0')+bban;
+    process.env[ibanKey]='TR00'+bban;
+    process.env[holderKey]='TEST YÖNETİMİ';
+    assert.ok(!('transfer' in await load(owner)));
+    process.env[ibanKey]=iban;
+    for(const login of [admin,owner,tenant])
+      assert.deepEqual((await load(login)).transfer,{iban,bank:'Ziraat Bankası',holder:'TEST YÖNETİMİ'});
+    assert.ok(!('transfer' in await load(family)));
+    delete process.env[holderKey];
+    assert.ok(!('transfer' in await load(owner)));
+  });
+});
+
+// Exercise the exact browser function with synthetic PDF text positions.
+const portal=await readFile('production/portal.js','utf8');
+const source=portal.match(/^function parseMeterReport\(pages\)\{[\s\S]*?^\}/m)?.[0];
+assert.ok(source,'Browser payölçer parser is present');
+const parseMeterReport=runInNewContext('('+source+')');
+
+
+// Synthetic two-block statement. Print count appears on a separate baseline.
+const meterHeader='BLOK|AD|M²|DURUM|İLK ENDEKS|SON ENDEKS|TÜKETİM|HESAPLANAN|TÜKETİM PAYI|ISITMA ALAN PAYI|HİZMET BEDELİ|TOPLAM';
+const meterFixture=[
+  'ISITMA KALORİMETRESİ',meterHeader,
+  'Y|Daire 1|95|NORMAL|9.999|10.100|101|—|₺1.000,11|₺214,34|₺15,00|₺1.229,45',
+  'Z|Daire 1|105|EMSAL|0|22|22|150|₺150,01|₺211,11|₺15,00|₺376,12',
+  'Genel toplam (2 daire)|200|—|—|123 kWh|—|₺1.150,12|₺425,45|₺30,00|₺1.605,57'
+];
+const meterText=meterFixture.join('\n').replaceAll('|',' ');
+function meterPage(lines){
+  return lines.flatMap((line,i)=>line.split('|').map((str,x)=>({
+    str,transform:[1,0,0,1,20+x*50,800-i*16+(str.startsWith('Genel toplam')?0.5:0)]
+  }))).reverse();
+}
+test('Meter statement uses visible layout, dates stay external and EMSAL is not charged twice',()=>{
+  const pages=[meterPage(meterFixture)];
+  const parsed=parseMeterReport(pages);
+  assert.equal(parsed.cents,160557);
+  assert.equal(parsed.rows.length,2);
+  assert.deepEqual({...parsed.rows[0]},{unit:'Y-01',area:95,status:'NORMAL',first:9999,last:10100,consumption:101,estimated:null,usage:100011,common:21434,service:1500,cents:122945});
+  assert.deepEqual({...parsed.rows[1]},{unit:'Z-01',area:105,status:'EMSAL',first:0,last:22,consumption:22,estimated:150,usage:15001,common:21111,service:1500,cents:37612});
+  assert.deepEqual(parseMeterReport(meterText),parsed);
+  assert.deepEqual(parseMeterReport([meterPage(meterFixture.slice(0,3)),meterPage([meterHeader,...meterFixture.slice(3)])]),parsed);
+});
+test('Reject ambiguous apartment identities, duplicate blocks and incomplete or inconsistent meter data',()=>{
+  for(const [a,b] of [
+    ['Z Daire 1','Y Daire 01'],['Y Daire 1','Daire 1'],['Daire 1','Daire 0'],
+    ['2 daire','1 daire'],['₺1.605,57','₺1.605,56'],['₺425,45','₺425,44'],
+    ['₺150,01','₺150,00'],['₺1.229,45','₺12.29,45'],['₺1.229,45','₺1.229,4'],
+    ['123 kWh','124 kWh'],['200 —','201 —'],['EMSAL','BAŞKA'],['10.100','10.101'],
+    ['ISITMA KALORİMETRESİ',''],['BLOK AD','BLOK BORÇ'],['22 22 150','22 22 —']
+  ]){
+    assert.throws(()=>parseMeterReport(meterText.replace(a,b)),{name:'Error'},a);
+  }
+  assert.throws(()=>parseMeterReport([[]]),/metin/);
+  assert.throws(()=>parseMeterReport([meterPage(meterFixture.slice(0,-1))]),/genel toplam/);
+  assert.throws(()=>parseMeterReport([meterPage(meterFixture),meterPage(meterFixture)]),/ek veri/);
 });
