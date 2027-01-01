@@ -1468,15 +1468,26 @@ dialog.ya-dialog.ya-doc{max-width:min(758px,95vw);width:min(758px,95vw)}
 #app .yportal .ys-scene[data-light=night]{background:#122b4e}
 #app .yportal .ys-mark b,.ya .ya-title>div:first-child{min-width:0;overflow-wrap:anywhere}
 #app .yportal .page-home .ys-scene{display:none}
+/* Widen the management illustration in its existing slot, preserving the SVG proportions. */
+@media(min-width:851px){
+ #app .app-role-admin:has(.ya-title) .p-side .ys-mark{padding-inline:0}
+ #app .app-role-admin:has(.ya-title) .p-side .ys-mark>.ys-scene{max-width:none}
+}
 @media(max-width:850px){
  #app .yportal .page-home .ys-scene{display:block;width:110px;aspect-ratio:540/248;border-radius:7px}
  .ya .ya-title>div:first-child,.yr-home .yr-title>div:first-child{flex:1;min-width:0}
  .yr-home .yr-title{flex-wrap:nowrap}
+ #app .yportal .ya-title .ys-scene{width:min(20vw,166px)}
+ .ya .ya-tools{flex:none}
+ @container(max-width:625px){
+  .ya .ya-title{display:grid;grid-template-columns:minmax(0,max-content) minmax(35%,1fr)}
+  #app .yportal .ya-title .ys-scene{justify-self:end;width:min(100%,48cqi,210px)}
+  .ya .ya-tools{grid-column:1/-1}
+ }
 }
 @container(max-width:625px){
  .ya .ya-title p{display:block;margin-top:3px;font-size:12px}
  .ya .ya-title h1,.yr-home .yr-title h1{font-size:clamp(18px,5.25vw,22px)}
- #app .yportal .ya-title .ys-scene{width:100px}
  #app .yportal .yr-title .ys-scene{width:clamp(68px,20vw,98px)}
  .yr-home .yr-title .yr-new{flex:none}
 }
