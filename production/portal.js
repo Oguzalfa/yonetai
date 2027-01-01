@@ -85,6 +85,10 @@ const shortName=user.name.trim().split(/\s+/)[0];
 const initials=user.name.trim().split(/\s+/).slice(0,2).map(w=>w[0]).join('').toLocaleUpperCase('tr');
 const dock=admin?[['home','Özet','home'],['dues','Aidatlar'],['members','Sakinler'],['tickets','Talepler','message']]:[['home','Evim','home'],['dues','Aidatım'],['tickets','Talepler','message'],['news','Duyurular']];
 Object.assign(PATHS,{
+  profile:'<circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/>',
+  settings:'<path d="m10 2-.6 2.3-2.1 1.2-2.2-.6-2 3.5 1.6 1.7v3.8l-1.6 1.7 2 3.5 2.2-.6 2.1 1.2L10 22h4l.6-2.3 2.1-1.2 2.2.6 2-3.5-1.6-1.7v-3.8l1.6-1.7-2-3.5-2.2.6-2.1-1.2L14 2z"/><circle cx="12" cy="12" r="3.25"/>',
+  history:'<path d="M3 11a9 9 0 1 1 2.1 7M3 5v6h6M12 7v5l3 2"/>',
+  outflow:'<path d="M13 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10l-7-7v7h7M8 15h8"/>',
   receipt:'<path d="M5 21V3l3 1.5L12 3l4 1.5L19 3v18l-3-1.5-4 1.5-4-1.5L5 21Z"/><path d="M9 9h6M9 13h3"/>',
   scan:'<path d="M3 8V5q0-2 2-2h3m8 0h3q2 0 2 2v3m0 8v3q0 2-2 2h-3m-8 0H5q-2 0-2-2v-3M3 12h18M8 8h8m-8 8h5"/>',
   horn:'<path d="M4 9h5l11-5v16L9 15H4q-2 0-2-3t2-3ZM9 9v6M5 15l2 6h3l-1-6"/>',
@@ -97,7 +101,7 @@ Object.assign(PATHS,{
   down:'<path d="m6 9 6 6 6-6"/>',
   pen:'<path d="M12 4H5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-7M7 17l1-5L18 2l4 4-10 10-5 1zM15 5l4 4"/>'
 });
-const glyphs={home:'home',news:'horn',tickets:'message',bank:'bank',expenses:'receipt',decisions:'poll',account:'settings',paperwork:'pen',governance:'copy',audit:'chart'};
+const glyphs={home:'home',news:'horn',tickets:'message',bank:'bank',expenses:'receipt',decisions:'poll',account:'profile',paperwork:'pen',governance:'copy',audit:'chart'};
 const glyph=k=>glyphs[k]||pages[k][1];
 const amountLabel=c=>(Number(c)/100).toLocaleString('tr-TR',{minimumFractionDigits:c%100?2:0,maximumFractionDigits:2})+' ₺';
 // Keep the three navigation surfaces in the same order. A route can only be
@@ -127,7 +131,7 @@ const aliases={
 const normalizeTerm=s=>s.toLocaleLowerCase('tr').normalize('NFD').replace(/\p{M}/gu,'').replace(/ı/g,'i').trim();
 const routeIndex=new Map(Object.keys(pages).map(key=>[key,
   normalizeTerm([pages[key][0],groupFor(key)?.title,aliases[key]].join(' '))]));
-const compact=(k,title,sign)=>`<button type="button" data-go="${k}" class="${state.page===k?'chosen':''}" ${state.page===k?'aria-current="page"':''}>${icon(sign||pages[k][1],21)}<span>${title}</span></button>`;
+const compact=(k,title,sign)=>`<button type="button" data-go="${k}" class="${state.page===k?'chosen':''}" ${state.page===k?'aria-current="page"':''}>${icon(sign||glyph(k),21)}<span>${title}</span></button>`;
 function directoryLink(key,place,hint=''){
   const current=key===state.page&&!(place==='sheet'&&key==='dues'&&finance&&duesView.type==='central');
   const showTotal=place==='home'&&key==='dues'&&admin;
@@ -1231,8 +1235,8 @@ function adminHome(){
     ${kpi('Tahsil edilen',m.dues.length?m.collected:null,'wallet',yaLink(mon,'paid'),'<span class="ya-meter"><i style="width:'+(m.pct||0)+'%"></i></span>'+pct,'ya-main')}
     ${kpi('Dönem aidatı',m.dues.length?m.total:null,'receipt',yaLink(mon),m.dues.length?m.dues.length+' daire · '+m.waived.length+' muaf':'Aidat tanımlanmadı')}
     ${kpi('Kalan aidat',m.dues.length?m.total-m.collected:null,'clock',yaLink(mon,'open'),m.open.length?m.open.length+' daire · Devir hariç':m.dues.length?'Tamamı ödendi':'Kayıt yok')}
-    ${kpi('Geçmiş devir',devir,'refresh','data-ya-filter="carry"',nCarry?nCarry+' daire · Açık bakiye':'Devreden borç yok')}
-    ${kpi('Dönem gideri',m.costs?.expenseCount?m.costs.totalExpenseCents:null,'file',expenseLink,!m.costs?'Veri alınamadı':m.costs.expenseCount?m.costs.expenseCount+' masraf kaydı':'Gider kaydı yok')}
+    ${kpi('Geçmiş devir',devir,'history','data-ya-filter="carry"',nCarry?nCarry+' daire · Açık bakiye':'Devreden borç yok')}
+    ${kpi('Dönem gideri',m.costs?.expenseCount?m.costs.totalExpenseCents:null,'outflow',expenseLink,!m.costs?'Veri alınamadı':m.costs.expenseCount?m.costs.expenseCount+' masraf kaydı':'Gider kaydı yok')}
   </div>
   <div class="ya-middle">
    <section class="ya-card ya-trend"><div class="ya-cap"><h2>Tahsilat ve gider</h2><small>Son 6 ay</small></div><div class="ya-key"><i></i>Aidat tahsilatı<i></i>Gider <small>₺ · Dönem bazında</small></div>${yaChart(m)}</section>
@@ -1326,7 +1330,7 @@ function wireAdmin(){
 
 // Render only the signed-in household. The server remains the authority for role and payment eligibility.
 function residentHome(){
-  const {hello,light}=localLight();
+  const {hello}=localLight();
   const dateLabel=(value,year=false)=>new Date(value).toLocaleDateString('tr-TR',{timeZone:'Europe/Istanbul',day:'numeric',month:'long',...(year?{year:'numeric'}:{})});
   const badge=(sign)=>`<span class="yr-glyph">${icon(sign,19)}</span>`;
   const jump=(target,caption)=>`<button type="button" class="yr-link" data-go="${target}">${caption} ${icon('chevron',15)}</button>`;
@@ -1359,7 +1363,6 @@ function residentHome(){
   </section>
   ${reminders?`<section class="yr-card"><div class="yr-head"><h2>Gündemim</h2></div>${reminders}</section>`:''}`;
   const summary=(caption,total,detail,link,text)=>`<section class="yr-hero">
-    <div class="yr-art" aria-hidden="true">${streetscape(light)}</div>
     <p>${caption}</p><strong>${h(total)}</strong><small>${h(detail)}</small>
     <button type="button" class="yr-cta" ${link}>${text} ${icon('chevron',16)}</button>
   </section>`;
@@ -1394,7 +1397,7 @@ function residentHome(){
       ${monthly('dues',dues,'Aidat','building')}
       ${monthly('central',central,'Merkezi sistem','droplet')}
     </section>`;
-    const carry=balances.length?`<section class="yr-card yr-carry">${row(go('dues',balances[0].period),'clock','Geçmiş dönem devri',balances.some(r=>!r.paid)?'Dönem aidatından ayrı':'Ödendi',amountLabel(sum(balances.filter(r=>!r.paid))))}</section>`:'';
+    const carry=balances.length?`<section class="yr-card yr-carry">${row(go('dues',balances[0].period),'history','Geçmiş dönem devri',balances.some(r=>!r.paid)?'Dönem aidatından ayrı':'Ödendi',amountLabel(sum(balances.filter(r=>!r.paid))))}</section>`:'';
     const payments=all.filter(r=>r.paid).sort((a,b)=>new Date(b.paid)-new Date(a.paid));
     const history=`<section class="yr-card yr-history">
       <div class="yr-head"><h2>Son ödemeler</h2></div>
@@ -1421,6 +1424,13 @@ function decorateSections(){
   if(!page||page.hasAttribute('data-enhanced'))return;
   page.setAttribute('data-enhanced','');
   page.classList.add('ysx');
+  // Shared modules can suggest destinations unavailable in this portal or role.
+  for(const link of page.querySelectorAll('.owners-shortcut[data-go], [data-go="premium"]')){
+    const key=link.dataset.go;
+    if(!Object.hasOwn(pages,key)){link.remove();continue}
+    const badge=link.querySelector(':scope > span:first-child');
+    if(badge&&link.matches('.owners-shortcut'))badge.innerHTML=icon(glyph(key),18);
+  }
   const make=(tag,cls,content='')=>{
     const node=document.createElement(tag);
     node.className=cls;if(tag==='button')node.type='button';
@@ -1643,7 +1653,7 @@ function decorateShell(){
    links.querySelector('[data-go="dues"]').insertAdjacentHTML('afterend','<button class="dir-link '+(central?'chosen':'')+'" data-go="dues" data-charge-type="central" data-month="'+h(focusMonth)+'" '+(central?'aria-current="page"':'')+'>'+icon('droplet',17)+'<span>Merkezi sistem</span></button>');
  }
  const mark=document.createElement('div');mark.className='ys-mark';
- mark.innerHTML='<div>'+streetscape('day')+'</div><b>'+h(user.site)+'</b><small>'+(admin?'Yönetici paneli':'Sakin paneli')+'</small>';
+ mark.innerHTML='<div>'+streetscape(localLight().light)+'</div><b>'+h(user.site)+'</b><small>'+(admin?'Yönetici paneli':'Sakin paneli')+'</small>';
  side.append(mark);
  if(admin&&state.page==='home'&&typeof wireAdmin==='function')wireAdmin();
 }

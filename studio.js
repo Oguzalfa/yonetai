@@ -4,7 +4,7 @@ window.createYStudio=function(host){
   const {state,esc,icon,go,render,toast,dailyFinanceUI,governanceContext,governanceDomain,residentUnit,dateTR,decisionVotingController}=host;
   let tab='score',step=0,question='',snapshot,raw;
   const tabs={score:'Bina puanı',ask:'Yönetir AI',memory:'Bina hafızası',offers:'Teklifler',share:'Şeffaflık',handover:'Devir teslim',flow:'Nakit akışı'};
-  const signs=['activity','users','file','chart','wallet','building','calendar'];
+  const signs={score:'activity',ask:'message',memory:'file',offers:'receipt',share:'chart',handover:'checklist',flow:'wallet'};
   const types=['Yönetici dönemi','Tadilat','Garanti','Servis ve bakım','Sözleşme','Karar','Devir belgesi','Demirbaş'];
   const checks=['Karar ve işletme defterleri','Banka ekstreleri ve kasa sayımı','Borç ve alacak listeleri','Sözleşmeler ve faturalar','Anahtarlar ve demirbaşlar','Dijital erişimlerin devri'];
   const key='yonetir:demo-yonetir:cinar-park:studio:v1',publicKey=key+':published';
@@ -241,7 +241,7 @@ window.createYStudio=function(host){
       const content=admin?({score:health,share,ask:assistant,offers,memory,handover,flow})[tab](data()):share(null);
       return `<div class="ys"><div class="ys-title"><div><small>ÇINAR PARK SİTESİ · DEMO</small><h1>${admin?'Yönetim Merkezi':'Ortak giderler'}</h1></div>
         ${admin?`<label>Masraf dönemi<input id="governance-period" type="month" value="${h(state.governancePeriod)}" min="2000-01" max="2100-12"></label>`:''}</div>
-        ${admin?`<nav aria-label="Yönetim araçları">${Object.entries(tabs).map(([k,name],i)=>`<button type="button" data-ys="tab" data-value="${k}" aria-pressed="${k===tab}">${icon(signs[i],18)}${name}</button>`).join('')}</nav>`:''}
+        ${admin?`<nav aria-label="Yönetim araçları">${Object.entries(tabs).map(([k,name])=>`<button type="button" data-ys="tab" data-value="${k}" aria-pressed="${k===tab}">${icon(signs[k],18)}${name}</button>`).join('')}</nav>`:''}
         <div data-ys-error role="alert" hidden></div><div class="ys-content">${content}</div></div>`;
     }catch(e){return '<div class="ys"><p>Kayıtlar açılamadı. '+h(e.message)+'</p></div>';}
   }

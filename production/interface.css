@@ -944,7 +944,7 @@ body:has(.yportal){background:#f4f7fb;color:#132f52}
 .ya .ya-kpi:hover{border-color:#97b0ce;box-shadow:0 3px 12px #132e570c}
 .ya .ya-kpi>span,.ya .ya-kpi small{display:flex;align-items:center;gap:7px;font-size:13px;line-height:1.3;font-weight:650;color:#455e7d}
 .ya .ya-kpi small{font-size:11.5px;color:var(--sub);font-weight:500}
-.ya .ya-kpi>span svg:last-child{margin-left:auto;color:#8597ac}
+.ya .ya-kpi>span svg:last-child{margin-left:auto;color:#657c99;stroke-width:2}
 .ya .ya-kpi>strong{font-size:clamp(22px,2vw,31px);line-height:1.25;letter-spacing:-1px;font-weight:800;overflow-wrap:anywhere}
 .ya .ya-main{background:#123464;border-color:#123464;color:white}
 .ya .ya-main>span,.ya .ya-main>span svg:last-child{color:#f5f8ff}
@@ -983,7 +983,7 @@ body:has(.yportal){background:#f4f7fb;color:#132f52}
 .ya .ya-task span,.ya .ya-payment span{font-size:12.5px}
 .ya .ya-task small,.ya .ya-payment small,.ya-dialog .ya-record small{display:block;font-size:11px;margin-top:3px}
 .ya .ya-task b,.ya .ya-payment b,.ya-dialog .ya-record b{margin-left:auto;font-size:13px;white-space:nowrap}
-.ya .ya-task>svg,.ya .ya-payment>svg,.ya .ya-tr svg,.ya-dialog .ya-record>svg{color:#768aa5;flex:none}
+.ya .ya-task>svg,.ya .ya-payment>svg,.ya .ya-tr svg,.ya-dialog .ya-record>svg{color:#657c99;stroke-width:2;flex:none}
 .ya .ya-payment b{color:#127358}
 .ya .ya-payment{padding:14px 0}
 .ya :is(.ya-task,.ya-payment):hover span{color:var(--accent);text-decoration:underline}
@@ -1161,8 +1161,6 @@ dialog.ya-dialog.ya-doc{max-width:min(758px,95vw);width:min(758px,95vw)}
 .yr-home .yr-hero small { font-weight:500; font-size:12px }
 .yr-home .yr-cta { color:var(--yr-ink); background:#fff; margin-top:18px }
 .yr-home .yr-cta:hover { background:#e9f3ff }
-.yr-art { pointer-events:none; position:absolute; inset:0; z-index:-1; overflow:hidden }
-.yr-art .street { position:absolute; display:block; width:min(51%,320px); height:auto; right:-3%; bottom:-1%; opacity:.46; filter:grayscale(100%); mix-blend-mode:luminosity }
 .yr-home .yr-head { padding:14px var(--yr-gutter); min-height:60px; border-bottom:1px solid var(--yr-line) }
 .yr-head h2 { color:var(--yr-ink); font-size:16px; font-weight:800; letter-spacing:-.025em }
 .yr-home .yr-link { color:#294d7b; font-weight:700; font-size:12px; gap:3px; min-height:32px; padding-left:7px }
@@ -1173,7 +1171,7 @@ dialog.ya-dialog.ya-doc{max-width:min(758px,95vw);width:min(758px,95vw)}
 .yr-home .yr-row+.yr-row { border-top:1px solid #ebeff5 }
 .yr-home .yr-row:hover { background:#f6f9fc }
 .yr-home .yr-glyph { display:grid; place-items:center; flex:none; width:36px; height:36px; background:#f0f4fa; border-radius:10px; color:#2a4e78 }
-.yr-home .yr-row>svg { color:#7d90aa }
+.yr-home .yr-row>svg { color:#657c99;stroke-width:2 }
 .yr-home .yr-copy { display:grid; gap:4px; min-width:0; flex:1 }
 .yr-home .yr-copy b { font-size:14px; font-weight:700; line-height:1.4; letter-spacing:-.01em; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; overflow-wrap:anywhere }
 .yr-home .yr-copy small,.yr-home .yr-blank { font-size:12px; color:var(--yr-muted); font-weight:500; line-height:1.5; overflow-wrap:anywhere }
@@ -1196,7 +1194,6 @@ dialog.ya-dialog.ya-doc{max-width:min(758px,95vw);width:min(758px,95vw)}
   .yr-home .yr-title small { font-size:12px }
   .yr-home .yr-new { padding:0 11px; gap:4px; font-size:12px }
   .yr-home .yr-hero { padding:18px }
-  .yr-art .street { width:48%; right:-6% }
   .yr-home .yr-head { padding:10px var(--yr-gutter); min-height:52px }
   .yr-head h2 { font-size:15px }
   .yr-home .yr-select { padding:7px 8px; gap:6px }
@@ -1217,8 +1214,6 @@ dialog.ya-dialog.ya-doc{max-width:min(758px,95vw);width:min(758px,95vw)}
   .yr-grid .yr-history { order:1 }
   .yr-grid .yr-side>section:last-child { order:2 }
 }
-/* Use a single streetscape for this household, even with the desktop rail open. */
-#app .app-role-resident:has(.yr-home) .ys-mark>div { display:none }
 #app .app-role-resident:has(.yr-home) .ys-mark>b { display:block; color:var(--yr-ink,#102e59); margin:0 auto 4px; line-height:1.4 }
 
 /* Subpages retain original semantic form controls, table and tab handlers. */
@@ -1445,4 +1440,33 @@ dialog.ya-dialog.ya-doc{max-width:min(758px,95vw);width:min(758px,95vw)}
 #app .ysx .ysx-dialog .ysx-dialog-head{border-bottom:1px solid #e0e7f0}
 @media(max-width:700px){
  #app .ysx .df-period .ysx-date{width:146px}
+}
+
+/* Lisbon residential architecture, Ivan Rohovchenko, Unsplash 03zeqZr9-Qo.
+   Decorative only. Keep the text on navy even if the image is unavailable. */
+.ya .ya-main,.yr-home .yr-hero {
+  --facade:url("/assets/yonetir-balconies.webp");
+  background-repeat:no-repeat;
+  background-position:right center;
+  background-origin:border-box;
+}
+.ya .ya-main {
+  background-image:linear-gradient(90deg,#102e59 4%,#102e59ed 40%,#102e59bf 78%,#102e59a3),
+    linear-gradient(0deg,#102e59ad,transparent 45%,#102e5945),var(--facade);
+  background-size:100% 100%,100% 100%,cover;
+  border-color:#15365e;
+}
+.yr-home .yr-hero {
+  background-image:linear-gradient(90deg,#102e59 34%,#102e59f5 41%,#102e59c7 max(54%,218px),#102e5930 78%,#102e5914),var(--facade);
+  background-size:100% 100%,max(61%,350px) auto;
+}
+@container (max-width:540px) {
+  .yr-home .yr-hero {
+    background-image:linear-gradient(90deg,#102e59 15%,#102e59f5 42%,#102e59d6 max(57%,218px),#102e5936 96%),var(--facade);
+    background-position:right center,calc(100% + 36px) center;
+    background-size:100% 100%,auto 100%;
+  }
+}
+@media print {
+  .ya .ya-main,.yr-home .yr-hero { background-image:none }
 }
