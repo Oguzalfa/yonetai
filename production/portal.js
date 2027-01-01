@@ -539,7 +539,58 @@ function invoicePreview(editor){
 }
 
 let focusMonth=period;
-function home(){return admin?adminHome():residentHome()}
+function managementLink(){
+  return user.management?'<button type="button" class="mg-link" data-op="management">'+icon('building',19)+'<span>Yönetim paneli</span><small>Salt okunur</small>'+icon('chevron',16)+'</button>':'';
+}
+let managementView=null;
+async function showManagement(month=period){
+  if(!user.management||admin)return;
+  const turn=++navigation;
+  state.modal=null;state.page='home';syncAddress();
+  managementView={busy:true};render();window.scrollTo(0,0);
+  try{
+    const result=await api('managementSummary',{period:month});
+    if(turn!==navigation||!app.querySelector('.mg-view'))return;
+    managementView=result;
+  }catch(error){
+    if(turn!==navigation||!app.querySelector('.mg-view'))return;
+    if(error.status===403||error.status===401){location.replace(paths.home);return}
+    managementView={error:true,month};
+  }
+  render();
+  app.querySelector('.mg-view h1')?.focus({preventScroll:true});
+}
+function managementPage(m){
+  const back='<button class="mg-back" data-go="home">'+icon('arrow',16)+' Sakin ekranına dön</button>';
+  const title='<div class="mg-head"><h1 tabindex="-1">Yönetim paneli</h1><small>Salt okunur</small></div>';
+  const frame=body=>'<div class="ya mg-view">'+back+title+body+'</div>';
+  if(m.busy)return frame('<div class="ya-card" role="status">Yönetim özeti yükleniyor…</div>');
+  if(m.error)return frame('<section class="ya-card" role="alert">Özet yüklenemedi. <button data-op="management">Yeniden dene</button></section>');
+  const months=new Set([period,m.month,...m.periods]);
+  for(let i=1;i<12;i++)months.add(yaMonth(period,-i));
+  const options=[...months].sort().reverse().map(p=>'<option value="'+h(p)+'" '+(m.month===p?'selected':'')+'>'+h(duesMonth(p))+'</option>').join('');
+  const sum=field=>m.rows.reduce((n,r)=>n+r[field],0);
+  const count=status=>m.rows.filter(r=>r.status===status).length;
+  const pct=m.billed?'%'+(100*m.collected/m.billed).toLocaleString('tr-TR',{maximumFractionDigits:1}):'Aidat kaydı yok';
+  const kpi=(label,value,note,main=false)=>'<article class="ya-kpi'+(main?' ya-main':'')+'"><span>'+label+'</span><strong>'+(value===null?'—':amountLabel(value))+'</strong><small>'+note+'</small></article>';
+  const status={waived:'Muaf',paid:'Ödendi',due:'Borçlu',empty:'Kayıt yok'};
+  const rows=m.rows.map(r=>'<div class="mg-row"><strong>'+h(r.unit)+'</strong>'+
+    [['Aidat',r.dues],['Devir',r.carry],['Merkezi sistem',r.central],['Toplam',r.dues+r.carry+r.central]].map(([label,value])=>'<span data-label="'+label+'">'+amountLabel(value)+'</span>').join('')+
+    '<span><em class="ya-tag ya-'+r.status+'">'+status[r.status]+'</em></span></div>').join('');
+  return frame('<div class="mg-tools"><label>'+icon('calendar',17)+'<select data-mg-period aria-label="Yönetim dönemi">'+options+'</select></label><button data-op="management">'+icon('refresh',16)+' Yenile</button></div>'+
+    '<div class="ya-kpis">'+kpi('Tahsil edilen',m.billed?m.collected:null,pct,true)+
+    kpi('Dönem aidatı',m.billed||null,(count('paid')+count('due'))+' daire · '+count('waived')+' muaf')+
+    kpi('Kalan aidat',m.billed?m.billed-m.collected:null,'Devir hariç')+
+    kpi('Geçmiş devir',sum('carry'),'Ödenmeyen devir')+kpi('Gider',m.cost,m.cost===null?'Gider kaydı yok':'Seçili dönem')+'</div>'+
+    '<section class="ya-card mg-ledger"><h2>Dairelere göre kalan borç</h2><p>'+count('paid')+' ödedi · '+count('due')+' borçlu · '+count('waived')+' muaf</p>'+
+    '<div class="mg-row mg-labels"><b>Daire</b><b>Aidat</b><b>Devir</b><b>Merkezi sistem</b><b>Toplam</b><b>Aidat durumu</b></div>'+
+    (rows||'<p>Görüntülenecek daire yok.</p>')+'<p>Toplam, seçili dönemin ödenmemiş aidat ve merkezi sistem tutarları ile geçmiş devirden oluşur.</p></section>'+
+    '<section class="ya-card">Tüm dönemlerde açık talep sayısı <b>'+m.openRequests+'</b></section>');
+}
+document.addEventListener('change',event=>{
+  if(event.target.matches('[data-mg-period]'))showManagement(event.target.value);
+});
+function home(){return admin?adminHome():user.management&&managementView?managementPage(managementView):residentHome()}
 
 document.addEventListener('change',e=>{
   if(!e.target.matches('[data-board-month]'))return;
@@ -588,15 +639,16 @@ function memberItem(r){
         (r.phone?'<small>Telefon numarası değişirse açık oturumlar kapatılır.</small>':''),'Kaydet',r.id)}</details>`:'';
       const access=!r.phone?'':`<details class="member-access"><summary>Giriş ayarları</summary>
         ${r.active&&r.enrolled&&r.initial&&r.approvalId?`<form class="p-form" data-api="firstDecision" data-id="${h(r.id)}">
-          <strong>İlk giriş onayı</strong>
+          <strong>${r.management==='pending'?'İlk giriş ve yönetim erişimi onayı':'İlk giriş onayı'}</strong>
           <small>Kayıtlı numarayı arayıp talebi sakinin başlattığını doğrulayın. Şifresini istemeyin.</small>
           <button class="p-btn primary" type="submit" data-first-decision="approve">İlk girişi onayla</button>
           <button class="p-btn" type="submit" data-first-decision="reject">Talebi reddet</button>
           <div role="alert"></div>
         </form>`:''}
         ${form('resetResident',initialField()+'<small>Yeni şifreyi yalnızca bu sakinle paylaşın. Eski şifre ve açık oturumlar iptal edilir.</small>',!r.active?'Erişimi yeniden aç':r.enrolled?'Şifreyi sıfırla':'İlk şifreyi belirle',r.id)}
+        ${r.management?op('revokeManagement',r.id,'Yönetim erişimini kaldır'):''}
         ${r.active?op('disable',r.id,'Erişimi kapat'):''}</details>`;
-      return `<div class="member-id"><span class="unit-mark">${h(r.unit)}</span><span><strong>${h(r.name)}</strong><small>${labels[r.kind]} · ${h(displayPhone(r.phone))}</small></span>
+      return `<div class="member-id"><span class="unit-mark">${h(r.unit)}</span><span><strong>${h(r.name)}</strong><small>${labels[r.kind]} · ${h(displayPhone(r.phone))}</small>${r.management?'<small class="management-status">'+(r.management==='pending'?'Yönetim erişimi · İlk giriş onayı bekleniyor':'Yönetim erişimi etkin')+'</small>':''}</span>
         ${status?`<em data-stage="${r.active&&r.enrolled?'active':'missing'}">${status}</em>`:''}</div>
         ${edit}<details><summary>Hesap türünü düzenle</summary>${form('kind',kindsSelect(r.kind),'Kaydet',r.id)}</details>${access}`;
 
@@ -801,7 +853,7 @@ function tickets(){
 function content(){
   if(admin&&state.page==='bank')return bankPage();
   if(state.page==='alerts')return notificationPage();
-  if(state.page==='account')return card('Gizlilik ve başvurular',`<a href="/gizlilik.html" target="_blank" rel="noopener" style="font-size:14px;color:#144584;text-decoration:underline">KVKK, gizlilik ve kullanım koşulları</a>`)+card(user.name,`<p>${admin?'Yönetici':labels[user.kind]+' · Daire '+h(user.unit)} · ${h(user.site)}</p>${op('logout','','Oturumu kapat')}`)+card('Şifre değiştir',form('password',input('old',user.initial?'Mevcut şifre (başlangıç şifresi)':'Mevcut şifre','password','','maxlength="128" autocomplete="current-password"')+input('password','Yeni şifre · En az 10 karakter','password','','minlength="10" maxlength="128" autocomplete="new-password"'),'Değiştir ve diğer oturumları kapat'));
+  if(state.page==='account')return managementLink()+card('Gizlilik ve başvurular',`<a href="/gizlilik.html" target="_blank" rel="noopener" style="font-size:14px;color:#144584;text-decoration:underline">KVKK, gizlilik ve kullanım koşulları</a>`)+card(user.name,`<p>${admin?'Yönetici':labels[user.kind]+' · Daire '+h(user.unit)} · ${h(user.site)}</p>${op('logout','','Oturumu kapat')}`)+card('Şifre değiştir',form('password',input('old',user.initial?'Mevcut şifre (başlangıç şifresi)':'Mevcut şifre','password','','maxlength="128" autocomplete="current-password"')+input('password','Yeni şifre · En az 10 karakter','password','','minlength="10" maxlength="128" autocomplete="new-password"'),'Değiştir ve diğer oturumları kapat'));
   if(state.page==='home')return home();
   if(state.page==='tickets')return tickets();
   if(state.page==='dues')return dues();
@@ -904,6 +956,7 @@ let navigation=0;
 const ready=new Set();
 async function go(k,replace=false){
   const turn=++navigation;
+  managementView=null;
   const feature=k==='bank'?'bank':admin?(['governance','audit','expenses','owners','studio','annual','paperwork','decisions','rules','advisory','arrears'].includes(k)?'workspace':null):(['owners','decisions'].includes(k)?k:null);
   if(feature&&!ready.has(feature)){
     app.setAttribute('aria-busy','true');
@@ -923,7 +976,7 @@ async function go(k,replace=false){
 }
 function openModal(type,extra){state.modal={type,...extra};render()}
 // Roster edits have already been committed when this starts. A retry only reads.
-const rosterEdits=new Set(['contact','kind','resetResident','disable','addResident','firstDecision']);
+const rosterEdits=new Set(['revokeManagement','contact','kind','resetResident','disable','addResident','firstDecision']);
 async function refreshRoster(actionName,id){
   const locate=()=>[...app.querySelectorAll('.page-members form[data-api],.page-members [data-op="disable"]')]
     .find(f=>(f.dataset.api||f.dataset.op)===actionName&&f.dataset.id===(id||''));
@@ -1055,7 +1108,9 @@ document.addEventListener('submit',async e=>{
         const decision=e.submitter?.dataset.firstDecision;
         if(!person?.approvalId||!['approve','reject'].includes(decision)){btn.disabled=false;return;}
         const prompt=decision==='approve'?'Kayıtlı numaradan sakini doğruladınız mı? Onaylarsanız yeni şifresiyle giriş yapabilir.':'İlk giriş talebi reddedilsin mi? Sakin yeniden başvurabilir.';
-        if(!confirm(person.unit+' · '+person.name+'\n'+prompt)){btn.disabled=false;return;}
+        v.confirmManagement=decision==='approve'&&person.management==='pending';
+        const note=v.confirmManagement?'\nDaire bazlı borçları içeren salt okunur yönetim paneli de açılacak.':'';
+        if(!confirm(person.unit+' · '+person.name+'\n'+prompt+note)){btn.disabled=false;return;}
         v.approvalId=person.approvalId;
         v.decision=decision;
         for(const button of f.querySelectorAll('button'))button.disabled=true;
@@ -1164,8 +1219,9 @@ document.addEventListener('click',async e=>{
     return;
   }
   if(cmd){
+    if(cmd==='management'){await showManagement(managementView?.month);return;}
     if(cmd==='reload'){await queue;location.reload();return;}
-    const prompts={remind:'Uygun kişilere telefon hatırlatması gönderilsin mi?',disable:'Sakin erişimi ve tüm oturumları kapatılsın mı?',paid:cmd==='paid'?duesConfirm(id):''};
+    const prompts={revokeManagement:'Yönetim paneli erişimi kaldırılsın mı? Sakin hesabı açık kalacak.',remind:'Uygun kişilere telefon hatırlatması gönderilsin mi?',disable:'Sakin erişimi ve tüm oturumları kapatılsın mı?',paid:cmd==='paid'?duesConfirm(id):''};
     if(prompts[cmd]&&!confirm(prompts[cmd]))return;
     try{b.disabled=true;await action(cmd,{id});b.disabled=false}catch(err){toast(err.message);b.disabled=false;}
     return;
@@ -1474,6 +1530,7 @@ function residentHome(){
       <span class="ys-scene" aria-hidden="true"></span>
       <button type="button" class="yr-new" data-go="tickets" data-fast="request">${icon('plus',18)} Talep oluştur</button>
     </div>
+    ${managementLink()}
     <div class="yr-grid"><div class="yr-col">${financePanel()}</div><div class="yr-col yr-side">${activity}${finance&&user.unit?building:''}</div></div>
   </div>`;
 }

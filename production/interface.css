@@ -1505,3 +1505,38 @@ dialog.ya-dialog.ya-doc{max-width:min(758px,95vw);width:min(758px,95vw)}
  #app .yportal .yr-title .ys-scene::after{background:linear-gradient(90deg,var(--mist) 18%,var(--mist) 30%,transparent 61%)}
  #app .yportal[data-light=night] .yr-title .ys-scene::after{background:linear-gradient(90deg,var(--mist) 5%,rgb(16 39 75/.64) 51%,transparent 68%)}
 }
+
+/* Optional, separately authorized read-only management overview */
+#app .yportal .mg-link,.mg-view .mg-tools,.mg-view .mg-head,.mg-view .mg-back,.mg-view .mg-tools :is(button,label){display:flex;align-items:center;gap:9px}
+#app .yportal .mg-link{width:100%;min-height:46px;background:white;border:1px solid #d9e2ec;padding:11px 15px;border-radius:12px;color:#102e59;font:650 14px "Yonetir Sans",sans-serif;margin-bottom:14px;cursor:pointer}
+#app .mg-link small,.mg-view .mg-head small{font-size:11px;font-weight:600;background:#eef3f8;border-radius:6px;padding:4px 7px;color:#445c76}
+#app .mg-link small{margin-left:auto}
+#app .mg-link:hover{border-color:#8facc8}
+.mg-view .mg-back{justify-self:start;color:#405c7b;min-height:36px;font-weight:600}
+.mg-view .mg-back svg{transform:rotate(180deg)}
+.mg-view .mg-head{flex-wrap:wrap}
+.mg-view h1{font-size:clamp(21px,3vw,27px);letter-spacing:-.04em}
+.mg-view .mg-head h1:focus{outline:none}
+.mg-view .mg-tools{justify-content:space-between;flex-wrap:wrap}
+.mg-view .mg-tools :is(label,button){background:white;padding:0 12px;border-radius:9px;min-height:42px;border:1px solid var(--bd);font-weight:600}
+.mg-view .mg-tools select{border:0;background:white;font:inherit;color:inherit;min-height:39px;padding:0}
+.mg-view .mg-ledger h2{font-size:17px;letter-spacing:-.025em}
+.mg-view .mg-ledger p{font-size:12px;color:#536d86;margin:8px 0 10px}
+.mg-view .mg-row{display:grid;grid-template-columns:1fr 1fr 1fr 1.3fr 1fr 1.1fr;gap:10px;text-align:right;border-top:1px solid var(--bd);padding:12px 0;align-items:center;overflow-wrap:anywhere}
+.mg-view .mg-row>:first-child{text-align:left}
+.mg-view .mg-row>:nth-child(5){font-weight:700}
+.mg-view .mg-labels{font-size:12px;color:#536d86}
+#app .management-status{display:block;margin:6px auto;font-size:13px;font-weight:600;color:#184879}
+@media(max-width:780px){
+ .mg-view .mg-labels{display:none}
+ .mg-view .mg-row{grid-template-columns:1fr 1fr;text-align:left;gap:11px;font-size:14px}
+ .mg-view .mg-row>:last-child{grid-column:2;grid-row:1;text-align:right}
+ .mg-view .mg-row>[data-label]:before{content:attr(data-label);display:block;color:var(--sub);font-size:11px;font-weight:500}
+}
+.ya.mg-view>.ya-card{grid-column:1/-1}
+.ya.mg-view .mg-tools select{min-width:104px}
+#app .yportal .mg-link small{white-space:nowrap}
+@media(max-width:360px){
+ #app .yportal .mg-link{padding-inline:9px;gap:6px;font-size:13px}
+ .mg-view .mg-tools :is(label,button){padding-inline:8px;gap:6px}
+}
