@@ -140,6 +140,27 @@ test('managers provision direct phone login and residents control their password
   assert.equal(mine.user.unit,'X-02');
   assert.equal(mine.user.role,'resident');
   assert.equal((await login(foreign,randomUUID())).status,401);
+
+  // A Canadian number is usable only after it is assigned to the exact resident.
+  const canada='+17785550123',canadian={...sample,unit:'X-03',password:pass};
+  assert.equal((await call('addResident',{...canadian,phone:canada})).status,400);
+  assert.equal((await login(canada,pass)).status,401);
+  assert.equal((await login('+1 778 555 012',pass)).status,400);
+  assert.equal((await call('addResident',{...canadian,phone:'5000000004'})).status,200);
+  const local=(await call('load')).result.members.find(m=>m.unit===canadian.unit);
+  const correct={...edit,id:local.id,previousPhone:local.phone,phone:canada};
+  assert.equal((await call('contact',correct)).status,409);
+  await pg.query('update people set phone=$1 where id=$2',[canada,local.id]);
+  assert.equal((await call('contact',{...correct,previousPhone:canada})).status,200);
+  assert.equal((await login(local.phone,pass)).status,401);
+  const initial=await login('+1 (778) 555-0123',pass);
+  assert.equal(initial.status,200);
+  assert.deepEqual((await load(initial)).result,{requirePassword:true});
+  const personal=randomUUID();
+  assert.equal((await send('password',{old:pass,password:personal},initial.cookie)).status,200);
+  const again=await login('0017785550123',personal);
+  assert.equal(again.status,200);
+  assert.equal((await load(again)).result.user.unit,canadian.unit);
 });
 
 test('other buildings retain manager review for a shared starter',async t=>{
